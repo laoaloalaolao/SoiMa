@@ -140,7 +140,8 @@ export type CharacterSkinId =
   | 'yor_forger'
   | 'frieren'
   | 'asuna_yuuki'
-  | 'hu_tao';
+  | 'hu_tao'
+  | 'astolfo';
 
 export type AuraPoseId =
   | 'none'
@@ -175,7 +176,8 @@ export type AuraEmoteId =
   | 'yor_thorn_dance'
   | 'frieren_zoltraak'
   | 'asuna_starburst_flash'
-  | 'hu_tao_spirit_march';
+  | 'hu_tao_spirit_march'
+  | 'astolfo_bunny_hop';
 
 export type EmoteMusicTrackId =
   | 'swagness'
@@ -199,7 +201,8 @@ export type EmoteMusicTrackId =
   | 'yor_assassin_tango'
   | 'frieren_mana_lullaby'
   | 'asuna_sword_step'
-  | 'hu_tao_ghost_jig';
+  | 'hu_tao_ghost_jig'
+  | 'astolfo_bunny_beat';
 
 export interface PlayerAppearance {
   shirtColor: string;

@@ -19,6 +19,7 @@ import {
 } from './sceneAssets';
 import { AuraEffects3D } from './AuraEffects3D';
 import { useKurumiAssets } from './kurumiAssets';
+import { useChibiAnimeAssets } from './chibiAnimeAssets';
 
 export interface HatMeshProps {
   hatStyle: HatStyle;
@@ -570,9 +571,21 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
   const isSlimeForm =
     characterSkin === 'rimuru_tempest' && characterForm === 0;
   const kurumiAssets = useKurumiAssets(characterSkin === 'kurumi_tokisaki');
+  const chibiAssets = useChibiAnimeAssets(
+    (characterSkin === 'rimuru_tempest' && characterForm === 1) ||
+      characterSkin === 'astolfo'
+  );
   const isKurumiChibi = characterSkin === 'kurumi_tokisaki' && Boolean(kurumiAssets);
+  const isRimuruPenguinChibi =
+    characterSkin === 'rimuru_tempest' && characterForm === 1 && Boolean(chibiAssets);
+  const isAstolfoChibi = characterSkin === 'astolfo' && Boolean(chibiAssets);
+  const isCustomChibiHead = isKurumiChibi || isRimuruPenguinChibi || isAstolfoChibi;
   const isKurumiPreviewStanding =
-    characterSkin === 'kurumi_tokisaki' && previewMode && !isGhost;
+    previewMode &&
+    !isGhost &&
+    (characterSkin === 'kurumi_tokisaki' ||
+      (characterSkin === 'rimuru_tempest' && characterForm === 1) ||
+      characterSkin === 'astolfo');
 
   const scarfColor = useMemo(() => deriveScarfColor(shirtColor), [shirtColor]);
   const noseColor = useMemo(() => deriveNoseColor(skinColor), [skinColor]);
@@ -602,6 +615,9 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
   const kurumiTwinTailLRef = useRef<THREE.Group>(null);
   const kurumiTwinTailRRef = useRef<THREE.Group>(null);
   const kurumiLooseHairRef = useRef<THREE.Group>(null);
+  const astolfoTailLRef = useRef<THREE.Group>(null);
+  const astolfoTailRRef = useRef<THREE.Group>(null);
+  const astolfoBunnyEarsRef = useRef<THREE.Group>(null);
 
   const isStandingPose =
     auraPose !== 'none' || auraEmote !== 'none' || isSlimeForm || isKurumiPreviewStanding;
@@ -658,37 +674,54 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
     let capeRotX = 0.14 + Math.sin(t * 1.85 + seatPhase) * 0.05 * motion;
     let capeRotZ = 0;
 
-    // Graceful default standing showcase pose for Kurumi in Lobby 3D Studio
-    if (
-      characterSkin === 'kurumi_tokisaki' &&
-      auraPose === 'none' &&
-      auraEmote === 'none' &&
-      isStandingPose
-    ) {
-      if (characterForm === 0) {
-        torsoRotY = 0.08;
-        headRotY = -0.06;
-        headRotZ = 0.04;
-        armLX = -0.38;
-        armLZ = -0.22;
-        forearmLX = -0.35;
-        forearmLZ = 0.14;
-        armRX = -0.48;
-        armRZ = 0.24;
-        forearmRX = -0.42;
-        forearmRZ = -0.14;
-      } else {
-        torsoRotY = 0.04;
-        headRotY = -0.04;
-        headRotZ = -0.03;
-        armLX = 0.12;
-        armLZ = -0.2;
-        forearmLX = -0.18;
-        forearmLZ = 0.08;
-        armRX = 0.12;
+    // Graceful default standing showcase poses in Lobby 3D Studio (Kurumi, Rimuru Penguin, Astolfo)
+    if (auraPose === 'none' && auraEmote === 'none' && isStandingPose) {
+      if (characterSkin === 'kurumi_tokisaki') {
+        if (characterForm === 0) {
+          torsoRotY = 0.08;
+          headRotY = -0.06;
+          headRotZ = 0.04;
+          armLX = -0.38;
+          armLZ = -0.22;
+          forearmLX = -0.35;
+          forearmLZ = 0.14;
+          armRX = -0.48;
+          armRZ = 0.24;
+          forearmRX = -0.42;
+          forearmRZ = -0.14;
+        } else {
+          torsoRotY = 0.04;
+          headRotY = -0.04;
+          headRotZ = -0.03;
+          armLX = 0.12;
+          armLZ = -0.2;
+          forearmLX = -0.18;
+          forearmLZ = 0.08;
+          armRX = 0.12;
+          armRZ = 0.2;
+          forearmRX = -0.18;
+          forearmRZ = -0.08;
+        }
+      } else if (characterSkin === 'rimuru_tempest' && characterForm === 1) {
+        // Adorable shy penguin flipper wave (Image 1)
+        headRotZ = 0.08;
+        armLX = -0.62;
+        armLZ = -0.68;
+        forearmLX = -0.55;
+        forearmLZ = 0.15;
+        armRX = -0.1;
         armRZ = 0.2;
         forearmRX = -0.18;
-        forearmRZ = -0.08;
+      } else if (characterSkin === 'astolfo') {
+        // Cheerful energetic Saber Maid-Knight stance
+        torsoRotY = 0.06;
+        headRotZ = -0.06;
+        armLX = -0.3;
+        armLZ = -0.34;
+        forearmLX = -0.45;
+        armRX = -0.3;
+        armRZ = 0.34;
+        forearmRX = -0.45;
       }
     }
 
@@ -1194,6 +1227,22 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
       armRZ = 0.25;
       forearmRX = -0.85;
       headRotZ = -sway * 0.14;
+    } else if (auraEmote === 'astolfo_bunny_hop') {
+      // Exact Image-2 Yahoo! Bunny Hop: both hands raised beside black bunny ears, joyful 150 BPM bounce!
+      const beat = t * (150 / 60) * Math.PI + seatPhase;
+      const hop = Math.abs(Math.sin(beat)) * motion;
+      const sway = Math.sin(beat * 0.5) * motion;
+      hipsY += hop * 0.13;
+      torsoRotZ = sway * 0.12;
+      headRotZ = -sway * 0.14;
+      armLX = -2.42 + Math.sin(beat) * 0.16 * motion;
+      armLZ = -0.36;
+      forearmLX = -0.45;
+      forearmLZ = 0.22;
+      armRX = -2.42 - Math.sin(beat) * 0.16 * motion;
+      armRZ = 0.36;
+      forearmRX = -0.45;
+      forearmRZ = -0.22;
     }
 
     // Slime Form 0 squash-and-stretch idle & emote bounce
@@ -1232,6 +1281,15 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
     if (kurumiLooseHairRef.current) {
       kurumiLooseHairRef.current.rotation.x = 0.06 + Math.sin(t * 1.7 + seatPhase) * 0.045 * motion;
       kurumiLooseHairRef.current.rotation.z = Math.sin(t * 1.15 + seatPhase) * 0.03 * motion;
+    }
+    if (astolfoTailLRef.current) {
+      astolfoTailLRef.current.rotation.z = Math.sin(t * 2.4 + seatPhase) * 0.08 * motion;
+    }
+    if (astolfoTailRRef.current) {
+      astolfoTailRRef.current.rotation.z = -Math.sin(t * 2.4 + seatPhase + 0.4) * 0.08 * motion;
+    }
+    if (astolfoBunnyEarsRef.current) {
+      astolfoBunnyEarsRef.current.rotation.z = Math.sin(t * 3.2 + seatPhase) * 0.06 * motion;
     }
 
     // Rimuru Form 1 Slime Orb / Hu Tao Boo Tao Ghost companion hover
@@ -1499,6 +1557,13 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
         effectivePantsDarkMat = m.obsidianCloth;
         effectiveBeltMat = m.kurumiCrimson;
         break;
+      case 'astolfo':
+        effectiveTorsoMat = m.obsidianCloth;
+        effectiveArmMat = m.obsidianCloth;
+        effectivePantsMat = m.obsidianCloth;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.goldMetal;
+        break;
       default:
         break;
     }
@@ -1693,8 +1758,17 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
           <group ref={torsoRef} position={[0, 0.08, 0]}>
             {/* Tunic / Suit */}
             <mesh
-              position={isKurumiChibi ? [0, 0, 0] : [0, 0.33, 0]}
-              geometry={isKurumiChibi && kurumiAssets ? kurumiAssets.geometries.chibiTorso : g.torso}
+              position={isCustomChibiHead ? [0, 0, 0] : [0, 0.33, 0]}
+              rotation={isRimuruPenguinChibi ? [0, Math.PI, 0] : [0, 0, 0]}
+              geometry={
+                isKurumiChibi && kurumiAssets
+                  ? kurumiAssets.geometries.chibiTorso
+                  : isRimuruPenguinChibi && chibiAssets
+                    ? chibiAssets.geometries.rimuruOnesieTorso
+                    : isAstolfoChibi && chibiAssets
+                      ? chibiAssets.geometries.astolfoTorso
+                      : g.torso
+              }
               material={
                 isGhost
                   ? m.ghost
@@ -1702,7 +1776,11 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                     ? characterForm === 0
                       ? kurumiAssets.materials.astralBodiceMat
                       : kurumiAssets.materials.casualWhiteLace
-                    : effectiveTorsoMat
+                    : isRimuruPenguinChibi && chibiAssets
+                      ? chibiAssets.materials.rimuruPenguinTorsoMat
+                      : isAstolfoChibi && chibiAssets
+                        ? chibiAssets.materials.astolfoBodiceMat
+                        : effectiveTorsoMat
               }
               castShadow={castShadow}
             />
@@ -1826,7 +1904,6 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
               characterSkin === 'sung_jin_woo' ||
               characterSkin === 'jotaro' ||
               characterSkin === 'aizen' ||
-              (characterSkin === 'rimuru_tempest' && characterForm === 1) ||
               characterSkin === 'makima') && (
               <mesh
                 position={skirtPos}
@@ -1841,9 +1918,7 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                         ? m.navyUniform
                         : characterSkin === 'sung_jin_woo'
                           ? m.charcoalArmor
-                          : characterSkin === 'rimuru_tempest'
-                            ? m.rimuruCoat
-                            : m.obsidianCloth
+                          : m.obsidianCloth
                 }
                 castShadow={castShadow}
               />
@@ -2093,40 +2168,91 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
               </>
             )}
 
-            {/* Rimuru Tempest Form 1 (Ma Vương) */}
-            {characterSkin === 'rimuru_tempest' && characterForm === 1 && (
+            {/* Rimuru Tempest Form 1 (Penguin Kigurumi Onesie + Floating Slime Companion) */}
+            {isRimuruPenguinChibi && chibiAssets && (
               <>
-                <mesh
-                  position={[0, 0.64, 0]}
-                  rotation={[Math.PI / 2, 0, 0]}
-                  geometry={g.furCollar}
-                  material={isGhost ? m.ghost : m.whiteCloth}
-                  castShadow={castShadow}
-                />
-                <mesh
-                  position={[0, 0.54, -0.02]}
-                  geometry={g.shoulderMantle}
-                  material={isGhost ? m.ghost : m.rimuruCoat}
-                  castShadow={castShadow}
-                />
-                {/* Katana scabbard on left hip */}
-                <group position={[-0.3, 0.02, -0.06]} rotation={[0.38, 0, 0.18]}>
-                  <mesh
-                    geometry={g.swordScabbard}
-                    material={isGhost ? m.ghost : m.steelMetal}
-                    castShadow={castShadow}
-                  />
-                  <mesh
-                    position={[0, 0.48, 0]}
-                    geometry={g.swordHilt}
-                    material={isGhost ? m.ghost : m.rimuruBlueHair}
-                  />
-                </group>
-                {/* Floating tiny slime companion */}
-                <group ref={companionRef} position={[-0.55, 0.92, 0.14]}>
+                {/* Floating tiny blue Slime companion orb */}
+                <group ref={companionRef} position={[-0.56, 0.92, 0.14]}>
                   <mesh
                     geometry={g.slimeOrbCompanion}
                     material={isGhost ? m.ghost : m.slimeBody}
+                  />
+                </group>
+              </>
+            )}
+
+            {/* Astolfo (Saber Maid-Knight: Bow tie, 4 gold apron buttons, bell skirt & Vulcano Caligorante sword) */}
+            {isAstolfoChibi && chibiAssets && (
+              <>
+                {/* Crisp white ruffled collar & dark-green bow tie */}
+                <mesh
+                  position={[0, 0.61, 0.01]}
+                  scale={[0.78, 0.58, 0.78]}
+                  geometry={g.kurumiBustRuffle}
+                  material={isGhost ? m.ghost : chibiAssets.materials.astolfoWhiteArmor}
+                />
+                <group position={[0, 0.56, 0.2]}>
+                  <mesh
+                    position={[-0.048, 0, 0]}
+                    rotation={[0, 0, -Math.PI / 2]}
+                    scale={[0.52, 0.62, 0.45]}
+                    geometry={g.kurumiBowWing}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoBowGreen}
+                  />
+                  <mesh
+                    position={[0.048, 0, 0]}
+                    rotation={[0, 0, Math.PI / 2]}
+                    scale={[0.52, 0.62, 0.45]}
+                    geometry={g.kurumiBowWing}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoBowGreen}
+                  />
+                </group>
+                {/* 4 Gleaming Gold Apron Bib Buttons (2x2) */}
+                {[0.32, 0.21].map((by, rIdx) => (
+                  <group key={`astolfo-btn-row-${rIdx}`}>
+                    <mesh
+                      position={[-0.065, by, 0.21]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={g.kurumiCorsetButton}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoGoldTrim}
+                    />
+                    <mesh
+                      position={[0.065, by, 0.21]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={g.kurumiCorsetButton}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoGoldTrim}
+                    />
+                  </group>
+                ))}
+                {/* Flared Paladin-Maid Skirt + White Ruffled Petticoat */}
+                <group position={skirtPos} scale={skirtScale}>
+                  <mesh
+                    geometry={chibiAssets.geometries.astolfoSkirtBell}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoSkirtMat}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    geometry={chibiAssets.geometries.astolfoPetticoat}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoWhiteArmor}
+                  />
+                </group>
+                {/* Vulcano Caligorante Sword slung diagonally across back */}
+                <group position={[0.04, 0.3, -0.26]} rotation={[0.08, 0, -0.78]}>
+                  <mesh
+                    position={[0, -0.1, 0]}
+                    geometry={chibiAssets.geometries.astolfoSwordBlade}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoSwordSilver}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.36, 0]}
+                    geometry={chibiAssets.geometries.astolfoSwordGuard}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoSwordBlue}
+                  />
+                  <mesh
+                    position={[0, 0.48, 0]}
+                    geometry={chibiAssets.geometries.astolfoSwordHilt}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoSwordBlue}
                   />
                 </group>
               </>
@@ -2575,12 +2701,30 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
 
             {/* Left Articulated Arm */}
             <group ref={leftArmGroupRef} position={[-0.31, 0.56, 0.02]}>
-              <mesh
-                position={[0, -0.155, 0]}
-                geometry={g.upperArm}
-                material={effectiveArmMat}
-                castShadow={castShadow}
-              />
+              {isRimuruPenguinChibi && chibiAssets ? (
+                <mesh
+                  position={[0, -0.05, 0]}
+                  geometry={chibiAssets.geometries.penguinFlipperSleeve}
+                  material={isGhost ? m.ghost : chibiAssets.materials.penguinNavy}
+                  castShadow={castShadow}
+                />
+              ) : (
+                <>
+                  <mesh
+                    position={[0, -0.155, 0]}
+                    geometry={g.upperArm}
+                    material={effectiveArmMat}
+                    castShadow={castShadow}
+                  />
+                  {isAstolfoChibi && chibiAssets && (
+                    <mesh
+                      position={[0, -0.22, 0]}
+                      geometry={chibiAssets.geometries.astolfoArmBand}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoCrimsonBand}
+                    />
+                  )}
+                </>
+              )}
               {characterSkin === 'kurumi_tokisaki' && characterForm === 1 && (
                 <>
                   <mesh
@@ -2598,12 +2742,35 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 </>
               )}
               <group ref={leftForearmGroupRef} position={[0, -0.3, 0]}>
-                <mesh
-                  position={[0, -0.16, 0]}
-                  geometry={g.forearm}
-                  material={effectiveForearmMat}
-                  castShadow={castShadow}
-                />
+                {!isRimuruPenguinChibi && (
+                  <mesh
+                    position={[0, -0.16, 0]}
+                    geometry={g.forearm}
+                    material={
+                      isAstolfoChibi && chibiAssets
+                        ? isGhost
+                          ? m.ghost
+                          : chibiAssets.materials.astolfoWhiteArmor
+                        : effectiveForearmMat
+                    }
+                    castShadow={castShadow}
+                  />
+                )}
+                {isAstolfoChibi && chibiAssets && (
+                  <>
+                    <mesh
+                      position={[0, -0.02, 0]}
+                      geometry={chibiAssets.geometries.astolfoGauntletCuff}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoWhiteArmor}
+                    />
+                    <mesh
+                      position={[-0.08, 0.0, 0]}
+                      rotation={[0, 0, 0.85]}
+                      geometry={chibiAssets.geometries.astolfoStarFin}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoGoldTrim}
+                    />
+                  </>
+                )}
                 {characterSkin === 'kurumi_tokisaki' && characterForm === 0 && (
                   <>
                     <mesh
@@ -2677,12 +2844,30 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
 
             {/* Right Articulated Arm */}
             <group ref={rightArmGroupRef} position={[0.31, 0.56, 0.02]}>
-              <mesh
-                position={[0, -0.155, 0]}
-                geometry={g.upperArm}
-                material={effectiveArmMat}
-                castShadow={castShadow}
-              />
+              {isRimuruPenguinChibi && chibiAssets ? (
+                <mesh
+                  position={[0, -0.05, 0]}
+                  geometry={chibiAssets.geometries.penguinFlipperSleeve}
+                  material={isGhost ? m.ghost : chibiAssets.materials.penguinNavy}
+                  castShadow={castShadow}
+                />
+              ) : (
+                <>
+                  <mesh
+                    position={[0, -0.155, 0]}
+                    geometry={g.upperArm}
+                    material={effectiveArmMat}
+                    castShadow={castShadow}
+                  />
+                  {isAstolfoChibi && chibiAssets && (
+                    <mesh
+                      position={[0, -0.22, 0]}
+                      geometry={chibiAssets.geometries.astolfoArmBand}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoCrimsonBand}
+                    />
+                  )}
+                </>
+              )}
               {characterSkin === 'kurumi_tokisaki' && characterForm === 1 && (
                 <>
                   <mesh
@@ -2700,12 +2885,35 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 </>
               )}
               <group ref={rightForearmGroupRef} position={[0, -0.3, 0]}>
-                <mesh
-                  position={[0, -0.16, 0]}
-                  geometry={g.forearm}
-                  material={effectiveForearmMat}
-                  castShadow={castShadow}
-                />
+                {!isRimuruPenguinChibi && (
+                  <mesh
+                    position={[0, -0.16, 0]}
+                    geometry={g.forearm}
+                    material={
+                      isAstolfoChibi && chibiAssets
+                        ? isGhost
+                          ? m.ghost
+                          : chibiAssets.materials.astolfoWhiteArmor
+                        : effectiveForearmMat
+                    }
+                    castShadow={castShadow}
+                  />
+                )}
+                {isAstolfoChibi && chibiAssets && (
+                  <>
+                    <mesh
+                      position={[0, -0.02, 0]}
+                      geometry={chibiAssets.geometries.astolfoGauntletCuff}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoWhiteArmor}
+                    />
+                    <mesh
+                      position={[0.08, 0.0, 0]}
+                      rotation={[0, 0, -0.85]}
+                      geometry={chibiAssets.geometries.astolfoStarFin}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoGoldTrim}
+                    />
+                  </>
+                )}
                 {characterSkin === 'kurumi_tokisaki' && characterForm === 0 && (
                   <>
                     <mesh
@@ -2958,6 +3166,40 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                     </>
                   )}
                 </>
+              ) : isRimuruPenguinChibi && chibiAssets ? (
+                <>
+                  {/* Rimuru Penguin Onesie Smooth Chibi Head + Shy Golden Eyes & Sweatdrop Face */}
+                  <mesh
+                    scale={[1.02, 0.98, 0.95]}
+                    geometry={chibiAssets.geometries.headBase}
+                    material={isGhost ? m.ghost : chibiAssets.materials.skinSmooth}
+                    castShadow={castShadow}
+                  />
+                  {!isGhost && (
+                    <mesh
+                      position={[0, -0.01, -0.005]}
+                      geometry={chibiAssets.geometries.facePatch}
+                      material={chibiAssets.materials.rimuruPenguinFaceMat}
+                    />
+                  )}
+                </>
+              ) : isAstolfoChibi && chibiAssets ? (
+                <>
+                  {/* Astolfo Smooth Chibi Head + Winking Violet-Eye Fang Grin Face */}
+                  <mesh
+                    scale={[1.02, 0.98, 0.95]}
+                    geometry={chibiAssets.geometries.headBase}
+                    material={isGhost ? m.ghost : chibiAssets.materials.skinSmooth}
+                    castShadow={castShadow}
+                  />
+                  {!isGhost && (
+                    <mesh
+                      position={[0, -0.01, -0.005]}
+                      geometry={chibiAssets.geometries.facePatch}
+                      material={chibiAssets.materials.astolfoFaceMat}
+                    />
+                  )}
+                </>
               ) : (
                 <mesh
                   geometry={g.head}
@@ -2966,8 +3208,8 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 />
               )}
 
-              {/* Expressive Eyes (suppressed on Kurumi Chibi which uses painted CanvasTexture facePatch) */}
-              {isKurumiChibi ? null : isWerewolfAlly && !isGhost ? (
+              {/* Expressive Eyes (suppressed on custom Nendoroid-Chibi painted faces) */}
+              {isCustomChibiHead ? null : isWerewolfAlly && !isGhost ? (
                 <>
                   <mesh
                     position={[-0.095, 0.02, 0.215]}
@@ -3496,8 +3738,8 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 </>
               )}
 
-              {/* Eyebrows (hidden under Gojo blindfold and Kurumi Chibi painted face) */}
-              {characterSkin !== 'gojo' && !isKurumiChibi && (
+              {/* Eyebrows (hidden under Gojo blindfold and custom Chibi painted faces) */}
+              {characterSkin !== 'gojo' && !isCustomChibiHead && (
                 <>
                   <mesh
                     position={[-0.095, 0.085, 0.216]}
@@ -3530,11 +3772,11 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 </>
               )}
 
-              {/* Cute Blush Cheek Bars (Tsundere Stomp only; Kurumi Chibi has painted blush) */}
+              {/* Cute Blush Cheek Bars (Tsundere Stomp only; custom Chibi has painted blush) */}
               {auraEmote === 'tsundere_stomp' &&
                 !isGhost &&
                 characterSkin !== 'batman' &&
-                !isKurumiChibi && (
+                !isCustomChibiHead && (
                   <>
                     <mesh
                       position={[-0.118, -0.042, 0.215]}
@@ -3549,8 +3791,8 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                   </>
                 )}
 
-              {/* Low-poly Nose (suppressed on Kurumi Chibi painted face) */}
-              {!isKurumiChibi && (
+              {/* Low-poly Nose (suppressed on custom Chibi painted faces) */}
+              {!isCustomChibiHead && (
                 <mesh
                   position={[0, -0.04, 0.22]}
                   geometry={g.nose}
@@ -4060,32 +4302,148 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 </group>
               )}
 
-              {!hasHatOverride && characterSkin === 'rimuru_tempest' && characterForm === 1 && (
+              {!hasHatOverride && isRimuruPenguinChibi && chibiAssets && (
                 <group>
+                  {/* Cozy oversized navy-blue Penguin Hood framing Rimuru's sky-blue hair */}
                   <mesh
-                    position={[0, 0.21, -0.01]}
-                    geometry={g.hairTop}
-                    material={isGhost ? m.ghost : m.rimuruBlueHair}
+                    position={[0, 0.05, -0.09]}
+                    rotation={[-0.32, 0, 0]}
+                    geometry={chibiAssets.geometries.penguinHoodDome}
+                    material={isGhost ? m.ghost : chibiAssets.materials.penguinNavy}
                     castShadow={castShadow}
                   />
                   <mesh
-                    position={[0, -0.16, -0.22]}
-                    geometry={g.longHairBack}
-                    material={isGhost ? m.ghost : m.rimuruBlueHair}
+                    position={[0, 0.02, 0.06]}
+                    geometry={chibiAssets.geometries.penguinHoodRim}
+                    material={isGhost ? m.ghost : chibiAssets.materials.penguinNavy}
+                  />
+                  {/* Golden-yellow Penguin Beak on top-center of hood */}
+                  <mesh
+                    position={[0, 0.285, 0.24]}
+                    rotation={[Math.PI / 2 + 0.35, 0, 0]}
+                    scale={[1.15, 1.0, 0.55]}
+                    geometry={chibiAssets.geometries.penguinBeak}
+                    material={isGhost ? m.ghost : chibiAssets.materials.penguinYellow}
+                  />
+                  {/* Penguin Hood Eyes (black with crisp white ring) + pink hood cheeks */}
+                  {([-1, 1] as const).map((side) => (
+                    <group key={`penguin-hood-eye-${side}`}>
+                      <mesh
+                        position={[side * 0.135, 0.31, 0.195]}
+                        geometry={chibiAssets.geometries.penguinHoodEyeRing}
+                        material={isGhost ? m.ghost : chibiAssets.materials.penguinWhite}
+                      />
+                      <mesh
+                        position={[side * 0.138, 0.31, 0.215]}
+                        geometry={chibiAssets.geometries.penguinHoodEyePupil}
+                        material={isGhost ? m.ghost : chibiAssets.materials.penguinEyeBlack}
+                      />
+                      <mesh
+                        position={[side * 0.195, 0.265, 0.18]}
+                        scale={[1.2, 0.6, 0.6]}
+                        geometry={chibiAssets.geometries.penguinHoodBlush}
+                        material={isGhost ? m.ghost : chibiAssets.materials.penguinBlushPink}
+                      />
+                    </group>
+                  ))}
+                  {/* Fluffy sky-blue Rimuru bangs & shoulder-length locks peeking out of hood */}
+                  <mesh
+                    geometry={chibiAssets.geometries.rimuruBangCenter}
+                    material={isGhost ? m.ghost : chibiAssets.materials.rimuruSkyHair}
+                  />
+                  <mesh
+                    geometry={chibiAssets.geometries.rimuruBangL}
+                    material={isGhost ? m.ghost : chibiAssets.materials.rimuruSkyHair}
+                  />
+                  <mesh
+                    geometry={chibiAssets.geometries.rimuruBangR}
+                    material={isGhost ? m.ghost : chibiAssets.materials.rimuruSkyHair}
+                  />
+                  <mesh
+                    geometry={chibiAssets.geometries.rimuruSideLockL}
+                    material={isGhost ? m.ghost : chibiAssets.materials.rimuruSkyHair}
+                  />
+                  <mesh
+                    geometry={chibiAssets.geometries.rimuruSideLockR}
+                    material={isGhost ? m.ghost : chibiAssets.materials.rimuruSkyHair}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && isAstolfoChibi && chibiAssets && (
+                <group>
+                  {/* Fluffy bubblegum-pink hair dome + choppy bangs + crisp white side streak (+X) */}
+                  <mesh
+                    position={[0, 0.02, -0.025]}
+                    rotation={[-0.22, 0, 0]}
+                    geometry={chibiAssets.geometries.astolfoHairCap}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
                     castShadow={castShadow}
                   />
                   <mesh
-                    position={[-0.1, 0.15, 0.19]}
-                    rotation={[0.2, 0, 0.24]}
-                    geometry={g.hairParted}
-                    material={isGhost ? m.ghost : m.rimuruBlueHair}
+                    geometry={chibiAssets.geometries.astolfoBang0}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
                   />
                   <mesh
-                    position={[0.1, 0.15, 0.19]}
-                    rotation={[0.2, 0, -0.24]}
-                    geometry={g.hairParted}
-                    material={isGhost ? m.ghost : m.rimuruBlueHair}
+                    geometry={chibiAssets.geometries.astolfoBang1}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
                   />
+                  <mesh
+                    geometry={chibiAssets.geometries.astolfoBang2}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
+                  />
+                  <mesh
+                    geometry={chibiAssets.geometries.astolfoBang3}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
+                  />
+                  <mesh
+                    geometry={chibiAssets.geometries.astolfoSideL}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
+                  />
+                  <mesh
+                    geometry={chibiAssets.geometries.astolfoSideR}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
+                  />
+                  <mesh
+                    geometry={chibiAssets.geometries.astolfoWhiteStreak}
+                    material={isGhost ? m.ghost : chibiAssets.materials.astolfoWhiteStreakMat}
+                  />
+                  {/* Sweeping long bubblegum-pink twin-tails */}
+                  <group ref={astolfoTailLRef} position={[-0.22, 0.1, -0.08]}>
+                    <mesh
+                      geometry={chibiAssets.geometries.astolfoTwinTailL}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      geometry={chibiAssets.geometries.astolfoTwinTailSubL}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
+                    />
+                  </group>
+                  <group ref={astolfoTailRRef} position={[0.22, 0.1, -0.08]}>
+                    <mesh
+                      geometry={chibiAssets.geometries.astolfoTwinTailR}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      geometry={chibiAssets.geometries.astolfoTwinTailSubR}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoPinkHair}
+                    />
+                  </group>
+                  {/* Tall upright black bunny-ear ribbon bow on top of head */}
+                  <group ref={astolfoBunnyEarsRef} position={[0, 0.24, -0.02]}>
+                    <mesh
+                      geometry={chibiAssets.geometries.astolfoBunnyEarL}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoBunnyBlack}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      geometry={chibiAssets.geometries.astolfoBunnyEarR}
+                      material={isGhost ? m.ghost : chibiAssets.materials.astolfoBunnyBlack}
+                      castShadow={castShadow}
+                    />
+                  </group>
                 </group>
               )}
 

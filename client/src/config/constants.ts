@@ -1158,6 +1158,15 @@ export const EMOTE_MUSIC_TRACKS: Record<EmoteMusicTrackId, EmoteMusicTrackMeta> 
     mood: 'Playful Spooky Marimba Jig',
     accentColor: '#fb923c',
   },
+  astolfo_bunny_beat: {
+    id: 'astolfo_bunny_beat',
+    title: 'Yahoo! Paladin Bunny Hop',
+    artist: 'Astolfo OST Synth',
+    kind: 'loop',
+    bpm: 150,
+    mood: 'Upbeat Idol Paladin Pop Synth',
+    accentColor: '#f472b6',
+  },
 };
 
 export type DualFormSkinId = 'kurumi_tokisaki' | 'rimuru_tempest' | 'nezuko_kamado';
@@ -1196,8 +1205,8 @@ export const DUAL_FORM_SKINS: Record<DualFormSkinId, DualFormSkinMeta> = {
       },
       {
         id: 'human_demon_lord',
-        label: 'Dạng Người (Ma Vương)',
-        description: 'Tóc xanh bạc dài, áo choàng Ma Vương Tempest viền lông trắng và kiếm.',
+        label: 'Dạng Người (Chim Cánh Cụt)',
+        description: 'Tóc xanh bồng bềnh trong bộ đồ liền thân Chim Cánh Cụt xanh đậm bụng trắng, mũ mỏ vàng, tay cánh phồng & bé Slime bay bên vai.',
       },
     ],
   },
@@ -1242,6 +1251,7 @@ export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkin
   frieren_zoltraak: 'frieren',
   asuna_starburst_flash: 'asuna_yuuki',
   hu_tao_spirit_march: 'hu_tao',
+  astolfo_bunny_hop: 'astolfo',
 };
 
 export const FORM_TOGGLE_EMOTE_TO_SKIN: Partial<Record<AuraEmoteId, CharacterSkinId>> = {
@@ -1382,7 +1392,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     label: 'Rimuru Tempest',
     tag: '2 Dạng · Ma Vương',
     category: 'anime_female',
-    description: 'Chúa tể Jura Tempest có thể biến đổi linh hoạt giữa Dạng Slime và Dạng Người.',
+    description: 'Chúa tể Jura Tempest có thể biến đổi linh hoạt giữa Dạng Slime và Dạng Chim Cánh Cụt.',
     accentColor: '#38bdf8',
     secondaryColor: '#fbbf24',
     skinColor: '#fde2c4',
@@ -1521,6 +1531,17 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     secondaryColor: '#ef4444',
     skinColor: '#fde2c4',
     shirtColor: '#e11d48',
+  },
+  {
+    value: 'astolfo',
+    label: 'Astolfo (Saber)',
+    tag: 'Tai Thỏ · Kỵ Sĩ',
+    category: 'anime_female',
+    description: 'Kỵ Sĩ Tai Thỏ Đen trong váy Maid-Paladin viền vàng, tóc hồng lọn trắng, găng tay giáp sao & kiếm Vulcano Caligorante.',
+    accentColor: '#f472b6',
+    secondaryColor: '#fde047',
+    skinColor: '#fde2c4',
+    shirtColor: '#23212b',
   },
 ];
 
@@ -1770,5 +1791,13 @@ export const AURA_EMOTE_OPTIONS: AuraEmoteMetadata[] = [
     trackId: 'hu_tao_ghost_jig',
     accentColor: '#fb923c',
     characterSkin: 'hu_tao',
+  },
+  {
+    value: 'astolfo_bunny_hop',
+    label: 'Yahoo! Bunny Hop',
+    description: 'Giơ 2 tay giả tai thỏ nhún nhảy cực năng lượng giữa vòng sao hồng vàng 150 BPM.',
+    trackId: 'astolfo_bunny_beat',
+    accentColor: '#f472b6',
+    characterSkin: 'astolfo',
   },
 ];

@@ -430,6 +430,27 @@ export const SYNTH_PRESETS: Record<PresetTrackId, SynthPreset> = {
     wetMix: 0.3,
     delaySec: 0.168,
   },
+  astolfo_bunny_beat: {
+    mode: 'loop',
+    bpm: 150,
+    drumPattern: 'trap',
+    timbre: 'electro',
+    bassRoots: [87.31, 98.0, 82.41, 110.0], // F2, G2, E2, A2
+    chords: [
+      [349.23, 440.0, 523.25],  // F
+      [392.0, 493.88, 587.33],  // G
+      [329.63, 392.0, 493.88],  // Em
+      [220.0, 261.63, 329.63],  // Am
+    ],
+    leadSteps: {
+      0: 698.46, 2: 880.0, 4: 1046.5, 6: 880.0, 8: 783.99, 10: 880.0, 12: 1046.5, 14: 1174.66,
+      16: 783.99, 18: 987.77, 20: 1174.66, 22: 987.77, 24: 880.0, 28: 987.77, 30: 1174.66,
+      32: 659.25, 34: 783.99, 36: 987.77, 38: 1174.66, 40: 1046.5, 44: 987.77, 46: 783.99,
+      48: 880.0, 50: 1046.5, 52: 1318.51, 56: 1174.66, 58: 1046.5, 60: 880.0, 62: 1046.5,
+    },
+    wetMix: 0.28,
+    delaySec: 0.15,
+  },
 };
 
 function isLegacyTrackId(
@@ -657,6 +678,8 @@ export function mapEmoteToTrack(emoteId: AuraEmoteId): EmoteMusicTrackId | null 
       return 'asuna_sword_step';
     case 'hu_tao_spirit_march':
       return 'hu_tao_ghost_jig';
+    case 'astolfo_bunny_hop':
+      return 'astolfo_bunny_beat';
     case 'none':
     default:
       return null;

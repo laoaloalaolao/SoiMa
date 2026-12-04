@@ -9,6 +9,7 @@ import type {
 } from '../../types/game';
 import { useSceneAssets } from './sceneAssets';
 import { useKurumiAssets } from './kurumiAssets';
+import { useChibiAnimeAssets } from './chibiAnimeAssets';
 
 export interface AuraEffects3DProps {
   characterSkin?: CharacterSkinId;
@@ -68,6 +69,7 @@ const EMOTE_SHOCKWAVE_COLORS: Record<Exclude<AuraEmoteId, 'none'>, string> = {
   frieren_zoltraak: '#67e8f9',
   asuna_starburst_flash: '#f87171',
   hu_tao_spirit_march: '#fb923c',
+  astolfo_bunny_hop: '#f472b6',
 };
 
 const EMOTE_BPM_MAP: Partial<Record<Exclude<AuraEmoteId, 'none'>, number>> = {
@@ -93,6 +95,7 @@ const EMOTE_BPM_MAP: Partial<Record<Exclude<AuraEmoteId, 'none'>, number>> = {
   frieren_zoltraak: 96,
   asuna_starburst_flash: 148,
   hu_tao_spirit_march: 134,
+  astolfo_bunny_hop: 150,
 };
 
 function getFormShiftFlashColor(skin: CharacterSkinId): string {
@@ -123,6 +126,7 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
 }) => {
   const assets = useSceneAssets();
   const kurumiAssets = useKurumiAssets(characterSkin === 'kurumi_tokisaki');
+  const chibiAssets = useChibiAnimeAssets(characterSkin === 'rimuru_tempest');
 
   const skinOuterRingRef = useRef<THREE.Mesh>(null);
   const skinInnerRingRef = useRef<THREE.Mesh>(null);
@@ -141,6 +145,9 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
   const kurumiClockSigilRef = useRef<THREE.Mesh>(null);
   const kurumiShadowVeilRef = useRef<THREE.Mesh>(null);
   const kurumiPetalsGroupRef = useRef<THREE.Group>(null);
+  const rimuruSplashDiscRef = useRef<THREE.Mesh>(null);
+  const rimuruMistVeilRef = useRef<THREE.Mesh>(null);
+  const rimuruBubblesGroupRef = useRef<THREE.Group>(null);
 
   const prevSkinRef = useRef<CharacterSkinId>(characterSkin);
   const prevFormRef = useRef<CharacterFormIndex>(characterForm);
@@ -203,7 +210,8 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
     auraEmote === 'raiden_musou_slash' ||
     auraEmote === 'nezuko_bakketsu_bloom' ||
     auraEmote === 'frieren_zoltraak' ||
-    auraEmote === 'makima_bang';
+    auraEmote === 'makima_bang' ||
+    auraEmote === 'astolfo_bunny_hop';
 
   const shockwaveSecondaryMat = useMemo(() => {
     if (!hasSecondaryRing || isGhost) {
@@ -228,7 +236,9 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
                       ? '#fbbf24'
                       : auraEmote === 'makima_bang'
                         ? '#fbbf24'
-                        : '#9333ea';
+                        : auraEmote === 'astolfo_bunny_hop'
+                          ? '#fde047'
+                          : '#9333ea';
     return new THREE.MeshBasicMaterial({
       color: secondaryColor,
       transparent: true,
@@ -257,8 +267,13 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
     clockTimeRef.current = t;
     const motion = reducedMotion ? 0.2 : 1;
 
-    // Form-shift expanding burst flash (1.15s cinematic Zafkiel Clock + Shadow Mist + Rose Petals for Kurumi; 1.0s for others)
-    const burstDuration = characterSkin === 'kurumi_tokisaki' ? 1.15 : 1.0;
+    // Form-shift expanding burst flash (1.15s Kurumi Zafkiel, 1.1s Rimuru Slime Splash, 1.0s others)
+    const burstDuration =
+      characterSkin === 'kurumi_tokisaki'
+        ? 1.15
+        : characterSkin === 'rimuru_tempest'
+          ? 1.1
+          : 1.0;
     if (formBurstStartRef.current !== null) {
       const elapsed = t - formBurstStartRef.current;
       if (elapsed >= 0 && elapsed < burstDuration && !isGhost) {
@@ -316,6 +331,43 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
             }
           }
         }
+
+        // Rimuru 1.1s Cinematic Slime Splash & 12 Floating Blue Bubbles Burst
+        if (characterSkin === 'rimuru_tempest' && chibiAssets) {
+          if (rimuruSplashDiscRef.current) {
+            rimuruSplashDiscRef.current.visible = true;
+            const rs = 0.35 + eased * 1.3;
+            rimuruSplashDiscRef.current.scale.set(rs, rs, 1);
+            rimuruSplashDiscRef.current.rotation.z = -elapsed * 2.2;
+            chibiAssets.materials.slimeSplashMat.opacity =
+              progress < 0.7 ? 0.9 : ((1 - progress) / 0.3) * 0.9;
+          }
+          if (rimuruMistVeilRef.current) {
+            rimuruMistVeilRef.current.visible = progress < 0.9;
+            const ms = 0.68 + eased * 0.58;
+            rimuruMistVeilRef.current.scale.set(ms, 0.8 + progress * 0.4, ms);
+            rimuruMistVeilRef.current.position.y = 0.2 + progress * 0.65;
+            rimuruMistVeilRef.current.rotation.y = -elapsed * 4.2;
+            chibiAssets.materials.slimeMistMat.opacity =
+              progress < 0.35
+                ? (progress / 0.35) * 0.42
+                : Math.max(0, (1 - (progress - 0.35) / 0.55) * 0.42);
+          }
+          if (rimuruBubblesGroupRef.current) {
+            rimuruBubblesGroupRef.current.visible = true;
+            const children = rimuruBubblesGroupRef.current.children;
+            for (let i = 0; i < children.length; i++) {
+              const child = children[i];
+              const baseAngle = (i / children.length) * Math.PI * 2;
+              const angle = baseAngle - elapsed * 3.0;
+              const rad = 0.35 + eased * 0.58 + (i % 3) * 0.1;
+              const py = 0.08 + progress * 1.8 + (i % 4) * 0.12;
+              child.position.set(Math.cos(angle) * rad, py, Math.sin(angle) * rad);
+              const bs = (1 - progress * 0.5) * (0.75 + (i % 3) * 0.25);
+              child.scale.set(bs, bs, bs);
+            }
+          }
+        }
       } else {
         formBurstStartRef.current = null;
         if (formShiftBurstRef.current) formShiftBurstRef.current.visible = false;
@@ -323,10 +375,17 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
         if (kurumiClockSigilRef.current) kurumiClockSigilRef.current.visible = false;
         if (kurumiShadowVeilRef.current) kurumiShadowVeilRef.current.visible = false;
         if (kurumiPetalsGroupRef.current) kurumiPetalsGroupRef.current.visible = false;
+        if (rimuruSplashDiscRef.current) rimuruSplashDiscRef.current.visible = false;
+        if (rimuruMistVeilRef.current) rimuruMistVeilRef.current.visible = false;
+        if (rimuruBubblesGroupRef.current) rimuruBubblesGroupRef.current.visible = false;
         formBurstMat.opacity = 0;
         if (kurumiAssets) {
           kurumiAssets.materials.zafkielGroundMat.opacity = 0;
           kurumiAssets.materials.shadowMistMat.opacity = 0;
+        }
+        if (chibiAssets) {
+          chibiAssets.materials.slimeSplashMat.opacity = 0;
+          chibiAssets.materials.slimeMistMat.opacity = 0;
         }
       }
     } else {
@@ -335,6 +394,9 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
       if (kurumiClockSigilRef.current) kurumiClockSigilRef.current.visible = false;
       if (kurumiShadowVeilRef.current) kurumiShadowVeilRef.current.visible = false;
       if (kurumiPetalsGroupRef.current) kurumiPetalsGroupRef.current.visible = false;
+      if (rimuruSplashDiscRef.current) rimuruSplashDiscRef.current.visible = false;
+      if (rimuruMistVeilRef.current) rimuruMistVeilRef.current.visible = false;
+      if (rimuruBubblesGroupRef.current) rimuruBubblesGroupRef.current.visible = false;
     }
 
     if (skinOuterRingRef.current) {
@@ -568,6 +630,10 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
         ringMat = m.auraHuTaoRing;
         shardMat = m.auraEmberOrb;
         break;
+      case 'astolfo':
+        ringMat = m.auraZeroTwoRing;
+        shardMat = m.auraPinkSparkle;
+        break;
       default:
         break;
     }
@@ -607,7 +673,8 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
     characterSkin === 'yor_forger' ||
     characterSkin === 'frieren' ||
     characterSkin === 'asuna_yuuki' ||
-    characterSkin === 'hu_tao';
+    characterSkin === 'hu_tao' ||
+    characterSkin === 'astolfo';
 
   const hasRisingPillars =
     !isGhost &&
@@ -631,11 +698,14 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
     auraEmote === 'yor_thorn_dance' ||
     auraEmote === 'frieren_zoltraak' ||
     auraEmote === 'asuna_starburst_flash' ||
-    auraEmote === 'hu_tao_spirit_march';
+    auraEmote === 'hu_tao_spirit_march' ||
+    auraEmote === 'astolfo_bunny_hop';
 
   const emoteOrbitMatPrimary = isGhost
     ? m.ghost
-    : auraEmote === 'tsundere_stomp' || auraEmote === 'zero_two_darling_dance'
+    : auraEmote === 'tsundere_stomp' ||
+        auraEmote === 'zero_two_darling_dance' ||
+        auraEmote === 'astolfo_bunny_hop'
       ? m.auraPinkSparkle
       : auraEmote === 'kurumi_zafkiel_time' || auraEmote === 'saber_excalibur_oath'
         ? m.kurumiClockGold
@@ -711,6 +781,34 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
                   key={`kurumi-burst-petal-${idx}`}
                   geometry={kurumiAssets.geometries.rosePetalSingle}
                   material={kurumiAssets.materials.rosePetalMat}
+                />
+              ))}
+            </group>
+          </>
+        )}
+        {characterSkin === 'rimuru_tempest' && chibiAssets && (
+          <>
+            <mesh
+              ref={rimuruSplashDiscRef}
+              visible={false}
+              position={[0, 0.02, 0]}
+              rotation={[-Math.PI / 2, 0, 0]}
+              geometry={chibiAssets.geometries.slimeSplashDisc}
+              material={chibiAssets.materials.slimeSplashMat}
+            />
+            <mesh
+              ref={rimuruMistVeilRef}
+              visible={false}
+              position={[0, 0.55, 0]}
+              geometry={chibiAssets.geometries.slimeMistVeil}
+              material={chibiAssets.materials.slimeMistMat}
+            />
+            <group ref={rimuruBubblesGroupRef} visible={false}>
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((idx) => (
+                <mesh
+                  key={`rimuru-burst-bubble-${idx}`}
+                  geometry={chibiAssets.geometries.slimeBubbleGeo}
+                  material={chibiAssets.materials.slimeBubbleMat}
                 />
               ))}
             </group>

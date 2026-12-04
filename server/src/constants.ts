@@ -344,6 +344,7 @@ export const CHARACTER_SKINS: CharacterSkinId[] = [
   'frieren',
   'asuna_yuuki',
   'hu_tao',
+  'astolfo',
 ];
 
 export type DualFormSkinId = 'kurumi_tokisaki' | 'rimuru_tempest' | 'nezuko_kamado';
@@ -445,6 +446,7 @@ export const AURA_EMOTES: AuraEmoteId[] = [
   'frieren_zoltraak',
   'asuna_starburst_flash',
   'hu_tao_spirit_march',
+  'astolfo_bunny_hop',
 ];
 
 export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkinId>> = {
@@ -467,6 +469,7 @@ export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkin
   frieren_zoltraak: 'frieren',
   asuna_starburst_flash: 'asuna_yuuki',
   hu_tao_spirit_march: 'hu_tao',
+  astolfo_bunny_hop: 'astolfo',
 };
 
 export const FORM_TOGGLE_EMOTE_TO_SKIN: Partial<Record<AuraEmoteId, CharacterSkinId>> = {

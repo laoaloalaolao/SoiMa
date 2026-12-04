@@ -717,6 +717,11 @@ const ModelAvatar3DInner: React.FC<ModelAvatar3DProps> = ({
       const beat = t * (134 / 60) * Math.PI + seatPhase;
       levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.065 * motion : 0;
       bodyRoll += Math.sin(beat) * 0.08 * motion;
+    } else if (auraEmote === 'astolfo_bunny_hop') {
+      const beat = t * (150 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.12 * motion : 0;
+      bodyRoll += Math.sin(beat) * 0.1 * motion;
+      bodyYaw += Math.sin(beat * 0.5) * 0.2 * motion;
     }
 
     if (isGhost) {

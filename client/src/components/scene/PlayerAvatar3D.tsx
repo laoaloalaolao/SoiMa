@@ -281,7 +281,8 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     characterSkin === 'hu_tao' ||
     characterSkin === 'kurumi_tokisaki' ||
     characterSkin === 'raiden_shogun' ||
-    characterSkin === 'zero_two';
+    characterSkin === 'zero_two' ||
+    characterSkin === 'astolfo';
 
   let nameplateY = isGhost
     ? 2.25
