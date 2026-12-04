@@ -278,6 +278,7 @@ export function registerSocketHandlers(
           roomManager.updateAuraState(room.roomCode, player.id, {
             auraPose: payload.auraPose,
             auraEmote: payload.auraEmote,
+            characterForm: payload.characterForm,
           });
           emitRoomState(room);
           safeAck(cb, { ok: true });

@@ -15,6 +15,7 @@ import {
   PawPrint,
   Play,
   Plus,
+  RefreshCw,
   Settings,
   Sparkles,
   Square,
@@ -30,6 +31,7 @@ import type {
   AccessoryStyle,
   AuraEmoteId,
   AuraPoseId,
+  CharacterFormIndex,
   CharacterModelId,
   CharacterSkinId,
   HatStyle,
@@ -46,6 +48,8 @@ import {
   AURA_POSE_OPTIONS,
   CHARACTER_MODEL_OPTIONS,
   CHARACTER_SKIN_OPTIONS,
+  DUAL_FORM_SKINS,
+  EMOTE_CHARACTER_BINDINGS,
   EMOTE_MUSIC_TRACKS,
   HAT_COLORS,
   HAT_STYLES,
@@ -54,6 +58,7 @@ import {
   SHIRT_COLORS,
   SKIN_COLORS,
   WOLF_STYLE_OPTIONS,
+  isDualFormSkin,
 } from '../../config/constants';
 import type { EmoteMusicSnapshot } from '../../services/emoteMusicService';
 import { SERVER_URL } from '../../services/socket';
@@ -199,6 +204,10 @@ function getDefaultAppearance(): PlayerAppearance {
     const saved = localStorage.getItem(APPEARANCE_STORAGE_KEY);
     if (!saved) return fallback;
     const parsed = JSON.parse(saved) as Partial<PlayerAppearance>;
+    const resolvedSkin =
+      parsed.characterSkin && VALID_CHARACTER_SKINS.has(parsed.characterSkin)
+        ? parsed.characterSkin
+        : fallback.characterSkin;
     return {
       shirtColor:
         typeof parsed.shirtColor === 'string' && parsed.shirtColor.trim()
@@ -228,10 +237,10 @@ function getDefaultAppearance(): PlayerAppearance {
         parsed.accessory && VALID_ACCESSORIES.has(parsed.accessory)
           ? parsed.accessory
           : fallback.accessory,
-      characterSkin:
-        parsed.characterSkin && VALID_CHARACTER_SKINS.has(parsed.characterSkin)
-          ? parsed.characterSkin
-          : fallback.characterSkin,
+      characterSkin: resolvedSkin,
+      ...(isDualFormSkin(resolvedSkin)
+        ? { characterForm: parsed.characterForm === 1 ? 1 : 0 }
+        : {}),
       auraPose:
         parsed.auraPose && VALID_AURA_POSES.has(parsed.auraPose)
           ? parsed.auraPose
@@ -278,6 +287,13 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
 }
 
 type StudioTabId = 'character' | 'aura' | 'wolf' | 'accessories';
+type SkinCategoryFilter = 'all' | 'anime_female' | 'aura_farming';
+
+const SKIN_CATEGORY_TABS: ReadonlyArray<{ id: SkinCategoryFilter; label: string }> = [
+  { id: 'all', label: 'Tất cả' },
+  { id: 'anime_female', label: 'Anime Nữ' },
+  { id: 'aura_farming', label: 'Aura-Farming' },
+];
 
 interface AppearancePickerProps {
   appearance: PlayerAppearance;
@@ -297,6 +313,7 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
   compact = false,
 }) => {
   const [activeTab, setActiveTab] = useState<StudioTabId>('character');
+  const [skinCategory, setSkinCategory] = useState<SkinCategoryFilter>('all');
 
   const hatStyleOptions = useMemo(
     () =>
@@ -349,6 +366,30 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
   const activeMusicTrack = activeMusicTrackId ? EMOTE_MUSIC_TRACKS[activeMusicTrackId] : null;
   const isMusicPlaying = Boolean(
     emoteMusicSnapshot?.isPlaying && emoteMusicSnapshot.activeTrackId
+  );
+  const showMusicBanner = Boolean(
+    isMusicPlaying && activeMusicTrack && activeMusicTrack.kind !== 'sfx'
+  );
+
+  const filteredSkins = useMemo(() => {
+    if (skinCategory === 'all') return CHARACTER_SKIN_OPTIONS;
+    return CHARACTER_SKIN_OPTIONS.filter((skin) => skin.category === skinCategory);
+  }, [skinCategory]);
+
+  const dualFormMeta = isDualFormSkin(currentSkinId) ? DUAL_FORM_SKINS[currentSkinId] : null;
+  const currentFormIndex: CharacterFormIndex = appearance.characterForm === 1 ? 1 : 0;
+
+  const exclusiveEmotes = useMemo(
+    () => AURA_EMOTE_OPTIONS.filter((opt) => opt.characterSkin === currentSkinId),
+    [currentSkinId]
+  );
+  const universalEmotes = useMemo(
+    () => AURA_EMOTE_OPTIONS.filter((opt) => !opt.characterSkin),
+    []
+  );
+  const youtubeTracks = useMemo(
+    () => Object.values(EMOTE_MUSIC_TRACKS).filter((track) => Boolean(track.youtubeUrl)),
+    []
   );
 
   const handleSelectTab = (tab: StudioTabId) => {
@@ -449,15 +490,40 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                Skin Aura-Farming
+                Skin Nhân Vật
               </span>
               <span className="text-[11px] font-medium text-emerald-300">
                 {activeSkinMeta.label}
               </span>
             </div>
 
+            <div
+              role="group"
+              aria-label="Lọc danh mục skin"
+              className="mb-2.5 flex flex-wrap gap-1.5"
+            >
+              {SKIN_CATEGORY_TABS.map((tab) => {
+                const isCatActive = skinCategory === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={isCatActive}
+                    onClick={() => setSkinCategory(tab.id)}
+                    className={`min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                      isCatActive
+                        ? 'border-emerald-400/75 bg-emerald-500/20 text-emerald-100'
+                        : 'border-white/10 bg-slate-950/60 text-slate-300 hover:border-white/25 hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <div className={compact ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2 sm:grid-cols-3'}>
-              {CHARACTER_SKIN_OPTIONS.map((skin) => {
+              {filteredSkins.map((skin) => {
                 const active = currentSkinId === skin.value;
                 return (
                   <button
@@ -465,20 +531,35 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => {
+                      const boundSkin =
+                        currentAuraEmote !== 'none'
+                          ? EMOTE_CHARACTER_BINDINGS[currentAuraEmote]
+                          : undefined;
+                      const shouldResetEmote = Boolean(boundSkin && boundSkin !== skin.value);
+                      if (shouldResetEmote) {
+                        onSelectEmote?.('none');
+                      }
+                      const nextForm: CharacterFormIndex | undefined = isDualFormSkin(skin.value)
+                        ? 0
+                        : undefined;
                       if (skin.value !== 'none') {
                         onChange({
                           ...appearance,
                           characterSkin: skin.value,
+                          characterForm: nextForm,
                           characterModel: 'classic',
                           hatStyle: 'none',
                           accessory: 'none',
                           skinColor: skin.skinColor ?? currentSkinColor,
                           shirtColor: skin.shirtColor ?? appearance.shirtColor,
+                          ...(shouldResetEmote ? { auraEmote: 'none' } : {}),
                         });
                       } else {
                         onChange({
                           ...appearance,
                           characterSkin: 'none',
+                          characterForm: undefined,
+                          ...(shouldResetEmote ? { auraEmote: 'none' } : {}),
                         });
                       }
                       onChangePreviewMode('human');
@@ -521,6 +602,51 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
             </div>
           </div>
 
+          {dualFormMeta && (
+            <div className="rounded-xl border border-rose-400/35 bg-gradient-to-r from-rose-950/45 via-slate-900/80 to-amber-950/35 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-rose-100">
+                  <RefreshCw className="h-3.5 w-3.5 text-rose-300" aria-hidden="true" />
+                  <span>Xem trước Hình Dạng (2 Form)</span>
+                </div>
+                <span className="text-[11px] font-semibold text-amber-300">
+                  {dualFormMeta.forms[currentFormIndex].label}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {dualFormMeta.forms.map((formMeta, idx) => {
+                  const formIdx = idx as CharacterFormIndex;
+                  const active = currentFormIndex === formIdx;
+                  return (
+                    <button
+                      key={formMeta.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => {
+                        onChange({
+                          ...appearance,
+                          characterForm: formIdx,
+                        });
+                        onChangePreviewMode('human');
+                      }}
+                      className={`min-h-[48px] flex flex-col items-start justify-center gap-0.5 rounded-lg border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                        active
+                          ? 'border-rose-400/80 bg-rose-500/20 text-rose-50 ring-1 ring-rose-400/35'
+                          : 'border-white/10 bg-slate-950/65 text-slate-200 hover:border-rose-400/40'
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold">{formMeta.label}</span>
+                        {active && <Check className="h-3.5 w-3.5 shrink-0 text-rose-300" aria-hidden="true" />}
+                      </div>
+                      <p className="text-[10px] leading-snug text-slate-300">{formMeta.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
@@ -551,7 +677,26 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => {
-                      onChange({ ...appearance, characterModel: option.value });
+                      const isNonClassic = option.value !== 'classic';
+                      const boundSkin =
+                        currentAuraEmote !== 'none'
+                          ? EMOTE_CHARACTER_BINDINGS[currentAuraEmote]
+                          : undefined;
+                      const shouldResetEmote = isNonClassic && Boolean(boundSkin);
+                      if (shouldResetEmote) {
+                        onSelectEmote?.('none');
+                      }
+                      onChange({
+                        ...appearance,
+                        characterModel: option.value,
+                        ...(isNonClassic
+                          ? {
+                              characterSkin: 'none',
+                              characterForm: undefined,
+                              ...(shouldResetEmote ? { auraEmote: 'none' } : {}),
+                            }
+                          : {}),
+                      });
                       onChangePreviewMode('human');
                     }}
                     className={`relative min-h-[58px] flex flex-col items-start justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
@@ -696,7 +841,7 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
           aria-label="Pose & Emote"
           className={compact ? 'space-y-3.5' : 'space-y-4'}
         >
-          {(isMusicPlaying || currentAuraEmote !== 'none') && activeMusicTrack && (
+          {showMusicBanner && activeMusicTrack && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-400/45 bg-gradient-to-r from-purple-950/70 via-slate-900/85 to-amber-950/50 px-3 py-2.5 shadow-lg">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-500/25 text-purple-200">
@@ -795,7 +940,90 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
             </div>
           </div>
 
-          {/* 5 Aura Emotes with Music */}
+          {/* Exclusive & Form-Shift Emotes for active skin */}
+          {exclusiveEmotes.length > 0 && (
+            <div className="rounded-xl border border-rose-400/35 bg-gradient-to-br from-rose-950/35 via-slate-950/80 to-purple-950/35 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-200">
+                  Emote Độc Quyền &amp; Chuyển Dạng
+                </span>
+                <span className="text-[11px] font-medium text-amber-300">
+                  {activeSkinMeta.label}
+                </span>
+              </div>
+
+              <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}>
+                {exclusiveEmotes.map((option) => {
+                  const active = currentAuraEmote === option.value;
+                  const track = option.trackId ? EMOTE_MUSIC_TRACKS[option.trackId] : null;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={option.isFormToggle ? undefined : active}
+                      onClick={() => {
+                        onSelectEmote?.(option.value);
+                        if (option.isFormToggle) {
+                          const nextForm: CharacterFormIndex =
+                            (appearance.characterForm ?? 0) === 0 ? 1 : 0;
+                          onChange({
+                            ...appearance,
+                            characterForm: nextForm,
+                            auraEmote: 'none',
+                          });
+                        } else {
+                          onChange({ ...appearance, auraEmote: option.value });
+                        }
+                        onChangePreviewMode('human');
+                      }}
+                      className={`min-h-[56px] flex items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                        active
+                          ? 'border-rose-400/85 bg-rose-500/20 text-rose-50 ring-1 ring-rose-400/35 shadow-md shadow-rose-950/40'
+                          : 'border-white/10 bg-slate-950/75 text-slate-200 hover:border-rose-400/45 hover:bg-slate-900/90'
+                      }`}
+                    >
+                      <span
+                        className="mt-1 h-3 w-3 shrink-0 rounded-full border border-white/40"
+                        style={{
+                          backgroundColor: option.accentColor,
+                          boxShadow: active ? `0 0 10px ${option.accentColor}` : undefined,
+                        }}
+                        aria-hidden="true"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="truncate text-xs font-bold text-slate-100">
+                            {option.label}
+                          </span>
+                          {option.isFormToggle ? (
+                            <span className="inline-flex items-center gap-1 rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">
+                              <RefreshCw className="h-2.5 w-2.5" aria-hidden="true" />
+                              Form {currentFormIndex}
+                            </span>
+                          ) : active ? (
+                            <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-rose-400 text-slate-950">
+                              <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                            </span>
+                          ) : null}
+                        </div>
+                        {track && (
+                          <div className="mt-0.5 inline-flex items-center gap-1 rounded border border-rose-400/30 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-rose-200">
+                            <Music className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{track.title}</span>
+                          </div>
+                        )}
+                        <p className="mt-0.5 text-[11px] leading-snug text-slate-300">
+                          {option.description}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Universal Aura Emotes with Music */}
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
@@ -807,7 +1035,7 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
             </div>
 
             <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}>
-              {AURA_EMOTE_OPTIONS.map((option) => {
+              {universalEmotes.map((option) => {
                 const active = currentAuraEmote === option.value;
                 const track = option.trackId ? EMOTE_MUSIC_TRACKS[option.trackId] : null;
                 return (
@@ -862,33 +1090,35 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
           </div>
 
           {/* YouTube Track Reference Links */}
-          <div className="rounded-xl border border-white/10 bg-slate-950/65 p-2.5">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-              <Music className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-              <span>Nhạc gốc tham chiếu (YouTube)</span>
+          {youtubeTracks.length > 0 && (
+            <div className="rounded-xl border border-white/10 bg-slate-950/65 p-2.5">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                <Music className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                <span>Nhạc gốc tham chiếu (YouTube)</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {youtubeTracks.map((track) => (
+                  <a
+                    key={track.id}
+                    href={track.youtubeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-slate-900/80 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-amber-400/50 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{ backgroundColor: track.accentColor }}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {track.title} — {track.artist}
+                    </span>
+                    <ExternalLink className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                  </a>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {[EMOTE_MUSIC_TRACKS.swagness, EMOTE_MUSIC_TRACKS.heartburn_slowed].map((track) => (
-                <a
-                  key={track.id}
-                  href={track.youtubeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-slate-900/80 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-amber-400/50 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                >
-                  <span
-                    className="h-2 w-2 rounded-full shrink-0"
-                    style={{ backgroundColor: track.accentColor }}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {track.title} — {track.artist}
-                  </span>
-                  <ExternalLink className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
-                </a>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -1208,6 +1438,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         skinColor: myPlayer.appearance.skinColor ?? prev.skinColor ?? (SKIN_COLORS[1] ?? '#f5cba7'),
         accessory: myPlayer.appearance.accessory ?? prev.accessory ?? 'none',
         characterSkin: myPlayer.appearance.characterSkin ?? prev.characterSkin ?? 'none',
+        characterForm: myPlayer.appearance.characterForm,
         auraPose: myPlayer.appearance.auraPose ?? prev.auraPose ?? 'none',
         auraEmote: myPlayer.appearance.auraEmote ?? 'none',
       }));
@@ -1221,6 +1452,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     myPlayer?.appearance?.skinColor,
     myPlayer?.appearance?.accessory,
     myPlayer?.appearance?.characterSkin,
+    myPlayer?.appearance?.characterForm,
     myPlayer?.appearance?.auraPose,
     myPlayer?.appearance?.auraEmote,
   ]);
@@ -1305,6 +1537,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       skinColor: nextSkin,
       accessory: nextAccessory,
       characterSkin: nextCharacterSkin,
+      characterForm: isDualFormSkin(nextCharacterSkin) ? 0 : undefined,
       auraPose: nextAuraPose,
       auraEmote: 'none',
     });

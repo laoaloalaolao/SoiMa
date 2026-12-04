@@ -198,14 +198,19 @@ const PreviewStage: React.FC<PreviewStageProps> = React.memo(
   ({ appearance, previewMode, reducedMotion }) => {
     const assets = useSceneAssets();
     const characterModel: CharacterModelId = appearance.characterModel ?? 'classic';
+    const characterSkin: CharacterSkinId = appearance.characterSkin ?? 'none';
+    const characterForm = appearance.characterForm ?? 0;
+    const isSlimeForm =
+      characterSkin === 'rimuru_tempest' && characterForm === 0;
     const auraPose: AuraPoseId = appearance.auraPose ?? 'none';
     const auraEmote: AuraEmoteId = appearance.auraEmote ?? 'none';
     const isWolfMode = previewMode === 'wolf';
     const showLogSeat =
       !isWolfMode &&
-      characterModel === 'classic' &&
+      (characterModel === 'classic' || characterSkin !== 'none') &&
       auraPose === 'none' &&
-      auraEmote !== 'heartburn_float';
+      auraEmote === 'none' &&
+      !isSlimeForm;
 
     return (
       <group position={[0, -0.9, 0]}>
@@ -299,12 +304,13 @@ const PreviewStage: React.FC<PreviewStageProps> = React.memo(
               />
             </React.Suspense>
           </ModelErrorBoundary>
-        ) : characterModel !== 'classic' ? (
+        ) : characterModel !== 'classic' && characterSkin === 'none' ? (
           <ModelErrorBoundary
             key={`human-${characterModel}`}
             fallback={
               <ClassicCharacterRig
                 appearance={appearance}
+                characterForm={characterForm}
                 reducedMotion={reducedMotion}
                 previewMode
               />
@@ -314,6 +320,7 @@ const PreviewStage: React.FC<PreviewStageProps> = React.memo(
               fallback={
                 <ClassicCharacterRig
                   appearance={appearance}
+                  characterForm={characterForm}
                   reducedMotion={reducedMotion}
                   previewMode
                 />
@@ -327,6 +334,7 @@ const PreviewStage: React.FC<PreviewStageProps> = React.memo(
                 hatColor={appearance.hatColor}
                 accessory={appearance.accessory}
                 characterSkin={appearance.characterSkin}
+                characterForm={characterForm}
                 auraPose={appearance.auraPose}
                 auraEmote={appearance.auraEmote}
                 reducedMotion={reducedMotion}
@@ -337,6 +345,7 @@ const PreviewStage: React.FC<PreviewStageProps> = React.memo(
         ) : (
           <ClassicCharacterRig
             appearance={appearance}
+            characterForm={characterForm}
             reducedMotion={reducedMotion}
             previewMode
           />
@@ -385,10 +394,11 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
     );
 
     const activeEmoteMeta = useMemo(
-      () =>
-        !isWolfMode && auraEmote !== 'none'
-          ? AURA_EMOTE_OPTIONS.find((item) => item.value === auraEmote) ?? null
-          : null,
+      () => {
+        if (isWolfMode || auraEmote === 'none') return null;
+        const found = AURA_EMOTE_OPTIONS.find((item) => item.value === auraEmote) ?? null;
+        return found && !found.isFormToggle ? found : null;
+      },
       [auraEmote, isWolfMode]
     );
 
@@ -400,13 +410,17 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
         );
       }
       if (activeSkinMeta) {
+        if (activeSkinMeta.forms) {
+          const formIdx = appearance.characterForm === 1 ? 1 : 0;
+          return `${activeSkinMeta.label} · ${activeSkinMeta.forms[formIdx].label}`;
+        }
         return activeSkinMeta.label;
       }
       const modelId = appearance.characterModel ?? 'classic';
       return (
         CHARACTER_MODEL_OPTIONS.find((item) => item.value === modelId)?.label ?? 'Cổ điển'
       );
-    }, [activeSkinMeta, appearance.characterModel, appearance.wolfStyle, isWolfMode]);
+    }, [activeSkinMeta, appearance.characterForm, appearance.characterModel, appearance.wolfStyle, isWolfMode]);
 
     return (
       <div

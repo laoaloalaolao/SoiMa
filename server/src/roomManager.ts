@@ -4,6 +4,7 @@ import type {
   AuraEmoteId,
   AuraPoseId,
   AutoStyle,
+  CharacterFormIndex,
   CharacterModelId,
   CharacterSkinId,
   EventFrequency,
@@ -32,6 +33,8 @@ import {
   CHARACTER_SKINS,
   DEFAULT_RULE_MODIFIERS,
   DEFAULT_SETTINGS,
+  EMOTE_CHARACTER_BINDINGS,
+  FORM_TOGGLE_EMOTE_TO_SKIN,
   HAT_COLORS,
   HAT_STYLES,
   MAX_PLAYERS,
@@ -41,6 +44,7 @@ import {
   WOLF_STYLES,
   createDefaultRolePins,
   createEmptyRoleCounts,
+  isDualFormSkin,
 } from './constants.js';
 import { areVillagerPowersDisabled, getPlayerVoteWeight } from './roles.js';
 import {
@@ -157,12 +161,17 @@ export class RoomManager {
         ? (appearance.auraPose as AuraPoseId)
         : 'none';
 
-    const auraEmote: AuraEmoteId =
+    let auraEmote: AuraEmoteId =
       typeof appearance?.auraEmote === 'string' && auraEmotes.includes(appearance.auraEmote)
         ? (appearance.auraEmote as AuraEmoteId)
         : 'none';
 
-    return {
+    const boundSkin = EMOTE_CHARACTER_BINDINGS[auraEmote];
+    if (boundSkin && boundSkin !== characterSkin) {
+      auraEmote = 'none';
+    }
+
+    const sanitized: PlayerAppearance = {
       shirtColor,
       hatStyle,
       hatColor,
@@ -174,6 +183,12 @@ export class RoomManager {
       auraPose,
       auraEmote,
     };
+
+    if (isDualFormSkin(characterSkin)) {
+      sanitized.characterForm = appearance?.characterForm === 1 ? 1 : 0;
+    }
+
+    return sanitized;
   }
 
   public rebalanceIfAuto(room: RoomStateInternal, avoidPrevious = false): void {
@@ -425,6 +440,7 @@ export class RoomManager {
       throw new Error('Không tìm thấy người chơi trong phòng.');
     }
 
+    const prevSkin = player.appearance.characterSkin ?? 'none';
     const merged: Partial<PlayerAppearance> = { ...player.appearance };
     if (appearance && typeof appearance === 'object') {
       for (const [key, value] of Object.entries(appearance)) {
@@ -432,6 +448,18 @@ export class RoomManager {
           (merged as Record<string, unknown>)[key] = value;
         }
       }
+    }
+
+    const nextSkinCandidate =
+      typeof merged.characterSkin === 'string' ? merged.characterSkin : 'none';
+    const hasExplicitCharacterForm =
+      appearance !== null &&
+      typeof appearance === 'object' &&
+      'characterForm' in appearance &&
+      appearance.characterForm !== undefined;
+
+    if (nextSkinCandidate !== prevSkin && !hasExplicitCharacterForm) {
+      delete merged.characterForm;
     }
 
     player.appearance = this.sanitizeAppearance(merged);
@@ -442,7 +470,7 @@ export class RoomManager {
   public updateAuraState(
     roomCode: string,
     playerId: string,
-    state: { auraPose?: unknown; auraEmote?: unknown },
+    state: { auraPose?: unknown; auraEmote?: unknown; characterForm?: unknown },
   ): RoomStateInternal {
     const room = this.requireRoom(roomCode);
     const player = room.players.find((p) => p.id === playerId);
@@ -453,6 +481,8 @@ export class RoomManager {
 
     const auraPoses = AURA_POSES as readonly string[];
     const auraEmotes = AURA_EMOTES as readonly string[];
+    const playerSkin: CharacterSkinId = player.appearance.characterSkin ?? 'none';
+    const isDual = isDualFormSkin(playerSkin);
 
     const nextAuraPose: AuraPoseId =
       state?.auraPose === undefined
@@ -461,18 +491,55 @@ export class RoomManager {
           ? (state.auraPose as AuraPoseId)
           : 'none';
 
-    const nextAuraEmote: AuraEmoteId =
-      state?.auraEmote === undefined
-        ? player.appearance.auraEmote ?? 'none'
-        : typeof state.auraEmote === 'string' && auraEmotes.includes(state.auraEmote)
-          ? (state.auraEmote as AuraEmoteId)
-          : 'none';
+    let nextAuraEmote: AuraEmoteId = player.appearance.auraEmote ?? 'none';
+    let nextCharacterForm: CharacterFormIndex | undefined = isDual
+      ? player.appearance.characterForm === 1
+        ? 1
+        : 0
+      : undefined;
+    let toggledFormThisCall = false;
 
-    player.appearance = {
+    if (state?.auraEmote !== undefined) {
+      if (typeof state.auraEmote !== 'string' || !auraEmotes.includes(state.auraEmote)) {
+        nextAuraEmote = 'none';
+      } else {
+        const candidateEmote = state.auraEmote as AuraEmoteId;
+        const boundSkin = EMOTE_CHARACTER_BINDINGS[candidateEmote];
+        if (boundSkin && boundSkin !== playerSkin) {
+          nextAuraEmote = 'none';
+        } else if (isDual && FORM_TOGGLE_EMOTE_TO_SKIN[candidateEmote] === playerSkin) {
+          const currentForm: CharacterFormIndex =
+            player.appearance.characterForm === 1 ? 1 : 0;
+          nextCharacterForm = currentForm === 0 ? 1 : 0;
+          nextAuraEmote = 'none';
+          toggledFormThisCall = true;
+        } else {
+          nextAuraEmote = candidateEmote;
+        }
+      }
+    }
+
+    if (
+      !toggledFormThisCall &&
+      isDual &&
+      (state?.characterForm === 0 || state?.characterForm === 1)
+    ) {
+      nextCharacterForm = state.characterForm;
+    }
+
+    const nextAppearance: PlayerAppearance = {
       ...player.appearance,
       auraPose: nextAuraPose,
       auraEmote: nextAuraEmote,
     };
+
+    if (isDual) {
+      nextAppearance.characterForm = nextCharacterForm ?? 0;
+    } else {
+      delete nextAppearance.characterForm;
+    }
+
+    player.appearance = nextAppearance;
 
     return room;
   }

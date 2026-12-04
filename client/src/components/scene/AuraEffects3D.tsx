@@ -4,12 +4,14 @@ import * as THREE from 'three';
 import type {
   AuraEmoteId,
   AuraPoseId,
+  CharacterFormIndex,
   CharacterSkinId,
 } from '../../types/game';
 import { useSceneAssets } from './sceneAssets';
 
 export interface AuraEffects3DProps {
   characterSkin?: CharacterSkinId;
+  characterForm?: CharacterFormIndex;
   auraPose?: AuraPoseId;
   auraEmote?: AuraEmoteId;
   isGhost?: boolean;
@@ -45,10 +47,69 @@ const EMOTE_SHOCKWAVE_COLORS: Record<Exclude<AuraEmoteId, 'none'>, string> = {
   piccolo_flex: '#4ade80',
   heartburn_float: '#a855f7',
   monarch_domain: '#e11d48',
+  tsundere_stomp: '#f472b6',
+  // Dual-form toggle emotes (3)
+  kurumi_form_shift: '#dc2626',
+  rimuru_form_shift: '#38bdf8',
+  nezuko_form_shift: '#f43f5e',
+  // Character-exclusive emotes (14)
+  kurumi_zafkiel_time: '#fbbf24',
+  rimuru_predator_bounce: '#38bdf8',
+  nezuko_bakketsu_bloom: '#fb7185',
+  rem_oni_flail: '#60a5fa',
+  zero_two_darling_dance: '#f43f5e',
+  miku_leek_idol: '#22d3ee',
+  megumin_explosion: '#f97316',
+  saber_excalibur_oath: '#fbbf24',
+  makima_bang: '#ef4444',
+  raiden_musou_slash: '#a855f7',
+  yor_thorn_dance: '#e11d48',
+  frieren_zoltraak: '#67e8f9',
+  asuna_starburst_flash: '#f87171',
+  hu_tao_spirit_march: '#fb923c',
 };
+
+const EMOTE_BPM_MAP: Partial<Record<Exclude<AuraEmoteId, 'none'>, number>> = {
+  swag_walk: 128,
+  piccolo_flex: 128,
+  heartburn_float: 92,
+  monarch_domain: 92,
+  tsundere_stomp: 155,
+  kurumi_form_shift: 120,
+  rimuru_form_shift: 126,
+  nezuko_form_shift: 138,
+  kurumi_zafkiel_time: 132,
+  rimuru_predator_bounce: 124,
+  nezuko_bakketsu_bloom: 136,
+  rem_oni_flail: 118,
+  zero_two_darling_dance: 128,
+  miku_leek_idol: 160,
+  megumin_explosion: 142,
+  saber_excalibur_oath: 126,
+  makima_bang: 108,
+  raiden_musou_slash: 140,
+  yor_thorn_dance: 122,
+  frieren_zoltraak: 96,
+  asuna_starburst_flash: 148,
+  hu_tao_spirit_march: 134,
+};
+
+function getFormShiftFlashColor(skin: CharacterSkinId): string {
+  switch (skin) {
+    case 'kurumi_tokisaki':
+      return '#dc2626';
+    case 'rimuru_tempest':
+      return '#38bdf8';
+    case 'nezuko_kamado':
+      return '#f43f5e';
+    default:
+      return '#fbbf24';
+  }
+}
 
 const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
   characterSkin = 'none',
+  characterForm = 0,
   auraPose = 'none',
   auraEmote = 'none',
   isGhost = false,
@@ -73,6 +134,44 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
   const shockwaveSecondaryRef = useRef<THREE.Mesh>(null);
   const emoteOrbitRef = useRef<THREE.Group>(null);
   const domainPillarRef = useRef<THREE.Group>(null);
+  const formShiftBurstRef = useRef<THREE.Mesh>(null);
+  const formShiftRing2Ref = useRef<THREE.Mesh>(null);
+
+  const prevSkinRef = useRef<CharacterSkinId>(characterSkin);
+  const prevFormRef = useRef<CharacterFormIndex>(characterForm);
+  const formBurstStartRef = useRef<number | null>(null);
+  const clockTimeRef = useRef<number>(0);
+
+  const formBurstColor = getFormShiftFlashColor(characterSkin);
+
+  const formBurstMat = useMemo(() => {
+    return new THREE.MeshBasicMaterial({
+      color: formBurstColor,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false,
+    });
+  }, [formBurstColor]);
+
+  useEffect(() => {
+    return () => {
+      formBurstMat.dispose();
+    };
+  }, [formBurstMat]);
+
+  useEffect(() => {
+    if (
+      prevSkinRef.current === characterSkin &&
+      prevFormRef.current !== characterForm &&
+      !isGhost
+    ) {
+      formBurstStartRef.current = clockTimeRef.current;
+    }
+    prevSkinRef.current = characterSkin;
+    prevFormRef.current = characterForm;
+  }, [characterSkin, characterForm, isGhost]);
 
   const shockwaveColor =
     auraEmote !== 'none' ? EMOTE_SHOCKWAVE_COLORS[auraEmote] : '#f59e0b';
@@ -89,20 +188,51 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
     });
   }, [auraEmote, shockwaveColor, isGhost]);
 
+  const hasSecondaryRing =
+    auraEmote === 'piccolo_flex' ||
+    auraEmote === 'monarch_domain' ||
+    auraEmote === 'tsundere_stomp' ||
+    auraEmote === 'kurumi_zafkiel_time' ||
+    auraEmote === 'megumin_explosion' ||
+    auraEmote === 'saber_excalibur_oath' ||
+    auraEmote === 'raiden_musou_slash' ||
+    auraEmote === 'nezuko_bakketsu_bloom' ||
+    auraEmote === 'frieren_zoltraak' ||
+    auraEmote === 'makima_bang';
+
   const shockwaveSecondaryMat = useMemo(() => {
-    if (auraEmote !== 'piccolo_flex' && auraEmote !== 'monarch_domain') {
+    if (!hasSecondaryRing || isGhost) {
       return null;
     }
-    if (isGhost) return null;
+    const secondaryColor =
+      auraEmote === 'piccolo_flex'
+        ? '#facc15'
+        : auraEmote === 'tsundere_stomp'
+          ? '#fda4af'
+          : auraEmote === 'kurumi_zafkiel_time'
+            ? '#dc2626'
+            : auraEmote === 'megumin_explosion'
+              ? '#ef4444'
+              : auraEmote === 'saber_excalibur_oath'
+                ? '#38bdf8'
+                : auraEmote === 'raiden_musou_slash'
+                  ? '#e879f9'
+                  : auraEmote === 'nezuko_bakketsu_bloom'
+                    ? '#f43f5e'
+                    : auraEmote === 'frieren_zoltraak'
+                      ? '#fbbf24'
+                      : auraEmote === 'makima_bang'
+                        ? '#fbbf24'
+                        : '#9333ea';
     return new THREE.MeshBasicMaterial({
-      color: auraEmote === 'piccolo_flex' ? '#facc15' : '#9333ea',
+      color: secondaryColor,
       transparent: true,
       opacity: 0.5,
       side: THREE.DoubleSide,
       depthWrite: false,
       toneMapped: false,
     });
-  }, [auraEmote, isGhost]);
+  }, [auraEmote, hasSecondaryRing, isGhost]);
 
   useEffect(() => {
     return () => {
@@ -119,7 +249,38 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
   useFrame((state) => {
     if (typeof document !== 'undefined' && document.hidden) return;
     const t = state.clock.elapsedTime;
+    clockTimeRef.current = t;
     const motion = reducedMotion ? 0.2 : 1;
+
+    // Form-shift 1.0s expanding burst flash
+    if (formBurstStartRef.current !== null) {
+      const elapsed = t - formBurstStartRef.current;
+      if (elapsed >= 0 && elapsed < 1.0 && !isGhost) {
+        const progress = elapsed / 1.0;
+        const eased = 1 - Math.pow(1 - progress, 2);
+        if (formShiftBurstRef.current) {
+          formShiftBurstRef.current.visible = true;
+          const s = 0.65 + eased * 1.45;
+          formShiftBurstRef.current.scale.set(s, s, 1);
+          formShiftBurstRef.current.rotation.z = elapsed * 2.5;
+        }
+        if (formShiftRing2Ref.current) {
+          formShiftRing2Ref.current.visible = true;
+          const s2 = 0.45 + eased * 1.15;
+          formShiftRing2Ref.current.scale.set(s2, s2, 1);
+          formShiftRing2Ref.current.rotation.z = -elapsed * 3.2;
+        }
+        formBurstMat.opacity = (1 - progress) * 0.88;
+      } else {
+        formBurstStartRef.current = null;
+        if (formShiftBurstRef.current) formShiftBurstRef.current.visible = false;
+        if (formShiftRing2Ref.current) formShiftRing2Ref.current.visible = false;
+        formBurstMat.opacity = 0;
+      }
+    } else {
+      if (formShiftBurstRef.current) formShiftBurstRef.current.visible = false;
+      if (formShiftRing2Ref.current) formShiftRing2Ref.current.visible = false;
+    }
 
     if (skinOuterRingRef.current) {
       skinOuterRingRef.current.rotation.z = t * 0.42 * motion + seatPhase;
@@ -153,7 +314,7 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
       );
     }
 
-    // Rising energy pillars for Sung Jin-Woo & Aizen
+    // Rising energy pillars for Sung Jin-Woo, Aizen, & Awakened Nezuko Form 1
     if (pillarGroupRef.current) {
       const children = pillarGroupRef.current.children;
       for (let i = 0; i < children.length; i++) {
@@ -182,8 +343,7 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
 
     // Emote shockwave & stardust
     if (shockwaveRef.current && auraEmote !== 'none') {
-      const bpm =
-        auraEmote === 'swag_walk' || auraEmote === 'piccolo_flex' ? 128 : 92;
+      const bpm = EMOTE_BPM_MAP[auraEmote] ?? 120;
       const cycle = ((t * (bpm / 60)) / 2 + seatPhase * 0.1) % 1;
       const s = 0.72 + cycle * (mode === 'wolf_pulse_only' ? 0.75 : 0.92) * motion;
       shockwaveRef.current.scale.set(s, s, 1);
@@ -193,7 +353,7 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
     }
 
     if (shockwaveSecondaryRef.current && auraEmote !== 'none') {
-      const bpm = auraEmote === 'piccolo_flex' ? 128 : 92;
+      const bpm = EMOTE_BPM_MAP[auraEmote] ?? 120;
       const cycle = (((t * (bpm / 60)) / 2 + 0.5 + seatPhase * 0.1) % 1);
       const s = 0.68 + cycle * 0.95 * motion;
       shockwaveSecondaryRef.current.scale.set(s, s, 1);
@@ -202,17 +362,26 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
       }
     }
 
-    if (emoteOrbitRef.current && auraEmote === 'heartburn_float') {
-      emoteOrbitRef.current.rotation.y = t * 0.75 * motion + seatPhase;
+    if (emoteOrbitRef.current && auraEmote !== 'none') {
+      const bpm = EMOTE_BPM_MAP[auraEmote] ?? 120;
+      const spinSpeed = auraEmote === 'tsundere_stomp' || auraEmote === 'miku_leek_idol' ? 1.85 : 1.05;
+      emoteOrbitRef.current.rotation.y = t * spinSpeed * motion + seatPhase;
       emoteOrbitRef.current.position.y =
-        bodyOffsetY + 0.72 + Math.sin(t * 1.4 + seatPhase) * 0.1 * motion;
+        bodyOffsetY +
+        (auraEmote === 'tsundere_stomp' ? 0.85 : 0.72) +
+        Math.sin(t * (bpm / 60) * Math.PI * 0.5 + seatPhase) * 0.1 * motion;
     }
 
-    if (domainPillarRef.current && auraEmote === 'monarch_domain') {
+    if (
+      domainPillarRef.current &&
+      (auraEmote === 'monarch_domain' ||
+        auraEmote === 'megumin_explosion' ||
+        auraEmote === 'nezuko_bakketsu_bloom')
+    ) {
       const children = domainPillarRef.current.children;
       for (let i = 0; i < children.length; i++) {
         const child = children[i];
-        const phase = (t * 0.55 * motion + i * 0.22 + seatPhase * 0.1) % 1;
+        const phase = (t * 0.65 * motion + i * 0.22 + seatPhase * 0.1) % 1;
         child.position.y = 0.3 + phase * 0.75;
         const s = Math.sin(phase * Math.PI);
         child.scale.set(0.9, Math.max(0.2, s * 1.25), 0.9);
@@ -287,6 +456,63 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
         pillarMat = m.auraReiatsuPillar;
         shardMat = m.auraEmberOrb;
         break;
+      case 'kurumi_tokisaki':
+        ringMat = m.auraKurumiRing;
+        shardMat = characterForm === 0 ? m.kurumiClockGold : m.auraCrimsonShard;
+        break;
+      case 'rimuru_tempest':
+        ringMat = m.auraRimuruRing;
+        shardMat = m.auraRimuruOrb;
+        break;
+      case 'nezuko_kamado':
+        ringMat = m.auraNezukoRing;
+        pillarMat = m.auraNezukoPillar;
+        shardMat = characterForm === 1 ? m.nezukoFlame : m.auraPinkSparkle;
+        break;
+      case 'rem':
+        ringMat = m.auraRemRing;
+        shardMat = m.auraRemShard;
+        break;
+      case 'zero_two':
+        ringMat = m.auraZeroTwoRing;
+        shardMat = m.auraPinkSparkle;
+        break;
+      case 'hatsune_miku':
+        ringMat = m.auraMikuRing;
+        shardMat = m.auraMikuWisp;
+        break;
+      case 'megumin':
+        ringMat = m.auraMeguminRing;
+        shardMat = m.auraEmberOrb;
+        break;
+      case 'saber_artoria':
+        ringMat = m.auraSaberRing;
+        shardMat = m.kurumiClockGold;
+        break;
+      case 'makima':
+        ringMat = m.auraCrimsonRing;
+        shardMat = m.kurumiClockGold;
+        break;
+      case 'raiden_shogun':
+        ringMat = m.auraRaidenRing;
+        shardMat = m.auraJotaroShard;
+        break;
+      case 'yor_forger':
+        ringMat = m.auraCrimsonRing;
+        shardMat = m.auraCrimsonShard;
+        break;
+      case 'frieren':
+        ringMat = m.auraFrierenRing;
+        shardMat = m.auraMoonOrb;
+        break;
+      case 'asuna_yuuki':
+        ringMat = m.auraAsunaRing;
+        shardMat = m.auraBeastShard;
+        break;
+      case 'hu_tao':
+        ringMat = m.auraHuTaoRing;
+        shardMat = m.auraEmberOrb;
+        break;
       default:
         break;
     }
@@ -307,8 +533,108 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
     (mode === 'seated_glb' ? 1.24 : 1.38) + (isGhost ? 0 : bodyOffsetY);
   const capeBaseZ = mode === 'seated_glb' ? -0.18 : -0.16;
 
+  const hasOrbitShards =
+    characterSkin === 'piccolo' ||
+    characterSkin === 'uchiha' ||
+    characterSkin === 'gohan' ||
+    characterSkin === 'batman' ||
+    characterSkin === 'jotaro' ||
+    characterSkin === 'kurumi_tokisaki' ||
+    characterSkin === 'rimuru_tempest' ||
+    characterSkin === 'nezuko_kamado' ||
+    characterSkin === 'rem' ||
+    characterSkin === 'zero_two' ||
+    characterSkin === 'hatsune_miku' ||
+    characterSkin === 'megumin' ||
+    characterSkin === 'saber_artoria' ||
+    characterSkin === 'makima' ||
+    characterSkin === 'raiden_shogun' ||
+    characterSkin === 'yor_forger' ||
+    characterSkin === 'frieren' ||
+    characterSkin === 'asuna_yuuki' ||
+    characterSkin === 'hu_tao';
+
+  const hasRisingPillars =
+    !isGhost &&
+    (characterSkin === 'sung_jin_woo' ||
+      characterSkin === 'aizen' ||
+      (characterSkin === 'nezuko_kamado' && characterForm === 1));
+
+  const hasEmoteOrbitWisps =
+    auraEmote === 'heartburn_float' ||
+    auraEmote === 'tsundere_stomp' ||
+    auraEmote === 'kurumi_zafkiel_time' ||
+    auraEmote === 'rimuru_predator_bounce' ||
+    auraEmote === 'nezuko_bakketsu_bloom' ||
+    auraEmote === 'rem_oni_flail' ||
+    auraEmote === 'zero_two_darling_dance' ||
+    auraEmote === 'miku_leek_idol' ||
+    auraEmote === 'megumin_explosion' ||
+    auraEmote === 'saber_excalibur_oath' ||
+    auraEmote === 'makima_bang' ||
+    auraEmote === 'raiden_musou_slash' ||
+    auraEmote === 'yor_thorn_dance' ||
+    auraEmote === 'frieren_zoltraak' ||
+    auraEmote === 'asuna_starburst_flash' ||
+    auraEmote === 'hu_tao_spirit_march';
+
+  const emoteOrbitMatPrimary = isGhost
+    ? m.ghost
+    : auraEmote === 'tsundere_stomp' || auraEmote === 'zero_two_darling_dance'
+      ? m.auraPinkSparkle
+      : auraEmote === 'kurumi_zafkiel_time' || auraEmote === 'saber_excalibur_oath'
+        ? m.kurumiClockGold
+        : auraEmote === 'rimuru_predator_bounce'
+          ? m.auraRimuruOrb
+          : auraEmote === 'nezuko_bakketsu_bloom'
+            ? m.nezukoFlame
+            : auraEmote === 'rem_oni_flail'
+              ? m.auraRemShard
+              : auraEmote === 'miku_leek_idol'
+                ? m.auraMikuWisp
+                : auraEmote === 'megumin_explosion' || auraEmote === 'hu_tao_spirit_march'
+                  ? m.auraEmberOrb
+                  : auraEmote === 'raiden_musou_slash'
+                    ? m.raidenElectro
+                    : auraEmote === 'yor_thorn_dance' || auraEmote === 'makima_bang'
+                      ? m.auraCrimsonShard
+                      : auraEmote === 'asuna_starburst_flash'
+                        ? m.auraBeastShard
+                        : m.auraMoonOrb;
+
+  const emoteOrbitMatSecondary = isGhost
+    ? m.ghost
+    : auraEmote === 'tsundere_stomp' || auraEmote === 'megumin_explosion'
+      ? m.auraEmberOrb
+      : auraEmote === 'kurumi_zafkiel_time'
+        ? m.auraCrimsonShard
+        : auraEmote === 'saber_excalibur_oath' || auraEmote === 'frieren_zoltraak'
+          ? m.auraMoonOrb
+          : auraEmote === 'miku_leek_idol'
+            ? m.auraPinkSparkle
+            : m.auraJotaroShard;
+
   return (
     <group>
+      {/* Form-Shift Transformation Burst Rings (~1.0s expanding flash) */}
+      <group position={[0, 0.06, centerZ]}>
+        <mesh
+          ref={formShiftBurstRef}
+          visible={false}
+          rotation={[-Math.PI / 2, 0, 0]}
+          geometry={g.auraShockwaveRing}
+          material={formBurstMat}
+        />
+        <mesh
+          ref={formShiftRing2Ref}
+          visible={false}
+          position={[0, 0.42, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          geometry={g.auraSigilHex}
+          material={formBurstMat}
+        />
+      </group>
+
       {/* Signature Back Cape Overlay (for GLB ModelAvatar3D when skin has a cape) */}
       {showSkinCape && capeCfg && (
         <group position={[0, capeBaseY, centerZ + capeBaseZ]}>
@@ -350,7 +676,11 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
             position={[0, 0.048, 0]}
             rotation={[-Math.PI / 2, 0, 0]}
             geometry={
-              characterSkin === 'batman' || characterSkin === 'sung_jin_woo'
+              characterSkin === 'batman' ||
+              characterSkin === 'sung_jin_woo' ||
+              characterSkin === 'megumin' ||
+              characterSkin === 'makima' ||
+              characterSkin === 'kurumi_tokisaki'
                 ? g.auraSigilHex
                 : g.accessoryAuraInner
             }
@@ -375,66 +705,109 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
             </group>
           )}
 
-          {/* Orbiting Shards / Wisps for Piccolo, Uchiha, Gohan, Batman, Jotaro */}
-          {(characterSkin === 'piccolo' ||
-            characterSkin === 'uchiha' ||
-            characterSkin === 'gohan' ||
-            characterSkin === 'batman' ||
-            characterSkin === 'jotaro') && (
+          {/* Orbiting Shards / Wisps / Orbs for Stylized Skins */}
+          {hasOrbitShards && (
             <group ref={orbitGroupRef} position={[0, bodyOffsetY + 0.56, 0]}>
               <mesh
                 position={[0.64, 0.08, 0]}
                 rotation={[0.2, 0, -0.25]}
-                geometry={characterSkin === 'batman' ? g.spiritWisp : g.auraShard}
+                geometry={
+                  characterSkin === 'rimuru_tempest' ||
+                  characterSkin === 'frieren' ||
+                  characterSkin === 'megumin'
+                    ? g.auraOrb
+                    : characterSkin === 'batman' ||
+                        characterSkin === 'hatsune_miku' ||
+                        characterSkin === 'hu_tao' ||
+                        characterSkin === 'zero_two'
+                      ? g.spiritWisp
+                      : g.auraShard
+                }
+                scale={characterSkin === 'rimuru_tempest' ? 0.68 : 1}
                 material={shardMat}
               />
               <mesh
                 position={[-0.34, 0.34, 0.56]}
                 rotation={[-0.25, 0.5, 0.2]}
-                geometry={characterSkin === 'batman' ? g.spiritWisp : g.auraShard}
+                geometry={
+                  characterSkin === 'rimuru_tempest' ||
+                  characterSkin === 'frieren' ||
+                  characterSkin === 'megumin'
+                    ? g.auraOrb
+                    : characterSkin === 'batman' ||
+                        characterSkin === 'hatsune_miku' ||
+                        characterSkin === 'hu_tao' ||
+                        characterSkin === 'zero_two'
+                      ? g.spiritWisp
+                      : g.auraShard
+                }
+                scale={characterSkin === 'rimuru_tempest' ? 0.55 : 1}
                 material={shardMat}
               />
               <mesh
                 position={[-0.34, -0.04, -0.56]}
                 rotation={[0.22, -0.4, 0.3]}
-                geometry={characterSkin === 'batman' ? g.spiritWisp : g.auraShard}
+                geometry={
+                  characterSkin === 'rimuru_tempest' ||
+                  characterSkin === 'frieren' ||
+                  characterSkin === 'megumin'
+                    ? g.auraOrb
+                    : characterSkin === 'batman' ||
+                        characterSkin === 'hatsune_miku' ||
+                        characterSkin === 'hu_tao' ||
+                        characterSkin === 'zero_two'
+                      ? g.spiritWisp
+                      : g.auraShard
+                }
+                scale={characterSkin === 'rimuru_tempest' ? 0.6 : 1}
                 material={shardMat}
               />
               <mesh
                 position={[0.28, 0.44, -0.5]}
                 rotation={[-0.18, 0.2, -0.22]}
-                geometry={characterSkin === 'batman' ? g.spiritWisp : g.auraShard}
+                geometry={
+                  characterSkin === 'rimuru_tempest' ||
+                  characterSkin === 'frieren' ||
+                  characterSkin === 'megumin'
+                    ? g.auraOrb
+                    : characterSkin === 'batman' ||
+                        characterSkin === 'hatsune_miku' ||
+                        characterSkin === 'hu_tao' ||
+                        characterSkin === 'zero_two'
+                      ? g.spiritWisp
+                      : g.auraShard
+                }
+                scale={characterSkin === 'rimuru_tempest' ? 0.52 : 1}
                 material={shardMat}
               />
             </group>
           )}
 
-          {/* Ascending Shadow / Reiatsu Pillars (suppressed when isGhost) */}
-          {!isGhost &&
-            (characterSkin === 'sung_jin_woo' || characterSkin === 'aizen') && (
-              <group ref={pillarGroupRef}>
-                <mesh
-                  position={[0.58, 0.48, 0.24]}
-                  geometry={g.auraPillar}
-                  material={pillarMat}
-                />
-                <mesh
-                  position={[-0.58, 0.48, 0.24]}
-                  geometry={g.auraPillar}
-                  material={pillarMat}
-                />
-                <mesh
-                  position={[0.42, 0.48, -0.48]}
-                  geometry={g.auraPillar}
-                  material={pillarMat}
-                />
-                <mesh
-                  position={[-0.42, 0.48, -0.48]}
-                  geometry={g.auraPillar}
-                  material={pillarMat}
-                />
-              </group>
-            )}
+          {/* Ascending Shadow / Reiatsu / Blood-Flame Pillars (suppressed when isGhost) */}
+          {hasRisingPillars && (
+            <group ref={pillarGroupRef}>
+              <mesh
+                position={[0.58, 0.48, 0.24]}
+                geometry={g.auraPillar}
+                material={pillarMat}
+              />
+              <mesh
+                position={[-0.58, 0.48, 0.24]}
+                geometry={g.auraPillar}
+                material={pillarMat}
+              />
+              <mesh
+                position={[0.42, 0.48, -0.48]}
+                geometry={g.auraPillar}
+                material={pillarMat}
+              />
+              <mesh
+                position={[-0.42, 0.48, -0.48]}
+                geometry={g.auraPillar}
+                material={pillarMat}
+              />
+            </group>
+          )}
         </group>
       )}
 
@@ -449,7 +822,7 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
             material={isGhost ? m.ghost : shockwaveMat ?? ringMat}
           />
 
-          {(auraEmote === 'piccolo_flex' || auraEmote === 'monarch_domain') && (
+          {hasSecondaryRing && (
             <mesh
               ref={shockwaveSecondaryRef}
               position={[0, 0.056, 0]}
@@ -459,50 +832,71 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
             />
           )}
 
-          {auraEmote === 'heartburn_float' && (
+          {hasEmoteOrbitWisps && (
             <group ref={emoteOrbitRef} position={[0, bodyOffsetY + 0.72, 0]}>
               <mesh
                 position={[0.56, 0.14, 0.22]}
                 geometry={g.spiritWisp}
-                material={isGhost ? m.ghost : m.auraMoonOrb}
+                material={emoteOrbitMatPrimary}
               />
               <mesh
                 position={[-0.54, 0.28, -0.18]}
                 geometry={g.spiritWisp}
-                material={isGhost ? m.ghost : m.auraJotaroShard}
+                material={emoteOrbitMatSecondary}
               />
               <mesh
                 position={[0.12, 0.42, -0.56]}
                 geometry={g.spiritWisp}
-                material={isGhost ? m.ghost : m.auraMoonOrb}
+                material={emoteOrbitMatPrimary}
               />
               <mesh
                 position={[-0.18, -0.02, 0.58]}
                 geometry={g.spiritWisp}
-                material={isGhost ? m.ghost : m.auraJotaroShard}
+                material={emoteOrbitMatSecondary}
               />
             </group>
           )}
 
-          {!isGhost && auraEmote === 'monarch_domain' && (
-            <group ref={domainPillarRef}>
-              <mesh
-                position={[0.68, 0.45, 0]}
-                geometry={g.auraPillar}
-                material={m.auraShadowPillar}
-              />
-              <mesh
-                position={[-0.68, 0.45, 0]}
-                geometry={g.auraPillar}
-                material={m.auraShadowPillar}
-              />
-              <mesh
-                position={[0, 0.45, -0.68]}
-                geometry={g.auraPillar}
-                material={m.auraShadowPillar}
-              />
-            </group>
-          )}
+          {!isGhost &&
+            (auraEmote === 'monarch_domain' ||
+              auraEmote === 'megumin_explosion' ||
+              auraEmote === 'nezuko_bakketsu_bloom') && (
+              <group ref={domainPillarRef}>
+                <mesh
+                  position={[0.68, 0.45, 0]}
+                  geometry={g.auraPillar}
+                  material={
+                    auraEmote === 'megumin_explosion'
+                      ? m.auraEmberOrb
+                      : auraEmote === 'nezuko_bakketsu_bloom'
+                        ? m.auraNezukoPillar
+                        : m.auraShadowPillar
+                  }
+                />
+                <mesh
+                  position={[-0.68, 0.45, 0]}
+                  geometry={g.auraPillar}
+                  material={
+                    auraEmote === 'megumin_explosion'
+                      ? m.auraEmberOrb
+                      : auraEmote === 'nezuko_bakketsu_bloom'
+                        ? m.auraNezukoPillar
+                        : m.auraShadowPillar
+                  }
+                />
+                <mesh
+                  position={[0, 0.45, -0.68]}
+                  geometry={g.auraPillar}
+                  material={
+                    auraEmote === 'megumin_explosion'
+                      ? m.auraEmberOrb
+                      : auraEmote === 'nezuko_bakketsu_bloom'
+                        ? m.auraNezukoPillar
+                        : m.auraShadowPillar
+                  }
+                />
+              </group>
+            )}
         </group>
       )}
     </group>

@@ -6,6 +6,7 @@ import {
   AURA_POSES,
   CHARACTER_MODELS,
   CHARACTER_SKINS,
+  EMOTE_CHARACTER_BINDINGS,
   HAT_COLORS,
   HAT_STYLES,
   SHIRT_COLORS,
@@ -288,7 +289,19 @@ describe('PlayerAppearance schema & RoomManager sanitization', () => {
       expect(roomManager.sanitizeAppearance({ auraPose }).auraPose).toBe(auraPose);
     }
     for (const auraEmote of AURA_EMOTES) {
-      expect(roomManager.sanitizeAppearance({ auraEmote }).auraEmote).toBe(auraEmote);
+      const boundSkin = EMOTE_CHARACTER_BINDINGS[auraEmote];
+      if (boundSkin) {
+        expect(
+          roomManager.sanitizeAppearance({ characterSkin: boundSkin, auraEmote }).auraEmote,
+        ).toBe(auraEmote);
+        expect(roomManager.sanitizeAppearance({ auraEmote }).auraEmote).toBe('none');
+        const mismatchedSkin = boundSkin === 'piccolo' ? 'gojo' : 'piccolo';
+        expect(
+          roomManager.sanitizeAppearance({ characterSkin: mismatchedSkin, auraEmote }).auraEmote,
+        ).toBe('none');
+      } else {
+        expect(roomManager.sanitizeAppearance({ auraEmote }).auraEmote).toBe(auraEmote);
+      }
     }
 
     const invalidAura = roomManager.sanitizeAppearance({
@@ -438,5 +451,14 @@ describe('PlayerAppearance schema & RoomManager sanitization', () => {
       auraPose: 'none',
       auraEmote: 'none',
     });
+
+    // Verify tsundere_stomp emote round-trips mid-game
+    roomManager.updateAuraState(room.roomCode, player.id, {
+      auraEmote: 'tsundere_stomp',
+    });
+    expect(player.appearance.auraEmote).toBe('tsundere_stomp');
+    expect(roomManager.getPublicRoomState(room).players[0].appearance.auraEmote).toBe(
+      'tsundere_stomp',
+    );
   });
 });

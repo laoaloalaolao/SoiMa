@@ -109,6 +109,8 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
       : null;
 
   const characterSkin: CharacterSkinId = player.appearance.characterSkin ?? 'none';
+  const characterForm = player.appearance.characterForm ?? 0;
+  const isSlimeForm = characterSkin === 'rimuru_tempest' && characterForm === 0;
   const auraPose: AuraPoseId = player.appearance.auraPose ?? 'none';
   const auraEmote: AuraEmoteId = player.appearance.auraEmote ?? 'none';
 
@@ -116,6 +118,8 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     auraEmote !== 'none'
       ? AURA_EMOTE_OPTIONS.find((item) => item.value === auraEmote) ?? null
       : null;
+  const activeEmoteMeta =
+    emoteMeta && !emoteMeta.isFormToggle ? emoteMeta : null;
 
   useEffect(() => {
     hoveredRef.current = hovered;
@@ -246,11 +250,12 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     isCharmed ||
     isRevealedMayor ||
     isSpeaking ||
-    Boolean(emoteMeta);
+    Boolean(activeEmoteMeta);
 
   const classicFallback = (
     <ClassicCharacterRig
       appearance={player.appearance}
+      characterForm={characterForm}
       isGhost={isGhost}
       isWerewolfAlly={isWerewolfAlly}
       isRevealedMayor={isRevealedMayor}
@@ -265,15 +270,27 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     auraPose === 'piccolo_aura' ||
     auraPose === 'monarch_arise' ||
     auraPose === 'infinity_hover';
-  const isElevatedEmote = auraEmote === 'heartburn_float';
+  const isElevatedEmote =
+    auraEmote === 'heartburn_float' || auraEmote === 'frieren_zoltraak';
   const isTallSkin =
     characterSkin === 'piccolo' ||
     characterSkin === 'gohan' ||
     characterSkin === 'gojo' ||
-    characterSkin === 'batman';
+    characterSkin === 'batman' ||
+    characterSkin === 'megumin' ||
+    characterSkin === 'hu_tao' ||
+    characterSkin === 'kurumi_tokisaki' ||
+    characterSkin === 'raiden_shogun' ||
+    characterSkin === 'zero_two';
 
-  let nameplateY = isGhost ? 2.25 : showWerewolfForm ? 2.18 : 2.55;
-  if (!isGhost && !showWerewolfForm) {
+  let nameplateY = isGhost
+    ? 2.25
+    : showWerewolfForm
+      ? 2.18
+      : isSlimeForm
+        ? 1.65
+        : 2.55;
+  if (!isGhost && !showWerewolfForm && !isSlimeForm) {
     if (isElevatedPose || isElevatedEmote) {
       nameplateY += 0.25;
     }
@@ -288,9 +305,10 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
   const isStandingForward =
     !isGhost &&
     (showWerewolfForm ||
-      Boolean(glbCharacterModel) ||
+      Boolean(glbCharacterModel && characterSkin === 'none') ||
       auraPose !== 'none' ||
-      auraEmote === 'heartburn_float');
+      auraEmote !== 'none' ||
+      isSlimeForm);
   const ringZ = isStandingForward ? 0.28 : 0.12;
 
   return (
@@ -480,7 +498,7 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
               />
             )}
           </>
-        ) : glbCharacterModel ? (
+        ) : glbCharacterModel && characterSkin === 'none' ? (
           <ModelErrorBoundary fallback={classicFallback}>
             <React.Suspense fallback={classicFallback}>
               <ModelAvatar3D
@@ -491,6 +509,7 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
                 hatColor={player.appearance.hatColor}
                 accessory={player.appearance.accessory}
                 characterSkin={characterSkin}
+                characterForm={characterForm}
                 auraPose={auraPose}
                 auraEmote={auraEmote}
                 isGhost={isGhost}
@@ -524,21 +543,21 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
                     <span>Nói</span>
                   </span>
                 )}
-                {emoteMeta && (
+                {activeEmoteMeta && (
                   <span
                     className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none shadow border"
                     style={{
-                      backgroundColor: `${emoteMeta.accentColor}2e`,
-                      borderColor: `${emoteMeta.accentColor}99`,
+                      backgroundColor: `${activeEmoteMeta.accentColor}2e`,
+                      borderColor: `${activeEmoteMeta.accentColor}99`,
                       color: '#f8fafc',
                     }}
                   >
-                    {emoteMeta.trackId ? (
+                    {activeEmoteMeta.trackId ? (
                       <Music className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                     ) : (
                       <Sparkles className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                     )}
-                    <span>{emoteMeta.label}</span>
+                    <span>{activeEmoteMeta.label}</span>
                   </span>
                 )}
                 {isRevealedMayor && (

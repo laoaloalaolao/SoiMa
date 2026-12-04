@@ -320,6 +320,7 @@ export const ACCESSORY_STYLES: AccessoryStyle[] = [
 
 export const CHARACTER_SKINS: CharacterSkinId[] = [
   'none',
+  // Existing 8 Aura-Farming skins
   'piccolo',
   'uchiha',
   'sung_jin_woo',
@@ -328,7 +329,86 @@ export const CHARACTER_SKINS: CharacterSkinId[] = [
   'gojo',
   'jotaro',
   'aizen',
+  // 14 New Female / Anime skins
+  'kurumi_tokisaki',
+  'rimuru_tempest',
+  'nezuko_kamado',
+  'rem',
+  'zero_two',
+  'hatsune_miku',
+  'megumin',
+  'saber_artoria',
+  'makima',
+  'raiden_shogun',
+  'yor_forger',
+  'frieren',
+  'asuna_yuuki',
+  'hu_tao',
 ];
+
+export type DualFormSkinId = 'kurumi_tokisaki' | 'rimuru_tempest' | 'nezuko_kamado';
+
+export interface DualFormSkinMeta {
+  toggleEmote: AuraEmoteId;
+  forms: readonly [
+    { id: string; label: string; description: string },
+    { id: string; label: string; description: string },
+  ];
+}
+
+export const DUAL_FORM_SKINS: Record<DualFormSkinId, DualFormSkinMeta> = {
+  kurumi_tokisaki: {
+    toggleEmote: 'kurumi_form_shift',
+    forms: [
+      {
+        id: 'astral_dress',
+        label: 'Tinh Linh (Astral Dress)',
+        description: 'Váy Tinh Linh đỏ đen Elohim cùng đồng hồ Zafkiel và súng hỏa mai.',
+      },
+      {
+        id: 'gothic_casual',
+        label: 'Thường Phục (Gothic)',
+        description: 'Blazer đen thanh lịch, bịt mắt gothic và bím tóc đôi cân đối.',
+      },
+    ],
+  },
+  rimuru_tempest: {
+    toggleEmote: 'rimuru_form_shift',
+    forms: [
+      {
+        id: 'slime',
+        label: 'Dạng Slime',
+        description: 'Slime xanh trong suốt nảy tưng bừng với đôi mắt vàng đáng yêu.',
+      },
+      {
+        id: 'human_demon_lord',
+        label: 'Dạng Người (Ma Vương)',
+        description: 'Tóc xanh bạc dài, áo choàng Ma Vương Tempest viền lông trắng và kiếm.',
+      },
+    ],
+  },
+  nezuko_kamado: {
+    toggleEmote: 'nezuko_form_shift',
+    forms: [
+      {
+        id: 'normal_bamboo',
+        label: 'Dạng Thường (Ống Tre)',
+        description: 'Kimono hồng sakura, ống tre xanh đặc trưng và haori đen.',
+      },
+      {
+        id: 'awakened_demon',
+        label: 'Quỷ Thức Tỉnh',
+        description: 'Sừng quỷ ngà, dây leo huyết văn và Huyết Quỷ Thuật Bakketsu rực cháy.',
+      },
+    ],
+  },
+};
+
+export function isDualFormSkin(
+  skin: CharacterSkinId | undefined | null,
+): skin is DualFormSkinId {
+  return Boolean(skin && Object.prototype.hasOwnProperty.call(DUAL_FORM_SKINS, skin));
+}
 
 export const AURA_POSES: AuraPoseId[] = [
   'none',
@@ -345,7 +425,55 @@ export const AURA_EMOTES: AuraEmoteId[] = [
   'piccolo_flex',
   'heartburn_float',
   'monarch_domain',
+  'tsundere_stomp',
+  // Dual-form toggle emotes (3)
+  'kurumi_form_shift',
+  'rimuru_form_shift',
+  'nezuko_form_shift',
+  // Character-exclusive emotes (14)
+  'kurumi_zafkiel_time',
+  'rimuru_predator_bounce',
+  'nezuko_bakketsu_bloom',
+  'rem_oni_flail',
+  'zero_two_darling_dance',
+  'miku_leek_idol',
+  'megumin_explosion',
+  'saber_excalibur_oath',
+  'makima_bang',
+  'raiden_musou_slash',
+  'yor_thorn_dance',
+  'frieren_zoltraak',
+  'asuna_starburst_flash',
+  'hu_tao_spirit_march',
 ];
+
+export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkinId>> = {
+  // Form-toggle emotes (3)
+  kurumi_form_shift: 'kurumi_tokisaki',
+  rimuru_form_shift: 'rimuru_tempest',
+  nezuko_form_shift: 'nezuko_kamado',
+  // Character-exclusive emotes (14)
+  kurumi_zafkiel_time: 'kurumi_tokisaki',
+  rimuru_predator_bounce: 'rimuru_tempest',
+  nezuko_bakketsu_bloom: 'nezuko_kamado',
+  rem_oni_flail: 'rem',
+  zero_two_darling_dance: 'zero_two',
+  miku_leek_idol: 'hatsune_miku',
+  megumin_explosion: 'megumin',
+  saber_excalibur_oath: 'saber_artoria',
+  makima_bang: 'makima',
+  raiden_musou_slash: 'raiden_shogun',
+  yor_thorn_dance: 'yor_forger',
+  frieren_zoltraak: 'frieren',
+  asuna_starburst_flash: 'asuna_yuuki',
+  hu_tao_spirit_march: 'hu_tao',
+};
+
+export const FORM_TOGGLE_EMOTE_TO_SKIN: Partial<Record<AuraEmoteId, CharacterSkinId>> = {
+  kurumi_form_shift: 'kurumi_tokisaki',
+  rimuru_form_shift: 'rimuru_tempest',
+  nezuko_form_shift: 'nezuko_kamado',
+};
 
 export const BOT_NAMES: string[] = [
   'Bác Ba Phi',

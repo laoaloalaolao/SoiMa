@@ -5,6 +5,7 @@ import type {
   AccessoryStyle,
   AuraEmoteId,
   AuraPoseId,
+  CharacterFormIndex,
   CharacterSkinId,
   HatStyle,
   PlayerAppearance,
@@ -515,8 +516,22 @@ const SKIN_WITH_CAPE = new Set<CharacterSkinId>([
   'aizen',
 ]);
 
+const SKIN_WITH_BUILT_IN_CLOAK = new Set<CharacterSkinId>([
+  'piccolo',
+  'uchiha',
+  'sung_jin_woo',
+  'gohan',
+  'batman',
+  'aizen',
+  'megumin',
+  'makima',
+  'frieren',
+  'asuna_yuuki',
+]);
+
 export interface ClassicCharacterRigProps {
   appearance: PlayerAppearance;
+  characterForm?: CharacterFormIndex;
   isGhost?: boolean;
   isWerewolfAlly?: boolean;
   isRevealedMayor?: boolean;
@@ -529,6 +544,7 @@ export interface ClassicCharacterRigProps {
 
 const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
   appearance,
+  characterForm: propCharacterForm,
   isGhost = false,
   isWerewolfAlly = false,
   isRevealedMayor = false,
@@ -545,8 +561,13 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
   const skinColor = appearance.skinColor || '#f5cba7';
   const accessory: AccessoryStyle = appearance.accessory || 'none';
   const characterSkin: CharacterSkinId = appearance.characterSkin || 'none';
+  const characterForm: CharacterFormIndex =
+    propCharacterForm ?? appearance.characterForm ?? 0;
   const auraPose: AuraPoseId = appearance.auraPose || 'none';
   const auraEmote: AuraEmoteId = appearance.auraEmote || 'none';
+
+  const isSlimeForm =
+    characterSkin === 'rimuru_tempest' && characterForm === 0;
 
   const scarfColor = useMemo(() => deriveScarfColor(shirtColor), [shirtColor]);
   const noseColor = useMemo(() => deriveNoseColor(skinColor), [skinColor]);
@@ -570,9 +591,13 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
   const rightForearmGroupRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
   const capeRef = useRef<THREE.Group>(null);
+  const slimeGroupRef = useRef<THREE.Group>(null);
+  const haloRef = useRef<THREE.Group>(null);
+  const companionRef = useRef<THREE.Group>(null);
 
-  const isStandingPose = auraPose !== 'none' || auraEmote === 'heartburn_float';
-  const rigZ = !isGhost && isStandingPose ? (previewMode ? 0 : 0.3) : 0;
+  const isStandingPose =
+    auraPose !== 'none' || auraEmote !== 'none' || isSlimeForm;
+  const rigZ = !isGhost && isStandingPose ? (previewMode ? 0 : 0.32) : 0;
 
   useFrame((state) => {
     if (typeof document !== 'undefined' && document.hidden) {
@@ -816,6 +841,16 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
           armRZ = 0.28;
           forearmRX = -0.32;
           forearmRZ = -0.1;
+        } else if (auraEmote !== 'none') {
+          // All active emotes stand clear of the log seat
+          rigY = 0;
+          hipsY = 0.8;
+          legLX = 0.02;
+          legLZ = -0.06;
+          kneeLX = 0.06;
+          legRX = 0.02;
+          legRZ = 0.06;
+          kneeRX = 0.06;
         } else {
           rigY = 0;
           hipsY = 0.55;
@@ -848,6 +883,7 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
     }
 
     // 3. Emote animation overlays (layered harmoniously on top of pose)
+    let rigRotY = 0;
     if (auraEmote === 'swag_walk') {
       const beat = t * (128 / 60) * Math.PI + seatPhase;
       const bounce = Math.abs(Math.sin(beat)) * motion;
@@ -883,6 +919,270 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
       torsoScaleZ += Math.max(0, slowPulse) * 0.035;
       capeRotX += 0.18 * motion + Math.max(0, slowPulse) * 0.16;
       headRotX += 0.05 * motion;
+    } else if (auraEmote === 'tsundere_stomp') {
+      const beat = t * (155 / 60) * Math.PI + seatPhase;
+      const bounce = Math.abs(Math.sin(beat)) * motion;
+      const cycle = ((t * (155 / 60)) / 16 + seatPhase * 0.05) % 1;
+
+      if (cycle < 0.32) {
+        // Phase 1: Pouty clenched-fist staredown (matches Natsuki thumbnail)
+        torsoRotX += 0.14 * motion;
+        torsoRotZ += Math.sin(beat) * 0.05 * motion;
+        hipsY += bounce * 0.025;
+        headRotX += 0.08 * motion;
+        headRotZ += Math.sin(beat * 0.5) * 0.1 * motion;
+        armLX = -0.26;
+        armLZ = -0.34;
+        forearmLX = -0.38;
+        forearmLZ = 0.08;
+        armRX = -0.26;
+        armRZ = 0.34;
+        forearmRX = -0.38;
+        forearmRZ = -0.08;
+      } else if (cycle < 0.54) {
+        // Phase 2: Sharp alternating Tsundere Stomp on 155 BPM beat
+        const stompWave = Math.sin(beat) * motion;
+        hipsY += bounce * 0.055;
+        torsoRotZ += stompWave * 0.12;
+        if (auraPose === 'none') {
+          const leftLift = Math.max(0, stompWave);
+          const rightLift = Math.max(0, -stompWave);
+          legLX = -0.05 - leftLift * 0.58;
+          kneeLX = 0.1 + leftLift * 0.85;
+          legRX = -0.05 - rightLift * 0.58;
+          kneeRX = 0.1 + rightLift * 0.85;
+        }
+        armLX = -0.32 + stompWave * 0.25;
+        armLZ = -0.28;
+        forearmLX = -0.52;
+        armRX = -0.32 - stompWave * 0.25;
+        armRZ = 0.28;
+        forearmRX = -0.52;
+        headRotZ -= stompWave * 0.1;
+      } else if (cycle < 0.68) {
+        // Phase 3: Snappy 360° pivot spin
+        const u = (cycle - 0.54) / 0.14;
+        const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        rigRotY = eased * Math.PI * 2 * motion;
+        hipsY += Math.sin(u * Math.PI) * 0.08 * motion;
+        armLX = -0.2;
+        armLZ = -0.45;
+        armRX = -0.2;
+        armRZ = 0.45;
+        capeRotX += 0.32 * motion;
+      } else {
+        // Phase 4: Classic "Hmph!" crossed arms & head turned away
+        hipsY += bounce * 0.022;
+        torsoRotY += 0.22 * motion;
+        armLX = -0.82;
+        armLY = 0.22;
+        armLZ = 0.45;
+        forearmLX = -0.78;
+        forearmLZ = 1.05;
+        armRX = -0.82;
+        armRY = -0.22;
+        armRZ = -0.45;
+        forearmRX = -0.78;
+        forearmRZ = -1.05;
+        headRotY = -0.58 * motion;
+        headRotX = -0.14 * motion;
+        headRotZ = 0.1 * motion;
+      }
+    } else if (auraEmote === 'kurumi_zafkiel_time') {
+      const beat = t * (132 / 60) * Math.PI + seatPhase;
+      rigRotY = (t * 1.15 * motion) % (Math.PI * 2);
+      hipsY += Math.abs(Math.sin(beat)) * 0.04 * motion;
+      armRX = -1.42 + Math.sin(beat) * 0.12 * motion;
+      armRZ = 0.15;
+      forearmRX = -0.15;
+      armLX = -0.45;
+      armLZ = -0.35;
+      forearmLX = -0.85;
+      headRotZ = 0.14 * motion;
+    } else if (auraEmote === 'rimuru_predator_bounce') {
+      const beat = t * (124 / 60) * Math.PI + seatPhase;
+      const bounce = Math.abs(Math.sin(beat)) * motion;
+      rigY += isGhost ? 0 : bounce * 0.16;
+      torsoRotZ += Math.sin(beat * 0.5) * 0.08 * motion;
+      armLX = -0.6 - bounce * 0.35;
+      armLZ = -0.42;
+      armRX = -0.6 - bounce * 0.35;
+      armRZ = 0.42;
+      headRotZ = Math.sin(beat * 0.5) * 0.1 * motion;
+    } else if (auraEmote === 'nezuko_bakketsu_bloom') {
+      const beat = t * (136 / 60) * Math.PI + seatPhase;
+      const hop = Math.abs(Math.sin(beat)) * motion;
+      hipsY += hop * 0.05;
+      torsoRotY = Math.sin(beat * 0.5) * 0.25 * motion;
+      armLX = -1.15;
+      armLZ = -0.22;
+      forearmLX = -0.45;
+      armRX = -1.15;
+      armRZ = 0.22;
+      forearmRX = -0.45;
+      headRotX = -0.1 * motion;
+    } else if (auraEmote === 'rem_oni_flail') {
+      const beat = t * (118 / 60) * Math.PI + seatPhase;
+      hipsY += Math.abs(Math.sin(beat)) * 0.03 * motion;
+      torsoRotY = Math.sin(beat * 0.5) * 0.3 * motion;
+      armRX = -1.1 + Math.sin(beat) * 0.55 * motion;
+      armRZ = 0.28 + Math.cos(beat) * 0.2 * motion;
+      forearmRX = -0.35;
+      armLX = -0.35;
+      armLZ = -0.25;
+      headRotZ = -0.1 * motion;
+    } else if (auraEmote === 'zero_two_darling_dance') {
+      const beat = t * (128 / 60) * Math.PI + seatPhase;
+      const sway = Math.sin(beat) * motion;
+      hipsY += Math.abs(Math.cos(beat)) * 0.04 * motion;
+      torsoRotZ = sway * 0.16;
+      torsoRotY = sway * 0.18;
+      armLX = -1.45;
+      armLZ = -0.25 - sway * 0.2;
+      forearmLX = -0.65;
+      armRX = -1.45;
+      armRZ = 0.25 + sway * 0.2;
+      forearmRX = -0.65;
+      headRotZ = -sway * 0.14;
+    } else if (auraEmote === 'miku_leek_idol') {
+      const beat = t * (160 / 60) * Math.PI + seatPhase;
+      const bounce = Math.abs(Math.sin(beat)) * motion;
+      const alt = Math.sin(beat) * motion;
+      hipsY += bounce * 0.065;
+      torsoRotZ = alt * 0.09;
+      armLX = -1.25 - Math.max(0, alt) * 0.7;
+      armLZ = -0.35;
+      forearmLX = -0.3;
+      armRX = -1.25 - Math.max(0, -alt) * 0.7;
+      armRZ = 0.35;
+      forearmRX = -0.3;
+      if (auraPose === 'none') {
+        legLX = -Math.max(0, alt) * 0.35;
+        kneeLX = Math.max(0, alt) * 0.55;
+        legRX = -Math.max(0, -alt) * 0.35;
+        kneeRX = Math.max(0, -alt) * 0.55;
+      }
+      headRotZ = -alt * 0.1;
+    } else if (auraEmote === 'megumin_explosion') {
+      const beat = t * (142 / 60) * Math.PI + seatPhase;
+      const chant = Math.sin(beat * 0.5) * motion;
+      torsoRotX = -0.14 * motion;
+      torsoRotY = 0.2 * motion;
+      armRX = -2.35 + chant * 0.12;
+      armRZ = 0.18;
+      forearmRX = -0.18;
+      armLX = -0.65;
+      armLZ = -0.32;
+      forearmLX = -0.75;
+      headRotX = -0.16 * motion;
+      capeRotX += 0.32 * motion;
+    } else if (auraEmote === 'saber_excalibur_oath') {
+      const beat = t * (126 / 60) * Math.PI + seatPhase;
+      const glowPulse = Math.sin(beat * 0.5) * motion;
+      torsoRotX = -0.06 * motion;
+      armRX = -2.1 + glowPulse * 0.14;
+      armRZ = -0.18;
+      forearmRX = -0.15;
+      armLX = -1.95 + glowPulse * 0.14;
+      armLZ = 0.18;
+      forearmLX = -0.15;
+      headRotX = -0.08 * motion;
+    } else if (auraEmote === 'makima_bang') {
+      const beat = t * (108 / 60) * Math.PI + seatPhase;
+      const cycle = ((t * (108 / 60)) / 4 + seatPhase * 0.1) % 1;
+      const recoil = cycle > 0.72 && cycle < 0.88 ? Math.sin(((cycle - 0.72) / 0.16) * Math.PI) : 0;
+      armRX = -1.52 - recoil * 0.28 * motion;
+      armRZ = 0.02;
+      forearmRX = -0.06;
+      armLX = 0.14;
+      armLZ = -0.14;
+      headRotZ = 0.1 * motion + Math.sin(beat * 0.25) * 0.04 * motion;
+      torsoRotY = -0.18 * motion;
+    } else if (auraEmote === 'raiden_musou_slash') {
+      const beat = t * (140 / 60) * Math.PI + seatPhase;
+      const slash = Math.sin(beat * 0.5) * motion;
+      torsoRotY = slash * 0.48;
+      armRX = -1.45 + slash * 0.75;
+      armRZ = 0.25 - slash * 0.35;
+      forearmRX = -0.22;
+      armLX = -0.4;
+      armLZ = -0.35;
+      headRotY = -slash * 0.22;
+    } else if (auraEmote === 'yor_thorn_dance') {
+      const beat = t * (122 / 60) * Math.PI + seatPhase;
+      const spin = Math.sin(beat * 0.5) * motion;
+      rigRotY = Math.sin(t * 0.9 + seatPhase) * 0.65 * motion;
+      hipsY += Math.abs(Math.sin(beat)) * 0.04 * motion;
+      torsoRotZ = spin * 0.12;
+      armLX = -1.2 + spin * 0.45;
+      armLZ = -0.45;
+      forearmLX = -0.4;
+      armRX = -1.2 - spin * 0.45;
+      armRZ = 0.45;
+      forearmRX = -0.4;
+    } else if (auraEmote === 'frieren_zoltraak') {
+      const beat = t * (96 / 60) * Math.PI + seatPhase;
+      rigY += isGhost ? 0 : 0.14 + Math.sin(t * 1.5 + seatPhase) * 0.05 * motion;
+      armRX = -1.55 + Math.sin(beat * 0.5) * 0.08 * motion;
+      armRZ = 0.12;
+      forearmRX = -0.18;
+      armLX = -0.24;
+      armLZ = -0.22;
+      headRotX = -0.05 * motion;
+    } else if (auraEmote === 'asuna_starburst_flash') {
+      const beat = t * (148 / 60) * Math.PI + seatPhase;
+      const thrust = Math.sin(beat * 2) * motion;
+      torsoRotY = -0.28 + thrust * 0.18;
+      armRX = -1.45;
+      armRZ = 0.08;
+      forearmRX = -0.25 + thrust * 0.32;
+      armLX = 0.22;
+      armLZ = -0.28;
+      hipsY += Math.abs(Math.sin(beat)) * 0.035 * motion;
+    } else if (auraEmote === 'hu_tao_spirit_march') {
+      const beat = t * (134 / 60) * Math.PI + seatPhase;
+      const hop = Math.abs(Math.sin(beat)) * motion;
+      const sway = Math.sin(beat) * motion;
+      hipsY += hop * 0.065;
+      torsoRotZ = sway * 0.1;
+      armLX = -0.9 + sway * 0.35;
+      armLZ = -0.25;
+      forearmLX = -0.85;
+      armRX = -0.9 - sway * 0.35;
+      armRZ = 0.25;
+      forearmRX = -0.85;
+      headRotZ = -sway * 0.14;
+    }
+
+    // Slime Form 0 squash-and-stretch idle & emote bounce
+    if (slimeGroupRef.current && isSlimeForm) {
+      const isBouncingEmote =
+        auraEmote === 'rimuru_predator_bounce' || auraEmote !== 'none';
+      const freq = isBouncingEmote ? (124 / 60) * Math.PI : 2.8;
+      const phase = t * freq + seatPhase;
+      const hop = Math.abs(Math.sin(phase)) * (isBouncingEmote ? 0.2 : 0.075) * motion;
+      const squash = Math.sin(phase * 2) * (isBouncingEmote ? 0.12 : 0.055) * motion;
+      slimeGroupRef.current.position.y = isGhost ? 0 : hop;
+      slimeGroupRef.current.scale.set(
+        1 - squash * 0.65,
+        1 + squash,
+        1 - squash * 0.65
+      );
+      if (isSpeaking && !reducedMotion && !isGhost) {
+        slimeGroupRef.current.scale.y += Math.abs(Math.sin(t * 14)) * 0.08;
+      }
+    }
+
+    // Zafkiel Clock Halo / Raiden Electro Chakra Ring rotation
+    if (haloRef.current) {
+      haloRef.current.rotation.z = t * 0.55 * motion + seatPhase;
+    }
+
+    // Rimuru Form 1 Slime Orb / Hu Tao Boo Tao Ghost companion hover
+    if (companionRef.current) {
+      companionRef.current.position.y =
+        0.92 + Math.sin(t * 2.4 + seatPhase) * 0.11 * motion;
+      companionRef.current.rotation.y = Math.sin(t * 1.2 + seatPhase) * 0.28 * motion;
     }
 
     // Clamp vertical elevation to 0 for ghosts so they never double-stack with PlayerAvatar3D float
@@ -893,6 +1193,7 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
     // 4. Apply transforms with zero allocations
     if (rigGroupRef.current) {
       rigGroupRef.current.position.set(0, rigY, rigZ);
+      rigGroupRef.current.rotation.y = rigRotY;
     }
     if (hipsGroupRef.current) {
       hipsGroupRef.current.position.set(0, hipsY, 0);
@@ -1036,6 +1337,112 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
         effectivePantsDarkMat = m.obsidianCloth;
         effectiveBeltMat = m.indigoSash;
         break;
+      case 'kurumi_tokisaki':
+        if (characterForm === 0) {
+          effectiveTorsoMat = m.kurumiCrimson;
+          effectiveArmMat = m.obsidianCloth;
+          effectivePantsMat = m.obsidianCloth;
+          effectivePantsDarkMat = m.kurumiCrimson;
+          effectiveBeltMat = m.obsidianCloth;
+        } else {
+          effectiveTorsoMat = m.obsidianCloth;
+          effectiveArmMat = m.obsidianCloth;
+          effectivePantsMat = m.obsidianCloth;
+          effectivePantsDarkMat = m.obsidianCloth;
+          effectiveBeltMat = m.kurumiCrimson;
+        }
+        break;
+      case 'rimuru_tempest':
+        effectiveTorsoMat = m.rimuruCoat;
+        effectiveArmMat = m.rimuruCoat;
+        effectivePantsMat = m.obsidianCloth;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.goldMetal;
+        break;
+      case 'nezuko_kamado':
+        effectiveTorsoMat = m.nezukoPink;
+        effectiveArmMat = m.obsidianCloth;
+        effectivePantsMat = m.nezukoPink;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.crimsonTrim;
+        break;
+      case 'rem':
+        effectiveTorsoMat = m.obsidianCloth;
+        effectiveArmMat = m.obsidianCloth;
+        effectivePantsMat = m.whiteCloth;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.whiteCloth;
+        break;
+      case 'zero_two':
+        effectiveTorsoMat = m.kurumiCrimson;
+        effectiveArmMat = m.kurumiCrimson;
+        effectivePantsMat = m.kurumiCrimson;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.goldMetal;
+        break;
+      case 'hatsune_miku':
+        effectiveTorsoMat = m.mikuVestGray;
+        effectiveArmMat = m.obsidianCloth;
+        effectivePantsMat = m.obsidianCloth;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.mikuCyanHair;
+        break;
+      case 'megumin':
+        effectiveTorsoMat = m.meguminCrimsonCloth;
+        effectiveArmMat = m.meguminCrimsonCloth;
+        effectivePantsMat = m.obsidianCloth;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.goldMetal;
+        break;
+      case 'saber_artoria':
+        effectiveTorsoMat = m.saberRoyalBlue;
+        effectiveArmMat = m.steelMetal;
+        effectivePantsMat = m.saberRoyalBlue;
+        effectivePantsDarkMat = m.steelMetal;
+        effectiveBeltMat = m.goldMetal;
+        break;
+      case 'makima':
+        effectiveTorsoMat = m.whiteCloth;
+        effectiveArmMat = m.obsidianCloth;
+        effectivePantsMat = m.obsidianCloth;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.obsidianCloth;
+        break;
+      case 'raiden_shogun':
+        effectiveTorsoMat = m.raidenKimono;
+        effectiveArmMat = m.raidenVioletHair;
+        effectivePantsMat = m.raidenVioletHair;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.kurumiCrimson;
+        break;
+      case 'yor_forger':
+        effectiveTorsoMat = m.obsidianCloth;
+        effectiveArmMat = skinMat;
+        effectivePantsMat = m.obsidianCloth;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.kurumiCrimson;
+        break;
+      case 'frieren':
+        effectiveTorsoMat = m.whiteCloth;
+        effectiveArmMat = m.whiteCloth;
+        effectivePantsMat = m.whiteCloth;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.goldMetal;
+        break;
+      case 'asuna_yuuki':
+        effectiveTorsoMat = m.whiteCloth;
+        effectiveArmMat = m.whiteCloth;
+        effectivePantsMat = m.whiteCloth;
+        effectivePantsDarkMat = m.kurumiCrimson;
+        effectiveBeltMat = m.kurumiCrimson;
+        break;
+      case 'hu_tao':
+        effectiveTorsoMat = m.obsidianCloth;
+        effectiveArmMat = m.obsidianCloth;
+        effectivePantsMat = m.obsidianCloth;
+        effectivePantsDarkMat = m.obsidianCloth;
+        effectiveBeltMat = m.kurumiCrimson;
+        break;
       default:
         break;
     }
@@ -1043,7 +1450,15 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
 
   const hasHatOverride = hatStyle !== 'none';
   const skinHasCape = SKIN_WITH_CAPE.has(characterSkin);
+  const skinHasBuiltInCloak = SKIN_WITH_BUILT_IN_CLOAK.has(characterSkin);
   const showDefaultScarf = characterSkin === 'none';
+
+  const skirtScale: [number, number, number] = isStandingPose
+    ? [1, 1, 1]
+    : [1.02, 0.44, 1.05];
+  const skirtPos: [number, number, number] = isStandingPose
+    ? [0, -0.14, 0]
+    : [0, -0.02, 0.06];
 
   const auraElevation =
     isGhost
@@ -1061,7 +1476,82 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
   return (
     <group>
       <group ref={rigGroupRef} position={[0, 0, rigZ]}>
-        {/* Articulated Hips + Legs + Torso */}
+        {/* Rimuru Tempest Form 0: Squishy Slime Rig (hides humanoid limbs/torso/head) */}
+        {isSlimeForm ? (
+          <group ref={slimeGroupRef}>
+            <mesh
+              position={[0, 0.08, 0]}
+              geometry={g.slimeBase}
+              material={isGhost ? m.ghost : m.slimeBody}
+              castShadow={castShadow}
+              receiveShadow={!isGhost}
+            />
+            <mesh
+              position={[0, 0.11, 0]}
+              geometry={g.slimeDome}
+              material={isGhost ? m.ghost : m.slimeBody}
+              castShadow={castShadow}
+              receiveShadow={!isGhost}
+            />
+            <mesh
+              position={[0, 0.25, 0]}
+              geometry={g.slimeCore}
+              material={isGhost ? m.ghost : m.slimeCore}
+            />
+            {/* Cute curved golden-amber slime eyes */}
+            <mesh
+              position={[-0.13, 0.28, 0.36]}
+              rotation={[0, -0.26, 0.22]}
+              geometry={g.slimeEye}
+              material={isGhost ? m.ghost : m.slimeGoldenEye}
+            />
+            <mesh
+              position={[0.13, 0.28, 0.36]}
+              rotation={[0, 0.26, -0.22]}
+              geometry={g.slimeEye}
+              material={isGhost ? m.ghost : m.slimeGoldenEye}
+            />
+            {!isGhost && (
+              <>
+                <mesh
+                  position={[-0.2, 0.21, 0.34]}
+                  geometry={g.blushCheek}
+                  material={m.tsundereBlush}
+                />
+                <mesh
+                  position={[0.2, 0.21, 0.34]}
+                  geometry={g.blushCheek}
+                  material={m.tsundereBlush}
+                />
+              </>
+            )}
+            {isSilenced && !isGhost && (
+              <group position={[0, 0.22, 0.44]}>
+                <mesh
+                  rotation={[0, 0, Math.PI / 4]}
+                  geometry={g.padlockTape}
+                  material={m.padlockTape}
+                />
+                <mesh
+                  rotation={[0, 0, -Math.PI / 4]}
+                  geometry={g.padlockTape}
+                  material={m.padlockTape}
+                />
+                <mesh
+                  position={[0, -0.02, 0.03]}
+                  geometry={g.padlockBody}
+                  material={m.padlockBody}
+                />
+                <mesh
+                  position={[0, 0.055, 0.03]}
+                  geometry={g.padlockShackle}
+                  material={m.padlockShackle}
+                />
+              </group>
+            )}
+          </group>
+        ) : (
+        /* Articulated Hips + Legs + Torso */
         <group ref={hipsGroupRef} position={[0, 0.55, 0]}>
           <mesh
             position={[0, 0.02, 0.02]}
@@ -1269,9 +1759,12 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
             {(characterSkin === 'uchiha' ||
               characterSkin === 'sung_jin_woo' ||
               characterSkin === 'jotaro' ||
-              characterSkin === 'aizen') && (
+              characterSkin === 'aizen' ||
+              (characterSkin === 'rimuru_tempest' && characterForm === 1) ||
+              characterSkin === 'makima') && (
               <mesh
-                position={[0, -0.12, 0]}
+                position={skirtPos}
+                scale={skirtScale}
                 geometry={g.trenchCoatSkirt}
                 material={
                   isGhost
@@ -1282,10 +1775,442 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                         ? m.navyUniform
                         : characterSkin === 'sung_jin_woo'
                           ? m.charcoalArmor
-                          : m.obsidianCloth
+                          : characterSkin === 'rimuru_tempest'
+                            ? m.rimuruCoat
+                            : m.obsidianCloth
                 }
                 castShadow={castShadow}
               />
+            )}
+
+            {/* Flared / Pleated Anime Skirts & Kimono Bases (clean seated scaling when !isStandingPose) */}
+            {(characterSkin === 'kurumi_tokisaki' ||
+              characterSkin === 'nezuko_kamado' ||
+              characterSkin === 'rem' ||
+              characterSkin === 'zero_two' ||
+              characterSkin === 'hatsune_miku' ||
+              characterSkin === 'megumin' ||
+              characterSkin === 'saber_artoria' ||
+              characterSkin === 'raiden_shogun' ||
+              characterSkin === 'yor_forger' ||
+              characterSkin === 'frieren' ||
+              characterSkin === 'asuna_yuuki' ||
+              characterSkin === 'hu_tao') && (
+              <mesh
+                position={skirtPos}
+                scale={skirtScale}
+                geometry={
+                  characterSkin === 'kurumi_tokisaki' && characterForm === 0
+                    ? g.flaredDressSkirt
+                    : characterSkin === 'saber_artoria' ||
+                        characterSkin === 'raiden_shogun' ||
+                        characterSkin === 'nezuko_kamado' ||
+                        characterSkin === 'frieren'
+                      ? g.flaredDressSkirt
+                      : g.pleatedSkirt
+                }
+                material={
+                  isGhost
+                    ? m.ghost
+                    : characterSkin === 'kurumi_tokisaki'
+                      ? characterForm === 0
+                        ? m.kurumiCrimson
+                        : m.obsidianCloth
+                      : characterSkin === 'nezuko_kamado'
+                        ? m.nezukoPink
+                        : characterSkin === 'zero_two'
+                          ? m.kurumiCrimson
+                          : characterSkin === 'megumin'
+                            ? m.meguminCrimsonCloth
+                            : characterSkin === 'saber_artoria'
+                              ? m.saberRoyalBlue
+                              : characterSkin === 'raiden_shogun'
+                                ? m.raidenKimono
+                                : characterSkin === 'frieren' || characterSkin === 'asuna_yuuki'
+                                  ? m.whiteCloth
+                                  : m.obsidianCloth
+                }
+                castShadow={castShadow}
+              />
+            )}
+
+            {/* Kurumi Tokisaki Form 0 (Tinh Linh) & Form 1 (Thường Phục) */}
+            {characterSkin === 'kurumi_tokisaki' && characterForm === 0 && (
+              <>
+                <mesh
+                  position={skirtPos}
+                  scale={[skirtScale[0] * 1.05, skirtScale[1] * 0.55, skirtScale[2] * 1.05]}
+                  geometry={g.flaredDressSkirt}
+                  material={isGhost ? m.ghost : m.obsidianCloth}
+                />
+                {/* Zafkiel golden clock halo behind back */}
+                <group ref={haloRef} position={[0, 0.52, -0.32]}>
+                  <mesh
+                    geometry={g.haloRing}
+                    material={isGhost ? m.ghost : m.kurumiClockGold}
+                  />
+                  <mesh
+                    position={[0, 0.14, 0.01]}
+                    geometry={g.haloClockHand}
+                    material={isGhost ? m.ghost : m.kurumiClockGold}
+                  />
+                  <mesh
+                    position={[0.1, -0.05, 0.01]}
+                    rotation={[0, 0, -1.1]}
+                    scale={[0.8, 0.7, 1]}
+                    geometry={g.haloClockHand}
+                    material={isGhost ? m.ghost : m.kurumiClockGold}
+                  />
+                </group>
+              </>
+            )}
+            {characterSkin === 'kurumi_tokisaki' && characterForm === 1 && (
+              <>
+                <mesh
+                  position={[0, 0.44, 0.18]}
+                  scale={[0.7, 0.9, 0.6]}
+                  geometry={g.hairParted}
+                  material={isGhost ? m.ghost : m.whiteCloth}
+                />
+                <mesh
+                  position={[0, 0.52, 0.25]}
+                  geometry={g.hairRibbon}
+                  material={isGhost ? m.ghost : m.kurumiCrimson}
+                />
+              </>
+            )}
+
+            {/* Rimuru Tempest Form 1 (Ma Vương) */}
+            {characterSkin === 'rimuru_tempest' && characterForm === 1 && (
+              <>
+                <mesh
+                  position={[0, 0.64, 0]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                  geometry={g.furCollar}
+                  material={isGhost ? m.ghost : m.whiteCloth}
+                  castShadow={castShadow}
+                />
+                <mesh
+                  position={[0, 0.54, -0.02]}
+                  geometry={g.shoulderMantle}
+                  material={isGhost ? m.ghost : m.rimuruCoat}
+                  castShadow={castShadow}
+                />
+                {/* Katana scabbard on left hip */}
+                <group position={[-0.3, 0.02, -0.06]} rotation={[0.38, 0, 0.18]}>
+                  <mesh
+                    geometry={g.swordScabbard}
+                    material={isGhost ? m.ghost : m.steelMetal}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.48, 0]}
+                    geometry={g.swordHilt}
+                    material={isGhost ? m.ghost : m.rimuruBlueHair}
+                  />
+                </group>
+                {/* Floating tiny slime companion */}
+                <group ref={companionRef} position={[-0.55, 0.92, 0.14]}>
+                  <mesh
+                    geometry={g.slimeOrbCompanion}
+                    material={isGhost ? m.ghost : m.slimeBody}
+                  />
+                </group>
+              </>
+            )}
+
+            {/* Nezuko Kamado Form 0 & Form 1 */}
+            {characterSkin === 'nezuko_kamado' && (
+              <>
+                <mesh
+                  position={[0, 0.54, -0.03]}
+                  geometry={g.shoulderMantle}
+                  material={isGhost ? m.ghost : m.obsidianCloth}
+                  castShadow={castShadow}
+                />
+                <mesh
+                  position={[0, 0.11, 0]}
+                  geometry={g.kimonoObi}
+                  material={isGhost ? m.ghost : m.crimsonTrim}
+                />
+                <mesh
+                  position={[0, 0.11, 0.31]}
+                  geometry={g.hairRibbon}
+                  material={isGhost ? m.ghost : m.whiteCloth}
+                />
+                {characterForm === 1 && !isGhost && (
+                  <>
+                    <mesh
+                      position={[-0.32, 0.48, -0.25]}
+                      rotation={[-0.4, 0, 0.4]}
+                      geometry={g.auraShard}
+                      material={m.nezukoFlame}
+                    />
+                    <mesh
+                      position={[0.32, 0.48, -0.25]}
+                      rotation={[-0.4, 0, -0.4]}
+                      geometry={g.auraShard}
+                      material={m.nezukoFlame}
+                    />
+                  </>
+                )}
+              </>
+            )}
+
+            {/* Rem Maid Apron & Bow */}
+            {characterSkin === 'rem' && (
+              <>
+                <mesh
+                  position={[0, 0.25, 0.24]}
+                  scale={[0.85, 1.3, 0.45]}
+                  geometry={g.hairParted}
+                  material={isGhost ? m.ghost : m.whiteCloth}
+                />
+                <mesh
+                  position={[0, 0.56, 0.23]}
+                  geometry={g.hairRibbon}
+                  material={isGhost ? m.ghost : m.remBlueHair}
+                />
+              </>
+            )}
+
+            {/* Zero Two Collar & Gold Shoulder Trim */}
+            {characterSkin === 'zero_two' && (
+              <>
+                <mesh
+                  position={[0, 0.62, 0.02]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                  geometry={g.scarfCollar}
+                  material={isGhost ? m.ghost : m.whiteCloth}
+                />
+                <mesh
+                  position={[-0.29, 0.61, 0]}
+                  scale={[0.75, 0.6, 0.75]}
+                  geometry={g.pauldron}
+                  material={isGhost ? m.ghost : m.goldMetal}
+                />
+                <mesh
+                  position={[0.29, 0.61, 0]}
+                  scale={[0.75, 0.6, 0.75]}
+                  geometry={g.pauldron}
+                  material={isGhost ? m.ghost : m.goldMetal}
+                />
+              </>
+            )}
+
+            {/* Hatsune Miku Cyan Tie & Skirt Trim */}
+            {characterSkin === 'hatsune_miku' && (
+              <>
+                <mesh
+                  position={[0, 0.44, 0.25]}
+                  scale={[1.4, 1.4, 1]}
+                  geometry={g.hairStrand}
+                  material={isGhost ? m.ghost : m.mikuCyanHair}
+                />
+                <mesh
+                  position={[0, 0.07, 0]}
+                  geometry={g.belt}
+                  material={isGhost ? m.ghost : m.mikuCyanHair}
+                />
+              </>
+            )}
+
+            {/* Megumin Black-Gold Mantle Cloak */}
+            {characterSkin === 'megumin' && (
+              <>
+                <mesh
+                  position={[0, 0.55, -0.02]}
+                  geometry={g.shoulderMantle}
+                  material={isGhost ? m.ghost : m.obsidianCloth}
+                  castShadow={castShadow}
+                />
+                <mesh
+                  position={[0, 0.58, 0.24]}
+                  geometry={g.capEmblem}
+                  material={isGhost ? m.ghost : m.goldMetal}
+                />
+              </>
+            )}
+
+            {/* Saber Silver Chestplate & White Tabard */}
+            {characterSkin === 'saber_artoria' && (
+              <>
+                <mesh
+                  position={[0, 0.45, 0.23]}
+                  scale={[1.35, 1.4, 0.55]}
+                  geometry={g.pauldron}
+                  material={isGhost ? m.ghost : m.steelMetal}
+                  castShadow={castShadow}
+                />
+                <mesh
+                  position={[0, 0.16, 0.27]}
+                  scale={[0.85, 1.45, 0.6]}
+                  geometry={g.hairParted}
+                  material={isGhost ? m.ghost : m.whiteCloth}
+                />
+              </>
+            )}
+
+            {/* Makima Tie & Draped Trench Coat Mantle */}
+            {characterSkin === 'makima' && (
+              <>
+                <mesh
+                  position={[0, 0.45, 0.24]}
+                  scale={[1.25, 1.35, 1]}
+                  geometry={g.hairStrand}
+                  material={isGhost ? m.ghost : m.obsidianCloth}
+                />
+                <mesh
+                  position={[0, 0.56, -0.04]}
+                  geometry={g.shoulderMantle}
+                  material={isGhost ? m.ghost : m.obsidianCloth}
+                  castShadow={castShadow}
+                />
+              </>
+            )}
+
+            {/* Raiden Shogun Obi & Floating Electro Chakra Ring */}
+            {characterSkin === 'raiden_shogun' && (
+              <>
+                <mesh
+                  position={[0, 0.11, 0]}
+                  geometry={g.kimonoObi}
+                  material={isGhost ? m.ghost : m.kurumiCrimson}
+                />
+                <mesh
+                  position={[0, 0.11, 0.31]}
+                  geometry={g.capEmblem}
+                  material={isGhost ? m.ghost : m.goldMetal}
+                />
+                <group ref={haloRef} position={[0, 0.58, -0.34]}>
+                  <mesh
+                    geometry={g.electroChakraRing}
+                    material={isGhost ? m.ghost : m.raidenElectro}
+                  />
+                  <mesh
+                    position={[0, 0.44, 0]}
+                    geometry={g.electroChakraNode}
+                    material={isGhost ? m.ghost : m.raidenElectro}
+                  />
+                  <mesh
+                    position={[0.44, 0, 0]}
+                    geometry={g.electroChakraNode}
+                    material={isGhost ? m.ghost : m.raidenElectro}
+                  />
+                  <mesh
+                    position={[-0.44, 0, 0]}
+                    geometry={g.electroChakraNode}
+                    material={isGhost ? m.ghost : m.raidenElectro}
+                  />
+                  <mesh
+                    position={[0, -0.44, 0]}
+                    geometry={g.electroChakraNode}
+                    material={isGhost ? m.ghost : m.raidenElectro}
+                  />
+                </group>
+              </>
+            )}
+
+            {/* Yor Forger Crimson Collar Trim */}
+            {characterSkin === 'yor_forger' && (
+              <mesh
+                position={[0, 0.56, 0.22]}
+                geometry={g.hairRibbon}
+                material={isGhost ? m.ghost : m.kurumiCrimson}
+              />
+            )}
+
+            {/* Frieren Gold-Trimmed Mage Mantle & Striped Scarf */}
+            {characterSkin === 'frieren' && (
+              <>
+                <mesh
+                  position={[0, 0.55, -0.02]}
+                  geometry={g.shoulderMantle}
+                  material={isGhost ? m.ghost : m.whiteCloth}
+                  castShadow={castShadow}
+                />
+                <mesh
+                  position={[0, 0.64, 0.01]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                  geometry={g.scarfCollar}
+                  material={isGhost ? m.ghost : m.steelMetal}
+                />
+                <mesh
+                  position={[0.11, 0.5, 0.23]}
+                  rotation={[0.22, 0, -0.14]}
+                  geometry={g.scarfTail}
+                  material={isGhost ? m.ghost : m.steelMetal}
+                />
+              </>
+            )}
+
+            {/* Asuna Knights of the Blood Oath Capelet */}
+            {characterSkin === 'asuna_yuuki' && (
+              <>
+                <mesh
+                  position={[0, 0.55, -0.02]}
+                  geometry={g.shoulderMantle}
+                  material={isGhost ? m.ghost : m.kurumiCrimson}
+                  castShadow={castShadow}
+                />
+                <mesh
+                  position={[0, 0.58, 0.24]}
+                  geometry={g.hairRibbon}
+                  material={isGhost ? m.ghost : m.whiteCloth}
+                />
+              </>
+            )}
+
+            {/* Hu Tao Crimson Coat Collar & Floating Boo Tao Ghost */}
+            {characterSkin === 'hu_tao' && (
+              <>
+                <mesh
+                  position={[0, 0.62, 0.02]}
+                  rotation={[Math.PI / 2, 0, 0]}
+                  geometry={g.scarfCollar}
+                  material={isGhost ? m.ghost : m.kurumiCrimson}
+                />
+                <group ref={companionRef} position={[0.56, 0.92, 0.14]}>
+                  <mesh
+                    geometry={g.ghostBody}
+                    material={isGhost ? m.ghost : m.booTaoGhost}
+                  />
+                  <mesh
+                    position={[0, -0.14, 0]}
+                    rotation={[Math.PI, 0, 0]}
+                    geometry={g.ghostTail}
+                    material={isGhost ? m.ghost : m.booTaoGhost}
+                  />
+                  <mesh
+                    position={[-0.14, -0.02, 0.02]}
+                    rotation={[0, 0, 0.8]}
+                    geometry={g.ghostArm}
+                    material={isGhost ? m.ghost : m.booTaoGhost}
+                  />
+                  <mesh
+                    position={[0.14, -0.02, 0.02]}
+                    rotation={[0, 0, -0.8]}
+                    geometry={g.ghostArm}
+                    material={isGhost ? m.ghost : m.booTaoGhost}
+                  />
+                  {!isGhost && (
+                    <>
+                      <mesh
+                        position={[-0.045, 0.03, 0.13]}
+                        scale={[0.55, 0.55, 0.5]}
+                        geometry={g.eyePupil}
+                        material={m.eyePupil}
+                      />
+                      <mesh
+                        position={[0.045, 0.03, 0.13]}
+                        scale={[0.55, 0.55, 0.5]}
+                        geometry={g.eyePupil}
+                        material={m.eyePupil}
+                      />
+                    </>
+                  )}
+                </group>
+              </>
             )}
 
             {characterSkin === 'sung_jin_woo' && (
@@ -1464,6 +2389,16 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                   material={skinMat}
                   castShadow={castShadow}
                 />
+                {/* Left-hand weapon for Yor Forger */}
+                {characterSkin === 'yor_forger' && (
+                  <mesh
+                    position={[0, -0.38, 0.14]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    geometry={g.stilettoNeedle}
+                    material={isGhost ? m.ghost : m.yorRoseGold}
+                    castShadow={castShadow}
+                  />
+                )}
               </group>
             </group>
 
@@ -1496,6 +2431,164 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                   material={skinMat}
                   castShadow={castShadow}
                 />
+                {/* Right-hand weapons / staffs */}
+                {characterSkin === 'kurumi_tokisaki' && characterForm === 0 && (
+                  <group position={[0, -0.36, 0.14]}>
+                    <mesh
+                      geometry={g.flintlockBody}
+                      material={isGhost ? m.ghost : m.obsidianCloth}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.025, 0.16]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={g.flintlockBarrel}
+                      material={isGhost ? m.ghost : m.kurumiClockGold}
+                      castShadow={castShadow}
+                    />
+                  </group>
+                )}
+                {characterSkin === 'rem' && (
+                  <group position={[0, -0.48, 0.06]}>
+                    <mesh
+                      geometry={g.flailChain}
+                      material={isGhost ? m.ghost : m.steelMetal}
+                    />
+                    <mesh
+                      position={[0, -0.2, 0]}
+                      geometry={g.flailBall}
+                      material={isGhost ? m.ghost : m.steelMetal}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, -0.32, 0]}
+                      rotation={[Math.PI, 0, 0]}
+                      geometry={g.flailSpike}
+                      material={isGhost ? m.ghost : m.steelMetal}
+                    />
+                    <mesh
+                      position={[0.12, -0.2, 0]}
+                      rotation={[0, 0, -Math.PI / 2]}
+                      geometry={g.flailSpike}
+                      material={isGhost ? m.ghost : m.steelMetal}
+                    />
+                    <mesh
+                      position={[-0.12, -0.2, 0]}
+                      rotation={[0, 0, Math.PI / 2]}
+                      geometry={g.flailSpike}
+                      material={isGhost ? m.ghost : m.steelMetal}
+                    />
+                  </group>
+                )}
+                {characterSkin === 'megumin' && (
+                  <group position={[0, -0.26, 0.14]} rotation={[0.22, 0, 0]}>
+                    <mesh
+                      geometry={g.staffShaft}
+                      material={isGhost ? m.ghost : m.staffWood}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.72, 0]}
+                      geometry={g.staffCrescent}
+                      material={isGhost ? m.ghost : m.goldMetal}
+                    />
+                    <mesh
+                      position={[0, 0.72, 0]}
+                      geometry={g.auraOrb}
+                      material={isGhost ? m.ghost : m.auraRedOrb}
+                    />
+                  </group>
+                )}
+                {characterSkin === 'frieren' && (
+                  <group position={[0, -0.26, 0.14]} rotation={[0.2, 0, 0]}>
+                    <mesh
+                      geometry={g.staffShaft}
+                      material={isGhost ? m.ghost : m.goldMetal}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.72, 0]}
+                      geometry={g.staffCrescent}
+                      material={isGhost ? m.ghost : m.goldMetal}
+                    />
+                    <mesh
+                      position={[0, 0.72, 0]}
+                      scale={0.78}
+                      geometry={g.auraOrb}
+                      material={isGhost ? m.ghost : m.auraRedOrb}
+                    />
+                  </group>
+                )}
+                {characterSkin === 'saber_artoria' && (
+                  <group position={[0, -0.36, 0.36]} rotation={[Math.PI / 2.2, 0, 0]}>
+                    <mesh
+                      position={[0, 0.44, 0]}
+                      geometry={g.swordBlade}
+                      material={isGhost ? m.ghost : m.goldMetal}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.02, 0]}
+                      geometry={g.swordGuard}
+                      material={isGhost ? m.ghost : m.goldMetal}
+                    />
+                    <mesh
+                      position={[0, -0.09, 0]}
+                      geometry={g.swordHilt}
+                      material={isGhost ? m.ghost : m.saberRoyalBlue}
+                    />
+                  </group>
+                )}
+                {characterSkin === 'raiden_shogun' && (
+                  <group position={[0, -0.36, 0.36]} rotation={[Math.PI / 2.2, 0, 0]}>
+                    <mesh
+                      position={[0, 0.44, 0]}
+                      geometry={g.swordBlade}
+                      material={isGhost ? m.ghost : m.raidenElectro}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.02, 0]}
+                      geometry={g.swordGuard}
+                      material={isGhost ? m.ghost : m.goldMetal}
+                    />
+                    <mesh
+                      position={[0, -0.09, 0]}
+                      geometry={g.swordHilt}
+                      material={isGhost ? m.ghost : m.raidenVioletHair}
+                    />
+                  </group>
+                )}
+                {characterSkin === 'asuna_yuuki' && (
+                  <group position={[0, -0.36, 0.38]} rotation={[Math.PI / 2.1, 0, 0]}>
+                    <mesh
+                      position={[0, 0.44, 0]}
+                      scale={[0.68, 1.08, 0.75]}
+                      geometry={g.swordBlade}
+                      material={isGhost ? m.ghost : m.steelMetal}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.02, 0]}
+                      geometry={g.swordGuard}
+                      material={isGhost ? m.ghost : m.mikuCyanHair}
+                    />
+                    <mesh
+                      position={[0, -0.09, 0]}
+                      geometry={g.swordHilt}
+                      material={isGhost ? m.ghost : m.whiteCloth}
+                    />
+                  </group>
+                )}
+                {characterSkin === 'yor_forger' && (
+                  <mesh
+                    position={[0, -0.38, 0.14]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    geometry={g.stilettoNeedle}
+                    material={isGhost ? m.ghost : m.yorRoseGold}
+                    castShadow={castShadow}
+                  />
+                )}
               </group>
             </group>
 
@@ -1661,6 +2754,304 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                     material={isGhost ? m.ghost : m.eyePupil}
                   />
                 </>
+              ) : characterSkin === 'kurumi_tokisaki' ? (
+                characterForm === 0 ? (
+                  <>
+                    {/* Golden clock eye on left, crimson eye on right */}
+                    <mesh
+                      position={[-0.095, 0.02, 0.214]}
+                      geometry={g.eyeSclera}
+                      material={isGhost ? m.ghost : m.kurumiClockGold}
+                    />
+                    <mesh
+                      position={[-0.095, 0.02, 0.22]}
+                      scale={[0.6, 0.85, 1]}
+                      geometry={g.eyePupil}
+                      material={isGhost ? m.ghost : m.eyePupil}
+                    />
+                    <mesh
+                      position={[0.095, 0.02, 0.214]}
+                      geometry={g.eyeSclera}
+                      material={isGhost ? m.ghost : m.sharinganEye}
+                    />
+                    <mesh
+                      position={[0.095, 0.02, 0.22]}
+                      geometry={g.eyePupil}
+                      material={isGhost ? m.ghost : m.eyePupil}
+                    />
+                  </>
+                ) : (
+                  <>
+                    {/* Form 1: Gothic eyepatch over left eye, crimson right eye */}
+                    <mesh
+                      position={[-0.095, 0.02, 0.218]}
+                      geometry={g.eyepatch}
+                      material={isGhost ? m.ghost : m.obsidianCloth}
+                    />
+                    <mesh
+                      position={[0.095, 0.02, 0.214]}
+                      geometry={g.eyeSclera}
+                      material={isGhost ? m.ghost : m.sharinganEye}
+                    />
+                    <mesh
+                      position={[0.095, 0.02, 0.22]}
+                      geometry={g.eyePupil}
+                      material={isGhost ? m.ghost : m.eyePupil}
+                    />
+                  </>
+                )
+              ) : characterSkin === 'rimuru_tempest' ? (
+                <>
+                  <mesh
+                    position={[-0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.slimeGoldenEye}
+                  />
+                  <mesh
+                    position={[-0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.slimeGoldenEye}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                </>
+              ) : characterSkin === 'nezuko_kamado' ? (
+                characterForm === 1 ? (
+                  <>
+                    <mesh
+                      position={[-0.095, 0.02, 0.216]}
+                      geometry={g.eyeSlit}
+                      material={isGhost ? m.ghost : m.nezukoDemonEye}
+                    />
+                    <mesh
+                      position={[0.095, 0.02, 0.216]}
+                      geometry={g.eyeSlit}
+                      material={isGhost ? m.ghost : m.nezukoDemonEye}
+                    />
+                    {/* Dark crimson demon vine marks */}
+                    {!isGhost && (
+                      <>
+                        <mesh
+                          position={[-0.14, 0.1, 0.216]}
+                          rotation={[0, 0, -0.4]}
+                          scale={[0.45, 0.55, 0.5]}
+                          geometry={g.hairStrand}
+                          material={m.kurumiCrimson}
+                        />
+                        <mesh
+                          position={[0.14, -0.05, 0.216]}
+                          rotation={[0, 0, 0.4]}
+                          scale={[0.45, 0.55, 0.5]}
+                          geometry={g.hairStrand}
+                          material={m.kurumiCrimson}
+                        />
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <mesh
+                      position={[-0.095, 0.02, 0.214]}
+                      geometry={g.eyeSclera}
+                      material={isGhost ? m.ghost : m.nezukoPink}
+                    />
+                    <mesh
+                      position={[-0.095, 0.02, 0.22]}
+                      geometry={g.eyePupil}
+                      material={isGhost ? m.ghost : m.eyePupil}
+                    />
+                    <mesh
+                      position={[0.095, 0.02, 0.214]}
+                      geometry={g.eyeSclera}
+                      material={isGhost ? m.ghost : m.nezukoPink}
+                    />
+                    <mesh
+                      position={[0.095, 0.02, 0.22]}
+                      geometry={g.eyePupil}
+                      material={isGhost ? m.ghost : m.eyePupil}
+                    />
+                    {/* Green bamboo muzzle with red strap */}
+                    <mesh
+                      position={[0, -0.085, 0.23]}
+                      rotation={[0, 0, Math.PI / 2]}
+                      geometry={g.bambooMuzzle}
+                      material={isGhost ? m.ghost : m.nezukoBamboo}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, -0.085, 0.01]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={g.muzzleStrap}
+                      material={isGhost ? m.ghost : m.crimsonTrim}
+                    />
+                  </>
+                )
+              ) : characterSkin === 'zero_two' ? (
+                <>
+                  <mesh
+                    position={[-0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.zeroTwoTealEye}
+                  />
+                  <mesh
+                    position={[-0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.zeroTwoTealEye}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                  {!isGhost && (
+                    <>
+                      <mesh
+                        position={[-0.145, 0.022, 0.216]}
+                        scale={[0.6, 0.65, 1]}
+                        geometry={g.blushCheek}
+                        material={m.kurumiCrimson}
+                      />
+                      <mesh
+                        position={[0.145, 0.022, 0.216]}
+                        scale={[0.6, 0.65, 1]}
+                        geometry={g.blushCheek}
+                        material={m.kurumiCrimson}
+                      />
+                    </>
+                  )}
+                </>
+              ) : characterSkin === 'megumin' ? (
+                <>
+                  <mesh
+                    position={[-0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.sharinganEye}
+                  />
+                  <mesh
+                    position={[-0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.sharinganEye}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                </>
+              ) : characterSkin === 'saber_artoria' || characterSkin === 'frieren' ? (
+                <>
+                  <mesh
+                    position={[-0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.saberEmeraldEye}
+                  />
+                  <mesh
+                    position={[-0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.saberEmeraldEye}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                </>
+              ) : characterSkin === 'makima' ? (
+                <>
+                  <mesh
+                    position={[-0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.makimaSpiralEye}
+                  />
+                  <mesh
+                    position={[-0.095, 0.02, 0.22]}
+                    scale={[0.55, 0.55, 1]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.crimsonTrim}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.makimaSpiralEye}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.22]}
+                    scale={[0.55, 0.55, 1]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.crimsonTrim}
+                  />
+                </>
+              ) : characterSkin === 'raiden_shogun' ? (
+                <>
+                  <mesh
+                    position={[-0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.raidenElectro}
+                  />
+                  <mesh
+                    position={[-0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.raidenElectro}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.22]}
+                    geometry={g.eyePupil}
+                    material={isGhost ? m.ghost : m.eyePupil}
+                  />
+                </>
+              ) : characterSkin === 'hu_tao' ? (
+                <>
+                  <mesh
+                    position={[-0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.huTaoPlumEye}
+                  />
+                  <mesh
+                    position={[-0.095, 0.02, 0.22]}
+                    scale={[0.65, 0.65, 1]}
+                    geometry={g.plumeFlower}
+                    material={isGhost ? m.ghost : m.kurumiClockGold}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.214]}
+                    geometry={g.eyeSclera}
+                    material={isGhost ? m.ghost : m.huTaoPlumEye}
+                  />
+                  <mesh
+                    position={[0.095, 0.02, 0.22]}
+                    scale={[0.65, 0.65, 1]}
+                    geometry={g.plumeFlower}
+                    material={isGhost ? m.ghost : m.kurumiClockGold}
+                  />
+                </>
               ) : (
                 <>
                   <mesh
@@ -1694,7 +3085,11 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                     rotation={[
                       0,
                       0,
-                      isWerewolfAlly || characterSkin !== 'none' ? -0.22 : 0.06,
+                      isWerewolfAlly ||
+                      characterSkin !== 'none' ||
+                      auraEmote === 'tsundere_stomp'
+                        ? -0.22
+                        : 0.06,
                     ]}
                     geometry={g.eyebrow}
                     material={isGhost ? m.ghost : m.eyebrow}
@@ -1704,13 +3099,35 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                     rotation={[
                       0,
                       0,
-                      isWerewolfAlly || characterSkin !== 'none' ? 0.22 : -0.06,
+                      isWerewolfAlly ||
+                      characterSkin !== 'none' ||
+                      auraEmote === 'tsundere_stomp'
+                        ? 0.22
+                        : -0.06,
                     ]}
                     geometry={g.eyebrow}
                     material={isGhost ? m.ghost : m.eyebrow}
                   />
                 </>
               )}
+
+              {/* Cute Tsundere Blush Cheek Bars (hidden when ghost or Batman cowl) */}
+              {auraEmote === 'tsundere_stomp' &&
+                !isGhost &&
+                characterSkin !== 'batman' && (
+                  <>
+                    <mesh
+                      position={[-0.118, -0.042, 0.215]}
+                      geometry={g.blushCheek}
+                      material={m.tsundereBlush}
+                    />
+                    <mesh
+                      position={[0.118, -0.042, 0.215]}
+                      geometry={g.blushCheek}
+                      material={m.tsundereBlush}
+                    />
+                  </>
+                )}
 
               {/* Low-poly Nose */}
               <mesh
@@ -2014,6 +3431,545 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 </group>
               )}
 
+              {/* 14 Anime Female / Dual-Form Hair & Headgear */}
+              {!hasHatOverride && characterSkin === 'kurumi_tokisaki' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.ravenHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.04, -0.2]}
+                    geometry={g.hairBack}
+                    material={isGhost ? m.ghost : m.ravenHair}
+                    castShadow={castShadow}
+                  />
+                  {characterForm === 0 ? (
+                    <>
+                      {/* Asymmetrical twin-tails + bangs covering right eye */}
+                      <mesh
+                        position={[0.1, 0.1, 0.21]}
+                        rotation={[0.15, 0, -0.18]}
+                        geometry={g.hairParted}
+                        material={isGhost ? m.ghost : m.ravenHair}
+                      />
+                      <mesh
+                        position={[-0.28, -0.1, -0.08]}
+                        rotation={[0.1, 0, 0.22]}
+                        geometry={g.twinTailLong}
+                        material={isGhost ? m.ghost : m.ravenHair}
+                        castShadow={castShadow}
+                      />
+                      <mesh
+                        position={[0.26, 0.05, -0.08]}
+                        rotation={[0.1, 0, -0.22]}
+                        geometry={g.twinTailShort}
+                        material={isGhost ? m.ghost : m.ravenHair}
+                        castShadow={castShadow}
+                      />
+                      <mesh
+                        position={[-0.24, 0.16, -0.06]}
+                        geometry={g.hairRibbon}
+                        material={isGhost ? m.ghost : m.kurumiCrimson}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      {/* Form 1: Neat symmetrical twin-tails with crimson ribbons */}
+                      <mesh
+                        position={[-0.26, 0.05, -0.08]}
+                        rotation={[0.1, 0, 0.22]}
+                        geometry={g.twinTailShort}
+                        material={isGhost ? m.ghost : m.ravenHair}
+                        castShadow={castShadow}
+                      />
+                      <mesh
+                        position={[0.26, 0.05, -0.08]}
+                        rotation={[0.1, 0, -0.22]}
+                        geometry={g.twinTailShort}
+                        material={isGhost ? m.ghost : m.ravenHair}
+                        castShadow={castShadow}
+                      />
+                      <mesh
+                        position={[-0.23, 0.16, -0.06]}
+                        geometry={g.hairRibbon}
+                        material={isGhost ? m.ghost : m.kurumiCrimson}
+                      />
+                      <mesh
+                        position={[0.23, 0.16, -0.06]}
+                        geometry={g.hairRibbon}
+                        material={isGhost ? m.ghost : m.kurumiCrimson}
+                      />
+                    </>
+                  )}
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'rimuru_tempest' && characterForm === 1 && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.rimuruBlueHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, -0.16, -0.22]}
+                    geometry={g.longHairBack}
+                    material={isGhost ? m.ghost : m.rimuruBlueHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[-0.1, 0.15, 0.19]}
+                    rotation={[0.2, 0, 0.24]}
+                    geometry={g.hairParted}
+                    material={isGhost ? m.ghost : m.rimuruBlueHair}
+                  />
+                  <mesh
+                    position={[0.1, 0.15, 0.19]}
+                    rotation={[0.2, 0, -0.24]}
+                    geometry={g.hairParted}
+                    material={isGhost ? m.ghost : m.rimuruBlueHair}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'nezuko_kamado' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.ravenHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, -0.14, -0.22]}
+                    geometry={g.longHairBack}
+                    material={isGhost ? m.ghost : m.ravenHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, -0.44, -0.22]}
+                    scale={[1, 0.3, 1.04]}
+                    geometry={g.longHairBack}
+                    material={isGhost ? m.ghost : m.nezukoOrangeTip}
+                  />
+                  <mesh
+                    position={[-0.18, 0.24, 0.08]}
+                    geometry={g.hairRibbon}
+                    material={isGhost ? m.ghost : m.nezukoPink}
+                  />
+                  {characterForm === 1 && (
+                    <mesh
+                      position={[0.14, 0.28, 0.16]}
+                      rotation={[0.3, 0, -0.35]}
+                      geometry={g.demonHornCurved}
+                      material={isGhost ? m.ghost : m.ivoryHorn}
+                      castShadow={castShadow}
+                    />
+                  )}
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'rem' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.remBlueHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.04, -0.2]}
+                    geometry={g.hairBack}
+                    material={isGhost ? m.ghost : m.remBlueHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[-0.22, 0.04, 0.02]}
+                    geometry={g.bobHairSide}
+                    material={isGhost ? m.ghost : m.remBlueHair}
+                  />
+                  <mesh
+                    position={[0.22, 0.04, 0.02]}
+                    geometry={g.bobHairSide}
+                    material={isGhost ? m.ghost : m.remBlueHair}
+                  />
+                  {/* Bangs covering right eye */}
+                  <mesh
+                    position={[0.09, 0.11, 0.21]}
+                    rotation={[0.15, 0, -0.24]}
+                    geometry={g.hairParted}
+                    material={isGhost ? m.ghost : m.remBlueHair}
+                  />
+                  <mesh
+                    position={[0, 0.22, 0.02]}
+                    geometry={g.maidHeadband}
+                    material={isGhost ? m.ghost : m.whiteCloth}
+                  />
+                  <mesh
+                    position={[0, 0.3, 0.18]}
+                    rotation={[0.35, 0, 0]}
+                    geometry={g.oniHornCrystal}
+                    material={isGhost ? m.ghost : m.remCrystalHorn}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'zero_two' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.zeroTwoPinkHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, -0.16, -0.22]}
+                    geometry={g.longHairBack}
+                    material={isGhost ? m.ghost : m.zeroTwoPinkHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.16, 0]}
+                    geometry={g.headbandBand}
+                    material={isGhost ? m.ghost : m.whiteCloth}
+                  />
+                  <mesh
+                    position={[-0.15, 0.32, 0.06]}
+                    rotation={[0.25, 0, 0.32]}
+                    geometry={g.demonHornCurved}
+                    material={isGhost ? m.ghost : m.zeroTwoRedHorn}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0.15, 0.32, 0.06]}
+                    rotation={[0.25, 0, -0.32]}
+                    geometry={g.demonHornCurved}
+                    material={isGhost ? m.ghost : m.zeroTwoRedHorn}
+                    castShadow={castShadow}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'hatsune_miku' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.mikuCyanHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.04, -0.2]}
+                    geometry={g.hairBack}
+                    material={isGhost ? m.ghost : m.mikuCyanHair}
+                  />
+                  <mesh
+                    position={[-0.31, -0.14, -0.06]}
+                    rotation={[0.08, 0, 0.2]}
+                    geometry={g.twinTailLong}
+                    material={isGhost ? m.ghost : m.mikuCyanHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0.31, -0.14, -0.06]}
+                    rotation={[0.08, 0, -0.2]}
+                    geometry={g.twinTailLong}
+                    material={isGhost ? m.ghost : m.mikuCyanHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[-0.25, 0.16, -0.05]}
+                    geometry={g.hairRibbon}
+                    material={isGhost ? m.ghost : m.auraPinkSparkle}
+                  />
+                  <mesh
+                    position={[0.25, 0.16, -0.05]}
+                    geometry={g.hairRibbon}
+                    material={isGhost ? m.ghost : m.auraPinkSparkle}
+                  />
+                  {/* Vocaloid Headset */}
+                  <mesh
+                    position={[0, 0.21, 0]}
+                    geometry={g.headsetArc}
+                    material={isGhost ? m.ghost : m.obsidianCloth}
+                  />
+                  <mesh
+                    position={[-0.23, 0.04, 0.02]}
+                    rotation={[0, 0, Math.PI / 2]}
+                    geometry={g.headsetCup}
+                    material={isGhost ? m.ghost : m.mikuCyanHair}
+                  />
+                  <mesh
+                    position={[0.23, 0.04, 0.02]}
+                    rotation={[0, 0, Math.PI / 2]}
+                    geometry={g.headsetCup}
+                    material={isGhost ? m.ghost : m.mikuCyanHair}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'megumin' && (
+                <group>
+                  <mesh
+                    position={[0, 0.2, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.meguminChestnutHair}
+                  />
+                  <mesh
+                    position={[-0.21, 0.04, 0.02]}
+                    geometry={g.bobHairSide}
+                    material={isGhost ? m.ghost : m.meguminChestnutHair}
+                  />
+                  <mesh
+                    position={[0.21, 0.04, 0.02]}
+                    geometry={g.bobHairSide}
+                    material={isGhost ? m.ghost : m.meguminChestnutHair}
+                  />
+                  {/* Oversized crimson-black wizard hat */}
+                  <mesh
+                    position={[0, 0.23, 0]}
+                    geometry={g.wizardBrimWide}
+                    material={isGhost ? m.ghost : m.meguminCrimsonCloth}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.58, -0.04]}
+                    rotation={[-0.14, 0, 0]}
+                    geometry={g.wizardConeTall}
+                    material={isGhost ? m.ghost : m.obsidianCloth}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.34, 0.23]}
+                    geometry={g.turbanGem}
+                    material={isGhost ? m.ghost : m.goldMetal}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'saber_artoria' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.saberBlondeHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.04, -0.2]}
+                    geometry={g.hairBack}
+                    material={isGhost ? m.ghost : m.saberBlondeHair}
+                  />
+                  <mesh
+                    position={[0, 0.24, -0.24]}
+                    geometry={g.hairBun}
+                    material={isGhost ? m.ghost : m.saberBlondeHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.22, -0.18]}
+                    geometry={g.hairRibbon}
+                    material={isGhost ? m.ghost : m.saberRoyalBlue}
+                  />
+                  <mesh
+                    position={[0.04, 0.32, 0.06]}
+                    rotation={[0.25, 0, -0.2]}
+                    geometry={g.ahoge}
+                    material={isGhost ? m.ghost : m.saberBlondeHair}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'makima' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.makimaCoralHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.04, -0.2]}
+                    geometry={g.hairBack}
+                    material={isGhost ? m.ghost : m.makimaCoralHair}
+                  />
+                  <mesh
+                    position={[0, -0.22, -0.24]}
+                    geometry={g.hairBraid}
+                    material={isGhost ? m.ghost : m.makimaCoralHair}
+                    castShadow={castShadow}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'raiden_shogun' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.raidenVioletHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, -0.2, -0.24]}
+                    geometry={g.hairBraid}
+                    material={isGhost ? m.ghost : m.raidenVioletHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0.22, 0.2, -0.04]}
+                    geometry={g.plumeFlower}
+                    material={isGhost ? m.ghost : m.goldMetal}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'yor_forger' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.ravenHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, -0.14, -0.22]}
+                    geometry={g.longHairBack}
+                    material={isGhost ? m.ghost : m.ravenHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.22, 0]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    geometry={g.roseHeadband}
+                    material={isGhost ? m.ghost : m.yorRoseGold}
+                  />
+                  <mesh
+                    position={[-0.22, 0.2, 0.04]}
+                    geometry={g.plumeFlower}
+                    material={isGhost ? m.ghost : m.yorRoseGold}
+                  />
+                  <mesh
+                    position={[0.22, 0.2, 0.04]}
+                    geometry={g.plumeFlower}
+                    material={isGhost ? m.ghost : m.yorRoseGold}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'frieren' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.frierenSilverHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[-0.27, -0.08, -0.06]}
+                    rotation={[0.08, 0, 0.2]}
+                    geometry={g.twinTailLong}
+                    material={isGhost ? m.ghost : m.frierenSilverHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0.27, -0.08, -0.06]}
+                    rotation={[0.08, 0, -0.2]}
+                    geometry={g.twinTailLong}
+                    material={isGhost ? m.ghost : m.frierenSilverHair}
+                    castShadow={castShadow}
+                  />
+                  {/* Pointed Elf Ears */}
+                  <mesh
+                    position={[-0.26, 0.02, 0]}
+                    rotation={[0, 0, 1.32]}
+                    geometry={g.elfEar}
+                    material={skinMat}
+                  />
+                  <mesh
+                    position={[0.26, 0.02, 0]}
+                    rotation={[0, 0, -1.32]}
+                    geometry={g.elfEar}
+                    material={skinMat}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'asuna_yuuki' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.asunaAmberHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, -0.16, -0.22]}
+                    geometry={g.longHairBack}
+                    material={isGhost ? m.ghost : m.asunaAmberHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.22, 0]}
+                    rotation={[Math.PI / 2, 0, 0]}
+                    geometry={g.roseHeadband}
+                    material={isGhost ? m.ghost : m.asunaAmberHair}
+                  />
+                </group>
+              )}
+
+              {!hasHatOverride && characterSkin === 'hu_tao' && (
+                <group>
+                  <mesh
+                    position={[0, 0.21, -0.01]}
+                    geometry={g.hairTop}
+                    material={isGhost ? m.ghost : m.huTaoBrownHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[-0.27, -0.08, -0.06]}
+                    rotation={[0.08, 0, 0.22]}
+                    geometry={g.twinTailLong}
+                    material={isGhost ? m.ghost : m.huTaoBrownHair}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0.27, -0.08, -0.06]}
+                    rotation={[0.08, 0, -0.22]}
+                    geometry={g.twinTailLong}
+                    material={isGhost ? m.ghost : m.huTaoBrownHair}
+                    castShadow={castShadow}
+                  />
+                  {/* Wangsheng black director hat + plum-blossom crest & red tassel */}
+                  <mesh
+                    position={[0, 0.22, 0]}
+                    geometry={g.directorHatBrim}
+                    material={isGhost ? m.ghost : m.obsidianCloth}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.31, 0]}
+                    geometry={g.directorHatCrown}
+                    material={isGhost ? m.ghost : m.obsidianCloth}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.31, 0.26]}
+                    geometry={g.plumeFlower}
+                    material={isGhost ? m.ghost : m.kurumiCrimson}
+                  />
+                  <mesh
+                    position={[-0.24, 0.2, 0.16]}
+                    geometry={g.hairStrand}
+                    material={isGhost ? m.ghost : m.kurumiCrimson}
+                  />
+                </group>
+              )}
+
               {/* Hat Precedence & Default Hair Suppression */}
               <HatMesh
                 hatStyle={hatStyle}
@@ -2081,10 +4037,11 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
             </group>
           </group>
         </group>
+        )}
       </group>
 
-      {/* Player Cosmetic Accessory (skip double cape if skin already has one) */}
-      {!(accessory === 'cape' && skinHasCape) && (
+      {/* Player Cosmetic Accessory (skip double cape if skin already has one or slime form) */}
+      {!isSlimeForm && !(accessory === 'cape' && (skinHasCape || skinHasBuiltInCloak)) && (
         <group position={[0, 0, rigZ]}>
           <AccessoryMesh
             accessory={accessory}
@@ -2101,6 +4058,7 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
       {/* Stylized Skin Aura Rings / Shards / Pillars & Emote Visual Pulses */}
       <AuraEffects3D
         characterSkin={characterSkin}
+        characterForm={characterForm}
         auraPose={auraPose}
         auraEmote={auraEmote}
         isGhost={isGhost}

@@ -27,6 +27,7 @@ import {
   NIGHT_EVENT_IDS,
   NIGHT_PHASES,
   PHASE_FIXED_DURATIONS,
+  isDualFormSkin,
 } from './constants.js';
 import {
   DeathResolutionQueue,
@@ -385,6 +386,9 @@ export class GameEngine {
       p.mediumHistory = [];
       p.detectiveHistory = [];
       p.privateNotices = [];
+      if (isDualFormSkin(p.appearance.characterSkin)) {
+        p.appearance.characterForm = p.appearance.characterForm === 1 ? 1 : 0;
+      }
     });
 
     room.dayNumber = 1;
@@ -1929,6 +1933,12 @@ export class GameEngine {
       p.mediumHistory = [];
       p.detectiveHistory = [];
       p.privateNotices = [];
+      p.appearance.auraEmote = 'none';
+      if (isDualFormSkin(p.appearance.characterSkin)) {
+        p.appearance.characterForm = 0;
+      } else {
+        delete p.appearance.characterForm;
+      }
     }
 
     this.emitSystem(room, 'Phòng đã trở lại sảnh chờ. Sẵn sàng cho ván mới!');

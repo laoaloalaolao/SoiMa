@@ -87,8 +87,11 @@ export type AccessoryStyle =
   | 'aura_ember'
   | 'aura_moon';
 
+export type CharacterFormIndex = 0 | 1;
+
 export type CharacterSkinId =
   | 'none'
+  // Existing 8 Aura-Farming skins
   | 'piccolo'
   | 'uchiha'
   | 'sung_jin_woo'
@@ -96,7 +99,22 @@ export type CharacterSkinId =
   | 'batman'
   | 'gojo'
   | 'jotaro'
-  | 'aizen';
+  | 'aizen'
+  // 14 New Female / Anime skins
+  | 'kurumi_tokisaki'
+  | 'rimuru_tempest'
+  | 'nezuko_kamado'
+  | 'rem'
+  | 'zero_two'
+  | 'hatsune_miku'
+  | 'megumin'
+  | 'saber_artoria'
+  | 'makima'
+  | 'raiden_shogun'
+  | 'yor_forger'
+  | 'frieren'
+  | 'asuna_yuuki'
+  | 'hu_tao';
 
 export type AuraPoseId =
   | 'none'
@@ -111,9 +129,51 @@ export type AuraEmoteId =
   | 'swag_walk'
   | 'piccolo_flex'
   | 'heartburn_float'
-  | 'monarch_domain';
+  | 'monarch_domain'
+  | 'tsundere_stomp'
+  // Dual-form toggle emotes (3)
+  | 'kurumi_form_shift'
+  | 'rimuru_form_shift'
+  | 'nezuko_form_shift'
+  // Character-exclusive emotes (14)
+  | 'kurumi_zafkiel_time'
+  | 'rimuru_predator_bounce'
+  | 'nezuko_bakketsu_bloom'
+  | 'rem_oni_flail'
+  | 'zero_two_darling_dance'
+  | 'miku_leek_idol'
+  | 'megumin_explosion'
+  | 'saber_excalibur_oath'
+  | 'makima_bang'
+  | 'raiden_musou_slash'
+  | 'yor_thorn_dance'
+  | 'frieren_zoltraak'
+  | 'asuna_starburst_flash'
+  | 'hu_tao_spirit_march';
 
-export type EmoteMusicTrackId = 'swagness' | 'heartburn_slowed';
+export type EmoteMusicTrackId =
+  | 'swagness'
+  | 'heartburn_slowed'
+  | 'tsundere_beat'
+  // 3 Form-toggle SFX tracks
+  | 'kurumi_shift_sfx'
+  | 'rimuru_shift_sfx'
+  | 'nezuko_shift_sfx'
+  // 14 Character-exclusive music loops
+  | 'kurumi_clockwork_waltz'
+  | 'rimuru_slime_groove'
+  | 'nezuko_bamboo_shamisen'
+  | 'rem_maid_ice_chime'
+  | 'zero_two_darling_synth'
+  | 'miku_vocaloid_160'
+  | 'megumin_explosion_chant'
+  | 'saber_avalon_anthem'
+  | 'makima_control_pulse'
+  | 'raiden_electro_koto'
+  | 'yor_assassin_tango'
+  | 'frieren_mana_lullaby'
+  | 'asuna_sword_step'
+  | 'hu_tao_ghost_jig';
 
 export interface PlayerAppearance {
   shirtColor: string;
@@ -124,6 +184,7 @@ export interface PlayerAppearance {
   skinColor?: string;
   accessory?: AccessoryStyle;
   characterSkin?: CharacterSkinId;
+  characterForm?: CharacterFormIndex;
   auraPose?: AuraPoseId;
   auraEmote?: AuraEmoteId;
 }

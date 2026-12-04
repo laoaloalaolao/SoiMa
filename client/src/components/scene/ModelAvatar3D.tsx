@@ -6,6 +6,7 @@ import type {
   AccessoryStyle,
   AuraEmoteId,
   AuraPoseId,
+  CharacterFormIndex,
   CharacterModelId,
   CharacterSkinId,
   HatStyle,
@@ -28,6 +29,7 @@ export interface ModelAvatar3DProps {
   hatColor?: string;
   accessory?: AccessoryStyle;
   characterSkin?: CharacterSkinId;
+  characterForm?: CharacterFormIndex;
   auraPose?: AuraPoseId;
   auraEmote?: AuraEmoteId;
   isGhost?: boolean;
@@ -224,6 +226,7 @@ const ModelAvatar3DInner: React.FC<ModelAvatar3DProps> = ({
   hatColor = '#1e293b',
   accessory = 'none',
   characterSkin = 'none',
+  characterForm = 0,
   auraPose = 'none',
   auraEmote = 'none',
   isGhost = false,
@@ -256,7 +259,9 @@ const ModelAvatar3DInner: React.FC<ModelAvatar3DProps> = ({
     return Boolean(findAnimationClip(gltf.animations ?? [], ['Sit_Chair_Idle']));
   }, [family, gltf.animations]);
 
-  const isPosingOrFloating = auraPose !== 'none' || auraEmote === 'heartburn_float';
+  const isPosingOrFloating =
+    auraPose !== 'none' ||
+    auraEmote !== 'none';
   const isSeated =
     family === 'kaykit' &&
     !previewMode &&
@@ -640,6 +645,78 @@ const ModelAvatar3DInner: React.FC<ModelAvatar3DProps> = ({
         );
       }
       bodyRoll += Math.sin(t * 0.8 + seatPhase) * 0.045 * motion;
+    } else if (auraEmote === 'tsundere_stomp') {
+      const beat = t * (155 / 60) * Math.PI + seatPhase;
+      const bounce = Math.abs(Math.sin(beat)) * motion;
+      const cycle = ((t * (155 / 60)) / 16 + seatPhase * 0.05) % 1;
+      if (cycle < 0.32) {
+        levitationY += !isGhost ? bounce * 0.025 : 0;
+        bodyRoll += Math.sin(beat) * 0.04 * motion;
+      } else if (cycle < 0.54) {
+        levitationY += !isGhost ? bounce * 0.055 : 0;
+        bodyRoll += Math.sin(beat) * 0.09 * motion;
+      } else if (cycle < 0.68) {
+        const u = (cycle - 0.54) / 0.14;
+        const eased = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+        bodyYaw += eased * Math.PI * 2 * motion;
+        levitationY += !isGhost ? Math.sin(u * Math.PI) * 0.07 * motion : 0;
+      } else {
+        levitationY += !isGhost ? bounce * 0.02 : 0;
+        bodyYaw += 0.24 * motion;
+      }
+    } else if (auraEmote === 'kurumi_zafkiel_time') {
+      const beat = t * (132 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.04 * motion : 0;
+      bodyYaw += (t * 1.15 * motion) % (Math.PI * 2);
+    } else if (auraEmote === 'rimuru_predator_bounce') {
+      const beat = t * (124 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.16 * motion : 0;
+      bodyRoll += Math.sin(beat * 0.5) * 0.06 * motion;
+    } else if (auraEmote === 'nezuko_bakketsu_bloom') {
+      const beat = t * (136 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.05 * motion : 0;
+      bodyYaw += Math.sin(beat * 0.5) * 0.22 * motion;
+    } else if (auraEmote === 'rem_oni_flail') {
+      const beat = t * (118 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.03 * motion : 0;
+      bodyYaw += Math.sin(beat * 0.5) * 0.26 * motion;
+    } else if (auraEmote === 'zero_two_darling_dance') {
+      const beat = t * (128 / 60) * Math.PI + seatPhase;
+      const sway = Math.sin(beat) * motion;
+      levitationY += !isGhost ? Math.abs(Math.cos(beat)) * 0.04 * motion : 0;
+      bodyYaw += sway * 0.16;
+      bodyRoll += sway * 0.08;
+    } else if (auraEmote === 'miku_leek_idol') {
+      const beat = t * (160 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.065 * motion : 0;
+      bodyRoll += Math.sin(beat) * 0.07 * motion;
+    } else if (auraEmote === 'megumin_explosion') {
+      const beat = t * (142 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat * 0.5)) * 0.03 * motion : 0;
+      bodyYaw += 0.2 * motion;
+    } else if (auraEmote === 'saber_excalibur_oath') {
+      const beat = t * (126 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.max(0, Math.sin(beat * 0.5)) * 0.04 * motion : 0;
+    } else if (auraEmote === 'makima_bang') {
+      bodyYaw -= 0.18 * motion;
+    } else if (auraEmote === 'raiden_musou_slash') {
+      const beat = t * (140 / 60) * Math.PI + seatPhase;
+      bodyYaw += Math.sin(beat * 0.5) * 0.42 * motion;
+    } else if (auraEmote === 'yor_thorn_dance') {
+      const beat = t * (122 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.04 * motion : 0;
+      bodyYaw += Math.sin(t * 0.9 + seatPhase) * 0.65 * motion;
+      bodyRoll += Math.sin(beat * 0.5) * 0.08 * motion;
+    } else if (auraEmote === 'frieren_zoltraak') {
+      levitationY += !isGhost ? 0.14 + Math.sin(t * 1.5 + seatPhase) * 0.05 * motion : 0;
+    } else if (auraEmote === 'asuna_starburst_flash') {
+      const beat = t * (148 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.035 * motion : 0;
+      bodyYaw += -0.26 + Math.sin(beat * 2) * 0.16 * motion;
+    } else if (auraEmote === 'hu_tao_spirit_march') {
+      const beat = t * (134 / 60) * Math.PI + seatPhase;
+      levitationY += !isGhost ? Math.abs(Math.sin(beat)) * 0.065 * motion : 0;
+      bodyRoll += Math.sin(beat) * 0.08 * motion;
     }
 
     if (isGhost) {
@@ -726,6 +803,51 @@ const ModelAvatar3DInner: React.FC<ModelAvatar3DProps> = ({
         headPitch += Math.abs(Math.sin(beat)) * 0.12 * motion;
       } else if (auraEmote === 'heartburn_float') {
         headYaw += Math.sin(t * 0.65 + seatPhase) * 0.24 * motion;
+      } else if (auraEmote === 'tsundere_stomp') {
+        const beat = t * (155 / 60) * Math.PI + seatPhase;
+        const cycle = ((t * (155 / 60)) / 16 + seatPhase * 0.05) % 1;
+        if (cycle < 0.54) {
+          chestPitch += 0.12 * motion;
+          headPitch += Math.abs(Math.sin(beat)) * 0.09 * motion;
+          upperArmLX = -0.32;
+          upperArmLZ = -0.24;
+          lowerArmLX = -0.45;
+          upperArmRX = -0.32;
+          upperArmRZ = 0.24;
+          lowerArmRX = -0.45;
+        } else if (cycle >= 0.68) {
+          chestYaw += 0.18 * motion;
+          headYaw = -0.52 * motion;
+          headPitch = -0.1 * motion + speakNod;
+          upperArmLX = -0.72;
+          upperArmLZ = 0.42;
+          lowerArmLX = -0.45;
+          lowerArmLZ = 1.05;
+          upperArmRX = -0.78;
+          upperArmRZ = -0.42;
+          lowerArmRX = -0.45;
+          lowerArmRZ = -1.05;
+        }
+      } else if (auraEmote === 'megumin_explosion' || auraEmote === 'saber_excalibur_oath') {
+        upperArmRX = -2.15;
+        upperArmRZ = 0.14;
+        upperArmLX = auraEmote === 'saber_excalibur_oath' ? -1.95 : -0.55;
+        headPitch = -0.1 + speakNod;
+      } else if (auraEmote === 'makima_bang') {
+        upperArmRX = -1.5;
+        headPitch = 0.04 + speakNod;
+      } else if (auraEmote === 'miku_leek_idol' || auraEmote === 'hu_tao_spirit_march') {
+        const beat = t * ((auraEmote === 'miku_leek_idol' ? 160 : 134) / 60) * Math.PI + seatPhase;
+        const alt = Math.sin(beat) * motion;
+        upperArmLX = -1.1 - Math.max(0, alt) * 0.55;
+        upperArmRX = -1.1 - Math.max(0, -alt) * 0.55;
+        headPitch += Math.abs(alt) * 0.1;
+      } else if (auraEmote === 'raiden_musou_slash' || auraEmote === 'asuna_starburst_flash') {
+        const beat = t * (144 / 60) * Math.PI + seatPhase;
+        upperArmRX = -1.4 + Math.sin(beat * 0.5) * 0.5 * motion;
+      } else if (auraEmote !== 'none') {
+        const beat = t * (128 / 60) * Math.PI + seatPhase;
+        headPitch += Math.abs(Math.sin(beat)) * 0.09 * motion;
       }
 
       if (rig.chest) {
@@ -966,6 +1088,7 @@ const ModelAvatar3DInner: React.FC<ModelAvatar3DProps> = ({
       {assets && (
         <AuraEffects3D
           characterSkin={characterSkin}
+          characterForm={characterForm}
           auraPose={auraPose}
           auraEmote={auraEmote}
           isGhost={isGhost}

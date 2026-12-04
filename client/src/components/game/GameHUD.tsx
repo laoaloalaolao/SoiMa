@@ -21,6 +21,7 @@ import {
   MessageSquare,
   Moon,
   Music,
+  RefreshCw,
   Scale,
   ScrollText,
   Search,
@@ -37,6 +38,7 @@ import type {
   ActiveGameEvent,
   AuraEmoteId,
   AuraPoseId,
+  CharacterFormIndex,
   DetectiveResult,
   MediumResult,
   PrivatePlayerState,
@@ -48,10 +50,12 @@ import type {
 import {
   AURA_EMOTE_OPTIONS,
   AURA_POSE_OPTIONS,
+  DUAL_FORM_SKINS,
   EMOTE_MUSIC_TRACKS,
   GAME_EVENTS,
   PHASE_INFO,
   ROLE_INFO,
+  isDualFormSkin,
 } from '../../config/constants';
 import type { EmoteMusicSnapshot } from '../../services/emoteMusicService';
 import { PhaseTimer } from './PhaseTimer';
@@ -73,7 +77,11 @@ export interface GameHUDProps {
   chatOpen: boolean;
   chatUnreadCount: number;
   onToggleChat: () => void;
-  onSetAuraState: (state: { auraPose?: AuraPoseId; auraEmote?: AuraEmoteId }) => void;
+  onSetAuraState: (state: {
+    auraPose?: AuraPoseId;
+    auraEmote?: AuraEmoteId;
+    characterForm?: CharacterFormIndex;
+  }) => void;
   onSelectTarget: (targetId: string | null) => void;
   onSubmitCupidLink: (targetIds: string[]) => void;
   onSubmitBodyguard: (targetId: string) => void;
@@ -1570,6 +1578,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
   const currentAuraPose: AuraPoseId = me?.appearance?.auraPose ?? 'none';
   const currentAuraEmote: AuraEmoteId = me?.appearance?.auraEmote ?? 'none';
+  const currentCharacterSkin = me?.appearance?.characterSkin ?? 'none';
+  const dualFormMeta = isDualFormSkin(currentCharacterSkin)
+    ? DUAL_FORM_SKINS[currentCharacterSkin]
+    : null;
+  const currentFormIndex: CharacterFormIndex = me?.appearance?.characterForm === 1 ? 1 : 0;
   const currentEmoteMeta =
     AURA_EMOTE_OPTIONS.find((item) => item.value === currentAuraEmote) ?? AURA_EMOTE_OPTIONS[0];
   const activeTrackId = emoteMusicSnapshot?.activeTrackId ?? currentEmoteMeta?.trackId ?? null;
@@ -1577,14 +1590,30 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const isMusicPlaying = Boolean(
     emoteMusicSnapshot?.isPlaying && emoteMusicSnapshot.activeTrackId
   );
+  const showMusicBanner = Boolean(
+    isMusicPlaying && activeTrack && activeTrack.kind !== 'sfx'
+  );
   const hasActiveAura = currentAuraPose !== 'none' || currentAuraEmote !== 'none';
+
+  const exclusiveEmotes = useMemo(
+    () => AURA_EMOTE_OPTIONS.filter((emote) => emote.characterSkin === currentCharacterSkin),
+    [currentCharacterSkin]
+  );
+  const universalEmotes = useMemo(
+    () => AURA_EMOTE_OPTIONS.filter((emote) => !emote.characterSkin),
+    []
+  );
+  const youtubeTracks = useMemo(
+    () => Object.values(EMOTE_MUSIC_TRACKS).filter((track) => Boolean(track.youtubeUrl)),
+    []
+  );
 
   return (
     <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-2.5 pt-safe pb-safe sm:p-4 select-none">
       {/* TOP BAR */}
-      <header className="flex flex-col gap-2 lg:grid lg:grid-cols-3 lg:items-start">
+      <header className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between lg:gap-3">
         {/* Top Left (Desktop) + Row 1 (Mobile) */}
-        <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/80 px-3 py-2 shadow-xl backdrop-blur-xl sm:px-4 sm:py-2.5 lg:flex-col lg:items-start lg:justify-self-start">
+        <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/80 px-3 py-2 shadow-xl backdrop-blur-xl sm:px-4 sm:py-2.5 lg:min-w-0 lg:flex-col lg:items-start">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
             <span className="rounded-md border border-white/15 bg-white/5 px-2 py-0.5 font-mono font-bold tracking-wider text-slate-100">
               #{room.roomCode}
@@ -1632,7 +1661,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* Top Center (Desktop Timer) */}
-        <div className="hidden sm:flex justify-center lg:justify-self-center">
+        <div className="hidden sm:flex justify-center lg:shrink-0">
           <PhaseTimer
             phaseEndsAt={room.phaseEndsAt}
             phaseDurationSec={room.phaseDurationSec}
@@ -1642,12 +1671,12 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         </div>
 
         {/* Top Right: Mobile Row 2 (Phase title + Control Cluster) / Desktop Top Right Cluster */}
-        <div className="pointer-events-auto flex items-center justify-between gap-2 lg:justify-end lg:justify-self-end">
+        <div className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 lg:min-w-0 lg:justify-end">
           <span className="lg:hidden truncate rounded-xl border border-white/10 bg-slate-950/75 px-2.5 py-1.5 text-xs font-bold text-slate-100 backdrop-blur-xl max-w-[140px]">
             {phaseInfo?.title ?? room.phase}
           </span>
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             {/* Roster & Voting Board Button */}
             <button
               type="button"
@@ -1659,10 +1688,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               aria-expanded={rosterDrawerOpen}
               aria-label="Bảng bỏ phiếu và danh sách người chơi"
               title="Bảng người chơi & Bỏ phiếu"
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-slate-950/85 px-2.5 sm:px-3 text-xs font-bold text-slate-100 shadow-xl backdrop-blur-xl transition hover:border-amber-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-slate-950/85 px-2.5 sm:px-3 text-xs font-bold text-slate-100 shadow-xl backdrop-blur-xl transition hover:border-amber-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
               <Users className="h-4 w-4 text-sky-300 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline">Danh sách</span>
+              <span className="hidden md:inline whitespace-nowrap">Danh sách</span>
             </button>
 
             {/* Secret Role + Intelligence Log Button */}
@@ -1676,14 +1705,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 }}
                 aria-expanded={roleDrawerOpen}
                 aria-label="Xem vai trò bí mật và nhật ký tình báo"
-                className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-slate-950/85 px-2.5 sm:px-3.5 text-xs font-bold text-slate-100 shadow-xl backdrop-blur-xl transition hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                className="min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-slate-950/85 px-2.5 sm:px-3.5 text-xs font-bold text-slate-100 shadow-xl backdrop-blur-xl transition hover:border-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
               >
                 {roleDrawerOpen ? (
                   <EyeOff className="h-4 w-4 text-slate-300 shrink-0" aria-hidden="true" />
                 ) : (
                   <Eye className="h-4 w-4 text-amber-400 shrink-0" aria-hidden="true" />
                 )}
-                <span className="hidden md:inline">
+                <span className="hidden md:inline whitespace-nowrap">
                   {roleDrawerOpen ? myRoleInfo.name : 'Vai trò & Nhật ký'}
                 </span>
               </button>
@@ -1701,20 +1730,35 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               aria-expanded={auraPopoverOpen}
               aria-label="Tư thế Aura và Emote"
               title="Tư thế Aura & Emote"
-              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border px-2.5 sm:px-3 text-xs font-bold shadow-xl backdrop-blur-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                auraPopoverOpen || hasActiveAura || isMusicPlaying
+              className={`min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl border px-2.5 sm:px-3 text-xs font-bold shadow-xl backdrop-blur-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                auraPopoverOpen || hasActiveAura || showMusicBanner
                   ? 'border-purple-400/65 bg-purple-500/20 text-purple-100'
                   : 'border-white/15 bg-slate-950/85 text-slate-100 hover:border-purple-400/50'
               }`}
             >
               <Sparkles
                 className={`h-4 w-4 shrink-0 ${
-                  isMusicPlaying ? 'animate-pulse motion-reduce:animate-none text-purple-300' : 'text-purple-300'
+                  showMusicBanner ? 'animate-pulse motion-reduce:animate-none text-purple-300' : 'text-purple-300'
                 }`}
                 aria-hidden="true"
               />
-              <span className="hidden md:inline">Aura</span>
+              <span className="hidden md:inline whitespace-nowrap">Aura</span>
             </button>
+
+            {/* Quick Dual-Form Switch Button */}
+            {dualFormMeta && (
+              <button
+                type="button"
+                data-testid="hud-form-toggle-btn"
+                onClick={() => onSetAuraState({ auraEmote: dualFormMeta.toggleEmote })}
+                aria-label={`Đổi dạng (${dualFormMeta.forms[currentFormIndex].label})`}
+                title={`Đổi dạng: ${dualFormMeta.forms[currentFormIndex].label}`}
+                className="min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl border border-rose-400/50 bg-rose-500/20 px-2.5 sm:px-3 text-xs font-bold text-rose-100 shadow-xl backdrop-blur-xl transition hover:border-rose-300/80 hover:bg-rose-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <RefreshCw className="h-4 w-4 text-rose-300 shrink-0" aria-hidden="true" />
+                <span className="hidden md:inline whitespace-nowrap">Form {currentFormIndex}</span>
+              </button>
+            )}
 
             {/* Voice & Audio Controls */}
             <VoiceAudioControls
@@ -1737,7 +1781,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onClick={onToggleChat}
               aria-expanded={chatOpen}
               aria-label="Mở khung trò chuyện"
-              className="sm:hidden relative min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-2xl border border-white/15 bg-slate-950/85 px-2.5 text-slate-100 shadow-xl backdrop-blur-xl transition hover:border-amber-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="sm:hidden relative min-h-[44px] min-w-[44px] shrink-0 inline-flex items-center justify-center rounded-2xl border border-white/15 bg-slate-950/85 px-2.5 text-slate-100 shadow-xl backdrop-blur-xl transition hover:border-amber-400/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
               <MessageSquare className="h-4 w-4 text-amber-400" aria-hidden="true" />
               {chatUnreadCount > 0 && (
@@ -1753,10 +1797,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onClick={onLeaveRoom}
               aria-label="Rời phòng"
               title="Rời phòng"
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-slate-950/85 px-2.5 sm:px-3 text-xs font-semibold text-slate-200 shadow-xl backdrop-blur-xl transition hover:border-red-500/50 hover:bg-red-950/75 hover:text-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="min-h-[44px] min-w-[44px] shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-slate-950/85 px-2.5 sm:px-3 text-xs font-semibold text-slate-200 shadow-xl backdrop-blur-xl transition hover:border-red-500/50 hover:bg-red-950/75 hover:text-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
               <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">Rời phòng</span>
+              <span className="hidden lg:inline whitespace-nowrap">Rời phòng</span>
             </button>
           </div>
         </div>
@@ -1945,7 +1989,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {(isMusicPlaying || currentAuraEmote !== 'none') && activeTrack && (
+              {showMusicBanner && activeTrack && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-400/45 bg-gradient-to-r from-purple-950/75 via-slate-900/90 to-amber-950/50 px-3 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <Music
@@ -1974,6 +2018,36 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   >
                     <Square className="h-3 w-3 fill-current" aria-hidden="true" />
                     <span>Dừng nhạc</span>
+                  </button>
+                </div>
+              )}
+
+              {dualFormMeta && (
+                <div className="rounded-xl border border-rose-400/40 bg-gradient-to-r from-rose-950/60 via-slate-900/90 to-amber-950/40 px-3 py-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-rose-100">
+                      <RefreshCw className="h-4 w-4 text-rose-300 shrink-0" aria-hidden="true" />
+                      <span>Chuyển Đổi Hình Dạng</span>
+                    </div>
+                    <span className="rounded-full border border-rose-400/40 bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-200">
+                      Form {currentFormIndex}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-200">
+                    Đang dùng:{' '}
+                    <strong className="text-amber-300">
+                      {dualFormMeta.forms[currentFormIndex].label}
+                    </strong>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onSetAuraState({ auraEmote: dualFormMeta.toggleEmote })}
+                    className="min-h-[44px] flex w-full items-center justify-center gap-2 rounded-lg border border-rose-400/50 bg-rose-500/25 px-3 py-2 text-xs font-bold text-rose-50 transition hover:bg-rose-500/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      Đổi sang {dualFormMeta.forms[currentFormIndex === 0 ? 1 : 0].label}
+                    </span>
                   </button>
                 </div>
               )}
@@ -2020,6 +2094,62 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </div>
               </div>
 
+              {exclusiveEmotes.length > 0 && (
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-rose-200">
+                      Emote Độc Quyền
+                    </span>
+                    <span className="text-[11px] font-medium text-amber-300">
+                      {currentCharacterSkin}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {exclusiveEmotes.map((emote) => {
+                      const active = currentAuraEmote === emote.value;
+                      const track = emote.trackId ? EMOTE_MUSIC_TRACKS[emote.trackId] : null;
+                      return (
+                        <button
+                          key={emote.value}
+                          type="button"
+                          aria-pressed={emote.isFormToggle ? undefined : active}
+                          onClick={() => onSetAuraState({ auraEmote: emote.value })}
+                          className={`min-h-[48px] flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                            active
+                              ? 'border-rose-400/85 bg-rose-500/20 text-rose-100 ring-1 ring-rose-400/35'
+                              : 'border-white/10 bg-slate-900/75 text-slate-200 hover:border-rose-400/45'
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/40"
+                              style={{
+                                backgroundColor: emote.accentColor,
+                                boxShadow: active ? `0 0 8px ${emote.accentColor}` : undefined,
+                              }}
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold">{emote.label}</div>
+                              {track && (
+                                <div className="truncate text-[10px] text-rose-200">
+                                  {track.title}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          {emote.isFormToggle ? (
+                            <RefreshCw className="h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
+                          ) : active ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-rose-300" aria-hidden="true" />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
@@ -2030,7 +2160,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                   </span>
                 </div>
                 <div className="space-y-1.5">
-                  {AURA_EMOTE_OPTIONS.map((emote) => {
+                  {universalEmotes.map((emote) => {
                     const active = currentAuraEmote === emote.value;
                     const track = emote.trackId ? EMOTE_MUSIC_TRACKS[emote.trackId] : null;
                     return (
@@ -2072,14 +2202,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </div>
               </div>
 
-              <div className="border-t border-slate-800 pt-3">
-                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
-                  <Music className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                  <span>Nhạc gốc tham chiếu</span>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  {[EMOTE_MUSIC_TRACKS.swagness, EMOTE_MUSIC_TRACKS.heartburn_slowed].map(
-                    (track) => (
+              {youtubeTracks.length > 0 && (
+                <div className="border-t border-slate-800 pt-3">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                    <Music className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                    <span>Nhạc gốc tham chiếu</span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    {youtubeTracks.map((track) => (
                       <a
                         key={track.id}
                         href={track.youtubeUrl}
@@ -2092,10 +2222,10 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                         </span>
                         <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
                       </a>
-                    )
-                  )}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
           </div>
         </div>

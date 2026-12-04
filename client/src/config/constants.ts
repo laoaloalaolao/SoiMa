@@ -961,8 +961,9 @@ export interface EmoteMusicTrackMeta {
   id: EmoteMusicTrackId;
   title: string;
   artist: string;
-  youtubeId: string;
-  youtubeUrl: string;
+  youtubeId?: string;
+  youtubeUrl?: string;
+  kind?: 'loop' | 'sfx';
   bpm: number;
   mood: string;
   accentColor: string;
@@ -975,6 +976,7 @@ export const EMOTE_MUSIC_TRACKS: Record<EmoteMusicTrackId, EmoteMusicTrackMeta> 
     artist: 'fss',
     youtubeId: '9ootZ6TDdeE',
     youtubeUrl: 'https://youtu.be/9ootZ6TDdeE?si=ADZjtanvbSPuV5gT',
+    kind: 'loop',
     bpm: 128,
     mood: 'Phonk / Viral Aura Beat',
     accentColor: '#f59e0b',
@@ -985,21 +987,283 @@ export const EMOTE_MUSIC_TRACKS: Record<EmoteMusicTrackId, EmoteMusicTrackMeta> 
     artist: 'Tenseoh',
     youtubeId: 'FQoyuGNkVpQ',
     youtubeUrl: 'https://youtu.be/FQoyuGNkVpQ?si=T9kz4YIwKRHikgSS',
+    kind: 'loop',
     bpm: 92,
     mood: 'Dreamy Slowed + Reverb',
     accentColor: '#a855f7',
   },
+  tsundere_beat: {
+    id: 'tsundere_beat',
+    title: "It's Not Like I Like You!! (Tsundere Beat)",
+    artist: 'Static-P feat. Amree (Viral Short)',
+    youtubeId: 'wy_VAVdHcQw',
+    youtubeUrl: 'https://youtube.com/shorts/wy_VAVdHcQw?si=rzsS19iUS48H9-kd',
+    kind: 'loop',
+    bpm: 155,
+    mood: 'Playful 155 BPM Tsundere Swing',
+    accentColor: '#f472b6',
+  },
+  // 3 Form-toggle SFX tracks (one-shot Web Audio synthesis)
+  kurumi_shift_sfx: {
+    id: 'kurumi_shift_sfx',
+    title: 'Zafkiel Clock Shift SFX',
+    artist: 'Web Audio Synth',
+    kind: 'sfx',
+    bpm: 120,
+    mood: 'Clockwork Chime Transformation',
+    accentColor: '#dc2626',
+  },
+  rimuru_shift_sfx: {
+    id: 'rimuru_shift_sfx',
+    title: 'Tempest Mimicry Shift SFX',
+    artist: 'Web Audio Synth',
+    kind: 'sfx',
+    bpm: 126,
+    mood: 'Aqua Bubble Morph Cue',
+    accentColor: '#38bdf8',
+  },
+  nezuko_shift_sfx: {
+    id: 'nezuko_shift_sfx',
+    title: 'Bakketsu Awakening SFX',
+    artist: 'Web Audio Synth',
+    kind: 'sfx',
+    bpm: 138,
+    mood: 'Demon Blood Flame Burst',
+    accentColor: '#f43f5e',
+  },
+  // 14 Character-exclusive music loops
+  kurumi_clockwork_waltz: {
+    id: 'kurumi_clockwork_waltz',
+    title: 'Zafkiel Clockwork Waltz',
+    artist: 'Kurumi OST Synth',
+    kind: 'loop',
+    bpm: 132,
+    mood: 'Gothic 3/4 Clockwork Harpsichord',
+    accentColor: '#dc2626',
+  },
+  rimuru_slime_groove: {
+    id: 'rimuru_slime_groove',
+    title: 'Jura Slime Bounce Groove',
+    artist: 'Tempest OST Synth',
+    kind: 'loop',
+    bpm: 124,
+    mood: 'Bubbly Future Bass',
+    accentColor: '#38bdf8',
+  },
+  nezuko_bamboo_shamisen: {
+    id: 'nezuko_bamboo_shamisen',
+    title: 'Bakketsu Sakura Shamisen',
+    artist: 'Kimetsu OST Synth',
+    kind: 'loop',
+    bpm: 136,
+    mood: 'Traditional Shamisen + Taiko Trap',
+    accentColor: '#fb7185',
+  },
+  rem_maid_ice_chime: {
+    id: 'rem_maid_ice_chime',
+    title: 'Roswaal Frost Celesta',
+    artist: 'Rem OST Synth',
+    kind: 'loop',
+    bpm: 118,
+    mood: 'Crystalline Ice Celesta Waltz',
+    accentColor: '#60a5fa',
+  },
+  zero_two_darling_synth: {
+    id: 'zero_two_darling_synth',
+    title: 'Darling Magma Electro',
+    artist: 'Franxx OST Synth',
+    kind: 'loop',
+    bpm: 128,
+    mood: 'Hyperpop Electro Swing',
+    accentColor: '#f43f5e',
+  },
+  miku_vocaloid_160: {
+    id: 'miku_vocaloid_160',
+    title: 'Leek Idol 160 BPM',
+    artist: 'Vocaloid Chiptune Synth',
+    kind: 'loop',
+    bpm: 160,
+    mood: 'High-Energy Idol Chiptune',
+    accentColor: '#22d3ee',
+  },
+  megumin_explosion_chant: {
+    id: 'megumin_explosion_chant',
+    title: 'Crimson Explosion Chant',
+    artist: 'Archwizard OST Synth',
+    kind: 'loop',
+    bpm: 142,
+    mood: 'Epic Orchestral Brass March',
+    accentColor: '#f97316',
+  },
+  saber_avalon_anthem: {
+    id: 'saber_avalon_anthem',
+    title: 'Excalibur Avalon Anthem',
+    artist: 'Camelot OST Synth',
+    kind: 'loop',
+    bpm: 126,
+    mood: 'Heroic Knights Fanfare',
+    accentColor: '#fbbf24',
+  },
+  makima_control_pulse: {
+    id: 'makima_control_pulse',
+    title: 'Control Devil Dark Pulse',
+    artist: 'Public Safety Synth',
+    kind: 'loop',
+    bpm: 108,
+    mood: 'Hypnotic Dark Minimal Sub-Pulse',
+    accentColor: '#ef4444',
+  },
+  raiden_electro_koto: {
+    id: 'raiden_electro_koto',
+    title: 'Inazuma Electro Koto',
+    artist: 'Euthymia OST Synth',
+    kind: 'loop',
+    bpm: 140,
+    mood: 'Cyber-Shogunate Koto + Taiko',
+    accentColor: '#a855f7',
+  },
+  yor_assassin_tango: {
+    id: 'yor_assassin_tango',
+    title: 'Thorn Princess Tango',
+    artist: 'Garden OST Synth',
+    kind: 'loop',
+    bpm: 122,
+    mood: 'Sharp Staccato Assassin Tango',
+    accentColor: '#e11d48',
+  },
+  frieren_mana_lullaby: {
+    id: 'frieren_mana_lullaby',
+    title: 'Zoltraak Mana Lullaby',
+    artist: 'Aureole OST Synth',
+    kind: 'loop',
+    bpm: 96,
+    mood: 'Ethereal Fantasy Flute & Harp',
+    accentColor: '#67e8f9',
+  },
+  asuna_sword_step: {
+    id: 'asuna_sword_step',
+    title: 'Aincrad Starburst Step',
+    artist: 'Knights OST Synth',
+    kind: 'loop',
+    bpm: 148,
+    mood: 'Fast Anime Sword-Dance Synth',
+    accentColor: '#f87171',
+  },
+  hu_tao_ghost_jig: {
+    id: 'hu_tao_ghost_jig',
+    title: 'Wangsheng Ghost Jig',
+    artist: 'Liyue OST Synth',
+    kind: 'loop',
+    bpm: 134,
+    mood: 'Playful Spooky Marimba Jig',
+    accentColor: '#fb923c',
+  },
+};
+
+export type DualFormSkinId = 'kurumi_tokisaki' | 'rimuru_tempest' | 'nezuko_kamado';
+
+export interface DualFormSkinMeta {
+  toggleEmote: AuraEmoteId;
+  forms: readonly [
+    { id: string; label: string; description: string },
+    { id: string; label: string; description: string },
+  ];
+}
+
+export const DUAL_FORM_SKINS: Record<DualFormSkinId, DualFormSkinMeta> = {
+  kurumi_tokisaki: {
+    toggleEmote: 'kurumi_form_shift',
+    forms: [
+      {
+        id: 'astral_dress',
+        label: 'Tinh Linh (Astral Dress)',
+        description: 'Váy Tinh Linh đỏ đen Elohim cùng đồng hồ Zafkiel và súng hỏa mai.',
+      },
+      {
+        id: 'gothic_casual',
+        label: 'Thường Phục (Gothic)',
+        description: 'Blazer đen thanh lịch, bịt mắt gothic và bím tóc đôi cân đối.',
+      },
+    ],
+  },
+  rimuru_tempest: {
+    toggleEmote: 'rimuru_form_shift',
+    forms: [
+      {
+        id: 'slime',
+        label: 'Dạng Slime',
+        description: 'Slime xanh trong suốt nảy tưng bừng với đôi mắt vàng đáng yêu.',
+      },
+      {
+        id: 'human_demon_lord',
+        label: 'Dạng Người (Ma Vương)',
+        description: 'Tóc xanh bạc dài, áo choàng Ma Vương Tempest viền lông trắng và kiếm.',
+      },
+    ],
+  },
+  nezuko_kamado: {
+    toggleEmote: 'nezuko_form_shift',
+    forms: [
+      {
+        id: 'normal_bamboo',
+        label: 'Dạng Thường (Ống Tre)',
+        description: 'Kimono hồng sakura, ống tre xanh đặc trưng và haori đen.',
+      },
+      {
+        id: 'awakened_demon',
+        label: 'Quỷ Thức Tỉnh',
+        description: 'Sừng quỷ ngà, dây leo huyết văn và Huyết Quỷ Thuật Bakketsu rực cháy.',
+      },
+    ],
+  },
+};
+
+export function isDualFormSkin(
+  skin: CharacterSkinId | undefined | null,
+): skin is DualFormSkinId {
+  return Boolean(skin && Object.prototype.hasOwnProperty.call(DUAL_FORM_SKINS, skin));
+}
+
+export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkinId>> = {
+  kurumi_form_shift: 'kurumi_tokisaki',
+  rimuru_form_shift: 'rimuru_tempest',
+  nezuko_form_shift: 'nezuko_kamado',
+  kurumi_zafkiel_time: 'kurumi_tokisaki',
+  rimuru_predator_bounce: 'rimuru_tempest',
+  nezuko_bakketsu_bloom: 'nezuko_kamado',
+  rem_oni_flail: 'rem',
+  zero_two_darling_dance: 'zero_two',
+  miku_leek_idol: 'hatsune_miku',
+  megumin_explosion: 'megumin',
+  saber_excalibur_oath: 'saber_artoria',
+  makima_bang: 'makima',
+  raiden_musou_slash: 'raiden_shogun',
+  yor_thorn_dance: 'yor_forger',
+  frieren_zoltraak: 'frieren',
+  asuna_starburst_flash: 'asuna_yuuki',
+  hu_tao_spirit_march: 'hu_tao',
+};
+
+export const FORM_TOGGLE_EMOTE_TO_SKIN: Partial<Record<AuraEmoteId, CharacterSkinId>> = {
+  kurumi_form_shift: 'kurumi_tokisaki',
+  rimuru_form_shift: 'rimuru_tempest',
+  nezuko_form_shift: 'nezuko_kamado',
 };
 
 export interface CharacterSkinMetadata {
   value: CharacterSkinId;
   label: string;
   tag: string;
+  category?: 'classic' | 'aura_farming' | 'anime_female';
   description: string;
   accentColor: string;
   secondaryColor: string;
   skinColor?: string;
   shirtColor?: string;
+  forms?: readonly [
+    { id: string; label: string; description: string },
+    { id: string; label: string; description: string },
+  ];
 }
 
 export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
@@ -1007,6 +1271,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     value: 'none',
     label: 'Tùy chỉnh (Mặc định)',
     tag: 'Cơ bản',
+    category: 'classic',
     description: 'Tự phối màu áo, màu da, mũ và phụ kiện theo ý thích.',
     accentColor: '#94a3b8',
     secondaryColor: '#475569',
@@ -1015,6 +1280,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     value: 'piccolo',
     label: 'Piccolo (Namek)',
     tag: 'Aura Farming',
+    category: 'aura_farming',
     description: 'Khăn xếp trắng, giáp vai nặng, áo choàng gió bay và khí ki lục bảo.',
     accentColor: '#4ade80',
     secondaryColor: '#f8fafc',
@@ -1025,6 +1291,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     value: 'uchiha',
     label: 'Uchiha (Sharingan)',
     tag: 'Huyễn Thuật',
+    category: 'aura_farming',
     description: 'Mắt Sharingan đỏ rực, băng trán shinobi và áo choàng hắc hỏa.',
     accentColor: '#ef4444',
     secondaryColor: '#1e293b',
@@ -1035,6 +1302,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     value: 'sung_jin_woo',
     label: 'Sung Jin-Woo',
     tag: 'Shadow Monarch',
+    category: 'aura_farming',
     description: 'Áo khoác thợ săn cổ cao, mắt lam tím và trụ bóng tối ARISE.',
     accentColor: '#a855f7',
     secondaryColor: '#38bdf8',
@@ -1045,6 +1313,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     value: 'gohan',
     label: 'Gohan (Beast)',
     tag: 'Siêu Thần',
+    category: 'aura_farming',
     description: 'Tóc bạc dựng đứng sắc bén, võ phục tím và tia sét ki bùng nổ.',
     accentColor: '#e2e8f0',
     secondaryColor: '#a855f7',
@@ -1055,6 +1324,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     value: 'batman',
     label: 'Batman (Dark Knight)',
     tag: 'Kỵ Sĩ Đêm',
+    category: 'aura_farming',
     description: 'Mặt nạ dơi mắt trắng, thắt lưng vàng, huy hiệu ngực và áo choàng đen.',
     accentColor: '#38bdf8',
     secondaryColor: '#facc15',
@@ -1065,6 +1335,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     value: 'gojo',
     label: 'Satoru Gojo',
     tag: 'Vô Hạn',
+    category: 'aura_farming',
     description: 'Bịt mắt đen, tóc tuyết trắng và quỹ đạo Hư Thức Tử hội tụ.',
     accentColor: '#38bdf8',
     secondaryColor: '#ef4444',
@@ -1075,6 +1346,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     value: 'jotaro',
     label: 'Jotaro Kujo',
     tag: 'Stardust',
+    category: 'aura_farming',
     description: 'Mũ lưỡi trai liền tóc, dây xích cổ vàng và hào quang ゴゴゴ.',
     accentColor: '#9333ea',
     secondaryColor: '#fbbf24',
@@ -1085,11 +1357,170 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     value: 'aizen',
     label: 'Sosuke Aizen',
     tag: 'Chủ Tể',
+    category: 'aura_farming',
     description: 'Áo choàng trắng Hueco Mundo, tóc vuốt ngược và linh áp vàng tím.',
     accentColor: '#fbbf24',
     secondaryColor: '#7e22ce',
     skinColor: '#fde2c4',
     shirtColor: '#475569',
+  },
+  // 14 New Female / Anime skins
+  {
+    value: 'kurumi_tokisaki',
+    label: 'Kurumi Tokisaki',
+    tag: '2 Dạng · Tinh Linh',
+    category: 'anime_female',
+    description: 'Nightmare điều khiển thời gian với 2 hình dạng: Tinh Linh (Zafkiel) & Thường Phục.',
+    accentColor: '#dc2626',
+    secondaryColor: '#fbbf24',
+    skinColor: '#fde2c4',
+    shirtColor: '#e11d48',
+    forms: DUAL_FORM_SKINS.kurumi_tokisaki.forms,
+  },
+  {
+    value: 'rimuru_tempest',
+    label: 'Rimuru Tempest',
+    tag: '2 Dạng · Ma Vương',
+    category: 'anime_female',
+    description: 'Chúa tể Jura Tempest có thể biến đổi linh hoạt giữa Dạng Slime và Dạng Người.',
+    accentColor: '#38bdf8',
+    secondaryColor: '#fbbf24',
+    skinColor: '#fde2c4',
+    shirtColor: '#2563eb',
+    forms: DUAL_FORM_SKINS.rimuru_tempest.forms,
+  },
+  {
+    value: 'nezuko_kamado',
+    label: 'Nezuko Kamado',
+    tag: '2 Dạng · Huyết Quỷ',
+    category: 'anime_female',
+    description: 'Cô gái ống tre với 2 hình dạng: Dạng Thường dịu dàng và Quỷ Thức Tỉnh rực lửa.',
+    accentColor: '#fb7185',
+    secondaryColor: '#22c55e',
+    skinColor: '#fde2c4',
+    shirtColor: '#db2777',
+    forms: DUAL_FORM_SKINS.nezuko_kamado.forms,
+  },
+  {
+    value: 'rem',
+    label: 'Rem',
+    tag: 'Oni Hầu Gái',
+    category: 'anime_female',
+    description: 'Hầu gái tóc xanh da trời với sừng Oni pha lê và chùy gai băng giá.',
+    accentColor: '#60a5fa',
+    secondaryColor: '#f8fafc',
+    skinColor: '#fde2c4',
+    shirtColor: '#2563eb',
+  },
+  {
+    value: 'zero_two',
+    label: 'Zero Two',
+    tag: 'Klaxosaur',
+    category: 'anime_female',
+    description: 'Cặp sừng đỏ đặc trưng, mái tóc hồng pastel và đồng phục quân đội đỏ thẫm.',
+    accentColor: '#f43f5e',
+    secondaryColor: '#fda4af',
+    skinColor: '#fde2c4',
+    shirtColor: '#e11d48',
+  },
+  {
+    value: 'hatsune_miku',
+    label: 'Hatsune Miku',
+    tag: 'Vocaloid 01',
+    category: 'anime_female',
+    description: 'Bím tóc ngọc lam dài chấm gót, tai nghe idol và vòng sóng âm kỹ thuật số.',
+    accentColor: '#22d3ee',
+    secondaryColor: '#ec4899',
+    skinColor: '#fde2c4',
+    shirtColor: '#0d9488',
+  },
+  {
+    value: 'megumin',
+    label: 'Megumin',
+    tag: 'Bộc Phá Ma Pháp',
+    category: 'anime_female',
+    description: 'Mũ phù thủy đỏ đen khổng lồ, áo choàng Crimson Demon và trượng Explosion.',
+    accentColor: '#f97316',
+    secondaryColor: '#dc2626',
+    skinColor: '#fde2c4',
+    shirtColor: '#e11d48',
+  },
+  {
+    value: 'saber_artoria',
+    label: 'Saber (Artoria)',
+    tag: 'Kỵ Sĩ Vương',
+    category: 'anime_female',
+    description: 'Giáp ngực bạc trên váy xanh hoàng gia và thanh thánh kiếm vàng Excalibur.',
+    accentColor: '#fbbf24',
+    secondaryColor: '#2563eb',
+    skinColor: '#fde2c4',
+    shirtColor: '#2563eb',
+  },
+  {
+    value: 'makima',
+    label: 'Makima',
+    tag: 'Chi Phối',
+    category: 'anime_female',
+    description: 'Mái tóc đỏ cam thắt bím, đôi mắt xoắn ốc vàng và áo khoác Công An.',
+    accentColor: '#ef4444',
+    secondaryColor: '#fbbf24',
+    skinColor: '#fde2c4',
+    shirtColor: '#475569',
+  },
+  {
+    value: 'raiden_shogun',
+    label: 'Raiden Shogun',
+    tag: 'Lôi Thần',
+    category: 'anime_female',
+    description: 'Kimono tím Inazuma, thanh kiếm Musou Isshin và vòng Lôi Ấn sau lưng.',
+    accentColor: '#a855f7',
+    secondaryColor: '#e879f9',
+    skinColor: '#fde2c4',
+    shirtColor: '#9333ea',
+  },
+  {
+    value: 'yor_forger',
+    label: 'Yor Forger',
+    tag: 'Thorn Princess',
+    category: 'anime_female',
+    description: 'Váy sát thủ đen lót đỏ, băng đô hoa hồng vàng và cặp trâm nhọn.',
+    accentColor: '#e11d48',
+    secondaryColor: '#fbbf24',
+    skinColor: '#fde2c4',
+    shirtColor: '#475569',
+  },
+  {
+    value: 'frieren',
+    label: 'Frieren',
+    tag: 'Pháp Sư Bất Tử',
+    category: 'anime_female',
+    description: 'Tai tiên nhọn, bím tóc trắng bạc, khăn choàng sọc và quyền trượng trăng khuyết.',
+    accentColor: '#67e8f9',
+    secondaryColor: '#fbbf24',
+    skinColor: '#fde2c4',
+    shirtColor: '#475569',
+  },
+  {
+    value: 'asuna_yuuki',
+    label: 'Asuna Yuuki',
+    tag: 'Tia Chớp',
+    category: 'anime_female',
+    description: 'Đồng phục Huyết Kỵ Sĩ trắng đỏ và thanh liễu kiếm Lambent Light.',
+    accentColor: '#f87171',
+    secondaryColor: '#f8fafc',
+    skinColor: '#fde2c4',
+    shirtColor: '#e11d48',
+  },
+  {
+    value: 'hu_tao',
+    label: 'Hu Tao',
+    tag: 'Vãng Sinh Đường',
+    category: 'anime_female',
+    description: 'Mũ đường chủ hoa mai, mắt hoa mai đỏ rực và bé ma Boo Tao lơ lửng.',
+    accentColor: '#fb923c',
+    secondaryColor: '#ef4444',
+    skinColor: '#fde2c4',
+    shirtColor: '#e11d48',
   },
 ];
 
@@ -1152,6 +1583,8 @@ export interface AuraEmoteMetadata {
   description: string;
   trackId: EmoteMusicTrackId | null;
   accentColor: string;
+  characterSkin?: CharacterSkinId;
+  isFormToggle?: boolean;
 }
 
 export const AURA_EMOTE_OPTIONS: AuraEmoteMetadata[] = [
@@ -1189,5 +1622,153 @@ export const AURA_EMOTE_OPTIONS: AuraEmoteMetadata[] = [
     description: 'Mở rộng lãnh địa bóng tối tím đỏ cùng các trụ linh áp dâng trào.',
     trackId: 'heartburn_slowed',
     accentColor: '#ec4899',
+  },
+  {
+    value: 'tsundere_stomp',
+    label: 'Tsundere Stomp',
+    description: 'Nắm chặt tay dậm chân, xoay người rồi khoanh tay quay mặt "Hmph!" theo nhịp 155 BPM.',
+    trackId: 'tsundere_beat',
+    accentColor: '#f472b6',
+  },
+  // 3 Dual-Form Toggle Emotes
+  {
+    value: 'kurumi_form_shift',
+    label: 'Đổi Dạng · Zafkiel Shift',
+    description: 'Chuyển đổi giữa dạng Tinh Linh (Astral Dress) và Thường Phục (Gothic).',
+    trackId: 'kurumi_shift_sfx',
+    accentColor: '#dc2626',
+    characterSkin: 'kurumi_tokisaki',
+    isFormToggle: true,
+  },
+  {
+    value: 'rimuru_form_shift',
+    label: 'Đổi Dạng · Mimicry Shift',
+    description: 'Biến hình qua lại giữa Dạng Slime và Dạng Người (Ma Vương Tempest).',
+    trackId: 'rimuru_shift_sfx',
+    accentColor: '#38bdf8',
+    characterSkin: 'rimuru_tempest',
+    isFormToggle: true,
+  },
+  {
+    value: 'nezuko_form_shift',
+    label: 'Đổi Dạng · Huyết Quỷ Thức Tỉnh',
+    description: 'Chuyển đổi giữa Dạng Thường (Ống Tre) và trạng thái Quỷ Thức Tỉnh.',
+    trackId: 'nezuko_shift_sfx',
+    accentColor: '#f43f5e',
+    characterSkin: 'nezuko_kamado',
+    isFormToggle: true,
+  },
+  // 14 Character-Exclusive Emotes
+  {
+    value: 'kurumi_zafkiel_time',
+    label: 'Zafkiel Clockwork Waltz',
+    description: 'Xoay vòng quý tộc triệu hồi bánh răng thời gian Zafkiel vàng đỏ.',
+    trackId: 'kurumi_clockwork_waltz',
+    accentColor: '#dc2626',
+    characterSkin: 'kurumi_tokisaki',
+  },
+  {
+    value: 'rimuru_predator_bounce',
+    label: 'Tempest Slime Groove',
+    description: 'Nhún nhảy tưng bừng theo điệu Future Bass cùng bọt nước xanh Jura.',
+    trackId: 'rimuru_slime_groove',
+    accentColor: '#38bdf8',
+    characterSkin: 'rimuru_tempest',
+  },
+  {
+    value: 'nezuko_bakketsu_bloom',
+    label: 'Bakketsu Blood Flame',
+    description: 'Bùng nổ hoa lửa Huyết Quỷ Thuật hồng đỏ theo điệu shamisen.',
+    trackId: 'nezuko_bamboo_shamisen',
+    accentColor: '#fb7185',
+    characterSkin: 'nezuko_kamado',
+  },
+  {
+    value: 'rem_oni_flail',
+    label: 'Oni Maid Starfall',
+    description: 'Vung chùy gai pha lê băng giá nhịp nhàng trong điệu celesta.',
+    trackId: 'rem_maid_ice_chime',
+    accentColor: '#60a5fa',
+    characterSkin: 'rem',
+  },
+  {
+    value: 'zero_two_darling_dance',
+    label: 'Darling Phonk Sway',
+    description: 'Đung đưa hông đầy mê hoặc theo nhịp Darling Electro Swing.',
+    trackId: 'zero_two_darling_synth',
+    accentColor: '#f43f5e',
+    characterSkin: 'zero_two',
+  },
+  {
+    value: 'miku_leek_idol',
+    label: 'Idol 160 BPM Stage',
+    description: 'Nhún nhảy thần tượng 160 BPM cùng vòng sóng âm ngọc lam rực rỡ.',
+    trackId: 'miku_vocaloid_160',
+    accentColor: '#22d3ee',
+    characterSkin: 'hatsune_miku',
+  },
+  {
+    value: 'megumin_explosion',
+    label: 'EX-PLOSION Chant',
+    description: 'Giơ cao pháp trượng ngâm chú Bộc Phá Ma Pháp rực lửa cam đỏ!',
+    trackId: 'megumin_explosion_chant',
+    accentColor: '#f97316',
+    characterSkin: 'megumin',
+  },
+  {
+    value: 'saber_excalibur_oath',
+    label: 'Excalibur Oath',
+    description: 'Nâng thánh kiếm vàng Excalibur tỏa hào quang Avalon chói lòa.',
+    trackId: 'saber_avalon_anthem',
+    accentColor: '#fbbf24',
+    characterSkin: 'saber_artoria',
+  },
+  {
+    value: 'makima_bang',
+    label: 'Control Devil "Bang!"',
+    description: 'Giơ tay bắn súng chỉ huy đầy uy áp trong vòng hào quang Chi Phối.',
+    trackId: 'makima_control_pulse',
+    accentColor: '#ef4444',
+    characterSkin: 'makima',
+  },
+  {
+    value: 'raiden_musou_slash',
+    label: 'Musou no Hitotachi',
+    description: 'Vung kiếm Lôi Thần xé toạc không gian giữa vòng Lôi Ấn tím.',
+    trackId: 'raiden_electro_koto',
+    accentColor: '#a855f7',
+    characterSkin: 'raiden_shogun',
+  },
+  {
+    value: 'yor_thorn_dance',
+    label: 'Thorn Princess Tango',
+    description: 'Múa trâm sát thủ uyển chuyển sắc bén theo điệu Tango đỏ đen.',
+    trackId: 'yor_assassin_tango',
+    accentColor: '#e11d48',
+    characterSkin: 'yor_forger',
+  },
+  {
+    value: 'frieren_zoltraak',
+    label: 'Zoltraak Mana Flow',
+    description: 'Nâng trượng trăng khuyết giải phóng luồng mana thanh khiết bất tận.',
+    trackId: 'frieren_mana_lullaby',
+    accentColor: '#67e8f9',
+    characterSkin: 'frieren',
+  },
+  {
+    value: 'asuna_starburst_flash',
+    label: 'Flash Rapier Combo',
+    description: 'Lướt kiếm Tia Chớp liên hoàn với vệt sáng sao trắng đỏ.',
+    trackId: 'asuna_sword_step',
+    accentColor: '#f87171',
+    characterSkin: 'asuna_yuuki',
+  },
+  {
+    value: 'hu_tao_spirit_march',
+    label: 'Boo Tao Ghost Jig',
+    description: 'Nhảy nhót tinh nghịch cùng bé ma Boo Tao và bướm lửa hoa mai.',
+    trackId: 'hu_tao_ghost_jig',
+    accentColor: '#fb923c',
+    characterSkin: 'hu_tao',
   },
 ];

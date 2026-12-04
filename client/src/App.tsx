@@ -14,6 +14,7 @@ import type {
   AuraEmoteId,
   AuraPoseId,
   CampfireSceneProps,
+  CharacterFormIndex,
   ChatMessage,
   DetectiveResult,
   HunterShotEffect,
@@ -514,7 +515,11 @@ export function App() {
   }, []);
 
   const handleSetAuraState = useCallback(
-    (state: { auraPose?: AuraPoseId; auraEmote?: AuraEmoteId }) => {
+    (state: {
+      auraPose?: AuraPoseId;
+      auraEmote?: AuraEmoteId;
+      characterForm?: CharacterFormIndex;
+    }) => {
       if (state.auraEmote !== undefined) {
         void emoteMusicService.playForEmote(state.auraEmote);
       }
