@@ -207,13 +207,10 @@ const PreviewStage: React.FC<PreviewStageProps> = React.memo(
     const isWolfMode = previewMode === 'wolf';
     const showLogSeat =
       !isWolfMode &&
-      (characterModel === 'classic' || characterSkin !== 'none') &&
+      characterModel === 'classic' &&
+      characterSkin === 'none' &&
       auraPose === 'none' &&
-      auraEmote === 'none' &&
-      !isSlimeForm &&
-      characterSkin !== 'kurumi_tokisaki' &&
-      !(characterSkin === 'rimuru_tempest' && characterForm === 1) &&
-      characterSkin !== 'astolfo';
+      auraEmote === 'none';
 
     return (
       <group position={[0, -0.9, 0]}>

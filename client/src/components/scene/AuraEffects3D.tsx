@@ -10,6 +10,7 @@ import type {
 import { useSceneAssets } from './sceneAssets';
 import { useKurumiAssets } from './kurumiAssets';
 import { useChibiAnimeAssets } from './chibiAnimeAssets';
+import { useChibiFemaleAssets } from './chibiFemaleRosterAssets';
 
 export interface AuraEffects3DProps {
   characterSkin?: CharacterSkinId;
@@ -127,6 +128,10 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
   const assets = useSceneAssets();
   const kurumiAssets = useKurumiAssets(characterSkin === 'kurumi_tokisaki');
   const chibiAssets = useChibiAnimeAssets(characterSkin === 'rimuru_tempest');
+  const nezukoAssets = useChibiFemaleAssets(
+    characterSkin === 'nezuko_kamado' ? 'nezuko_kamado' : 'none',
+    characterForm
+  );
 
   const skinOuterRingRef = useRef<THREE.Mesh>(null);
   const skinInnerRingRef = useRef<THREE.Mesh>(null);
@@ -148,6 +153,9 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
   const rimuruSplashDiscRef = useRef<THREE.Mesh>(null);
   const rimuruMistVeilRef = useRef<THREE.Mesh>(null);
   const rimuruBubblesGroupRef = useRef<THREE.Group>(null);
+  const nezukoSigilRef = useRef<THREE.Mesh>(null);
+  const nezukoFlameVeilRef = useRef<THREE.Mesh>(null);
+  const nezukoEmbersGroupRef = useRef<THREE.Group>(null);
 
   const prevSkinRef = useRef<CharacterSkinId>(characterSkin);
   const prevFormRef = useRef<CharacterFormIndex>(characterForm);
@@ -267,11 +275,11 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
     clockTimeRef.current = t;
     const motion = reducedMotion ? 0.2 : 1;
 
-    // Form-shift expanding burst flash (1.15s Kurumi Zafkiel, 1.1s Rimuru Slime Splash, 1.0s others)
+    // Form-shift expanding burst flash (1.15s Kurumi Zafkiel, 1.1s Rimuru Slime / Nezuko Blood-Flame, 1.0s others)
     const burstDuration =
       characterSkin === 'kurumi_tokisaki'
         ? 1.15
-        : characterSkin === 'rimuru_tempest'
+        : characterSkin === 'rimuru_tempest' || characterSkin === 'nezuko_kamado'
           ? 1.1
           : 1.0;
     if (formBurstStartRef.current !== null) {
@@ -368,6 +376,44 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
             }
           }
         }
+
+        // Nezuko 1.1s Cinematic Blood-Flame Explosion (Bakketsu Shift)
+        if (characterSkin === 'nezuko_kamado' && nezukoAssets) {
+          if (nezukoSigilRef.current) {
+            nezukoSigilRef.current.visible = true;
+            const ns = 0.35 + eased * 1.32;
+            nezukoSigilRef.current.scale.set(ns, ns, 1);
+            nezukoSigilRef.current.rotation.z = elapsed * 2.6;
+            nezukoAssets.base.nezukoSigilMat.opacity =
+              progress < 0.72 ? 0.92 : ((1 - progress) / 0.28) * 0.92;
+          }
+          if (nezukoFlameVeilRef.current) {
+            nezukoFlameVeilRef.current.visible = progress < 0.9;
+            const vs = 0.72 + eased * 0.62;
+            nezukoFlameVeilRef.current.scale.set(vs, 0.85 + progress * 0.35, vs);
+            nezukoFlameVeilRef.current.position.y = 0.22 + progress * 0.68;
+            nezukoFlameVeilRef.current.rotation.y = elapsed * 5.0;
+            nezukoAssets.base.nezukoFlameVeilMat.opacity =
+              progress < 0.35
+                ? (progress / 0.35) * 0.45
+                : Math.max(0, (1 - (progress - 0.35) / 0.55) * 0.45);
+          }
+          if (nezukoEmbersGroupRef.current) {
+            nezukoEmbersGroupRef.current.visible = true;
+            const children = nezukoEmbersGroupRef.current.children;
+            for (let i = 0; i < children.length; i++) {
+              const child = children[i];
+              const baseAngle = (i / children.length) * Math.PI * 2;
+              const angle = baseAngle + elapsed * 3.8;
+              const rad = 0.36 + eased * 0.64 + (i % 3) * 0.08;
+              const py = 0.08 + progress * 1.9 + (i % 4) * 0.12;
+              child.position.set(Math.cos(angle) * rad, py, Math.sin(angle) * rad);
+              child.rotation.set(elapsed * 4.2 + i, angle, elapsed * 3.0);
+              const es = (1 - progress * 0.5) * (0.85 + (i % 2) * 0.3);
+              child.scale.set(es, es, es);
+            }
+          }
+        }
       } else {
         formBurstStartRef.current = null;
         if (formShiftBurstRef.current) formShiftBurstRef.current.visible = false;
@@ -378,6 +424,9 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
         if (rimuruSplashDiscRef.current) rimuruSplashDiscRef.current.visible = false;
         if (rimuruMistVeilRef.current) rimuruMistVeilRef.current.visible = false;
         if (rimuruBubblesGroupRef.current) rimuruBubblesGroupRef.current.visible = false;
+        if (nezukoSigilRef.current) nezukoSigilRef.current.visible = false;
+        if (nezukoFlameVeilRef.current) nezukoFlameVeilRef.current.visible = false;
+        if (nezukoEmbersGroupRef.current) nezukoEmbersGroupRef.current.visible = false;
         formBurstMat.opacity = 0;
         if (kurumiAssets) {
           kurumiAssets.materials.zafkielGroundMat.opacity = 0;
@@ -386,6 +435,10 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
         if (chibiAssets) {
           chibiAssets.materials.slimeSplashMat.opacity = 0;
           chibiAssets.materials.slimeMistMat.opacity = 0;
+        }
+        if (nezukoAssets) {
+          nezukoAssets.base.nezukoSigilMat.opacity = 0;
+          nezukoAssets.base.nezukoFlameVeilMat.opacity = 0;
         }
       }
     } else {
@@ -397,6 +450,9 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
       if (rimuruSplashDiscRef.current) rimuruSplashDiscRef.current.visible = false;
       if (rimuruMistVeilRef.current) rimuruMistVeilRef.current.visible = false;
       if (rimuruBubblesGroupRef.current) rimuruBubblesGroupRef.current.visible = false;
+      if (nezukoSigilRef.current) nezukoSigilRef.current.visible = false;
+      if (nezukoFlameVeilRef.current) nezukoFlameVeilRef.current.visible = false;
+      if (nezukoEmbersGroupRef.current) nezukoEmbersGroupRef.current.visible = false;
     }
 
     if (skinOuterRingRef.current) {
@@ -809,6 +865,34 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
                   key={`rimuru-burst-bubble-${idx}`}
                   geometry={chibiAssets.geometries.slimeBubbleGeo}
                   material={chibiAssets.materials.slimeBubbleMat}
+                />
+              ))}
+            </group>
+          </>
+        )}
+        {characterSkin === 'nezuko_kamado' && nezukoAssets && (
+          <>
+            <mesh
+              ref={nezukoSigilRef}
+              visible={false}
+              position={[0, 0.02, 0]}
+              rotation={[-Math.PI / 2, 0, 0]}
+              geometry={nezukoAssets.base.geometries.nezukoBloodSigil}
+              material={nezukoAssets.base.nezukoSigilMat}
+            />
+            <mesh
+              ref={nezukoFlameVeilRef}
+              visible={false}
+              position={[0, 0.58, 0]}
+              geometry={nezukoAssets.base.geometries.nezukoFlameVeil}
+              material={nezukoAssets.base.nezukoFlameVeilMat}
+            />
+            <group ref={nezukoEmbersGroupRef} visible={false}>
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((idx) => (
+                <mesh
+                  key={`nezuko-burst-ember-${idx}`}
+                  geometry={nezukoAssets.base.geometries.nezukoFlameEmber}
+                  material={nezukoAssets.base.nezukoFlameEmberMat}
                 />
               ))}
             </group>

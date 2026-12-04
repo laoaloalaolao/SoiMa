@@ -20,6 +20,8 @@ import {
 import { AuraEffects3D } from './AuraEffects3D';
 import { useKurumiAssets } from './kurumiAssets';
 import { useChibiAnimeAssets } from './chibiAnimeAssets';
+import { useChibiFemaleAssets } from './chibiFemaleRosterAssets';
+import { useHeroicMaleAssets } from './heroicMaleAssets';
 
 export interface HatMeshProps {
   hatStyle: HatStyle;
@@ -575,17 +577,22 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
     (characterSkin === 'rimuru_tempest' && characterForm === 1) ||
       characterSkin === 'astolfo'
   );
+  const femaleRosterAssets = useChibiFemaleAssets(characterSkin, characterForm);
+  const heroicMaleAssets = useHeroicMaleAssets(characterSkin);
   const isKurumiChibi = characterSkin === 'kurumi_tokisaki' && Boolean(kurumiAssets);
   const isRimuruPenguinChibi =
     characterSkin === 'rimuru_tempest' && characterForm === 1 && Boolean(chibiAssets);
   const isAstolfoChibi = characterSkin === 'astolfo' && Boolean(chibiAssets);
-  const isCustomChibiHead = isKurumiChibi || isRimuruPenguinChibi || isAstolfoChibi;
+  const isFemaleRosterChibi = Boolean(femaleRosterAssets);
+  const isHeroicMale = Boolean(heroicMaleAssets);
+  const isCustomChibiHead =
+    isKurumiChibi ||
+    isRimuruPenguinChibi ||
+    isAstolfoChibi ||
+    isFemaleRosterChibi ||
+    isHeroicMale;
   const isKurumiPreviewStanding =
-    previewMode &&
-    !isGhost &&
-    (characterSkin === 'kurumi_tokisaki' ||
-      (characterSkin === 'rimuru_tempest' && characterForm === 1) ||
-      characterSkin === 'astolfo');
+    previewMode && !isGhost && characterSkin !== 'none' && !isSlimeForm;
 
   const scarfColor = useMemo(() => deriveScarfColor(shirtColor), [shirtColor]);
   const noseColor = useMemo(() => deriveNoseColor(skinColor), [skinColor]);
@@ -722,6 +729,28 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
         armRX = -0.3;
         armRZ = 0.34;
         forearmRX = -0.45;
+      } else if (isFemaleRosterChibi) {
+        // Graceful feminine Chibi showcase pose
+        torsoRotY = 0.05;
+        headRotZ = -0.04;
+        armLX = -0.14;
+        armLZ = -0.22;
+        forearmLX = -0.26;
+        armRX = -0.28;
+        armRZ = 0.24;
+        forearmRX = -0.38;
+      } else if (isHeroicMale) {
+        // Commanding Heroic Action-Figure stance (broad shoulders, weapons poised)
+        torsoRotY = 0.14;
+        headRotY = -0.1;
+        legLZ = -0.08;
+        legRZ = 0.08;
+        armLX = -0.22;
+        armLZ = -0.26;
+        forearmLX = -0.42;
+        armRX = -0.36;
+        armRZ = 0.26;
+        forearmRX = -0.48;
       }
     }
 
@@ -1675,7 +1704,11 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
           </group>
         ) : (
         /* Articulated Hips + Legs + Torso */
-        <group ref={hipsGroupRef} position={[0, 0.55, 0]}>
+        <group
+          ref={hipsGroupRef}
+          position={[0, 0.55, 0]}
+          scale={isHeroicMale ? [1.05, 1.06, 1.05] : [1, 1, 1]}
+        >
           <mesh
             position={[0, 0.02, 0.02]}
             geometry={g.hips}
@@ -1759,7 +1792,11 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
             {/* Tunic / Suit */}
             <mesh
               position={isCustomChibiHead ? [0, 0, 0] : [0, 0.33, 0]}
-              rotation={isRimuruPenguinChibi ? [0, Math.PI, 0] : [0, 0, 0]}
+              rotation={
+                isRimuruPenguinChibi || isFemaleRosterChibi || isHeroicMale
+                  ? [0, Math.PI, 0]
+                  : [0, 0, 0]
+              }
               geometry={
                 isKurumiChibi && kurumiAssets
                   ? kurumiAssets.geometries.chibiTorso
@@ -1767,7 +1804,11 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                     ? chibiAssets.geometries.rimuruOnesieTorso
                     : isAstolfoChibi && chibiAssets
                       ? chibiAssets.geometries.astolfoTorso
-                      : g.torso
+                      : isFemaleRosterChibi && femaleRosterAssets
+                        ? femaleRosterAssets.base.geometries.chibiTorso
+                        : isHeroicMale && heroicMaleAssets
+                          ? heroicMaleAssets.base.geometries.heroicTorso
+                          : g.torso
               }
               material={
                 isGhost
@@ -1780,7 +1821,11 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                       ? chibiAssets.materials.rimuruPenguinTorsoMat
                       : isAstolfoChibi && chibiAssets
                         ? chibiAssets.materials.astolfoBodiceMat
-                        : effectiveTorsoMat
+                        : isFemaleRosterChibi && femaleRosterAssets
+                          ? femaleRosterAssets.pack.torsoMat
+                          : isHeroicMale && heroicMaleAssets
+                            ? heroicMaleAssets.pack.torsoMat
+                            : effectiveTorsoMat
               }
               castShadow={castShadow}
             />
@@ -1924,48 +1969,29 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
               />
             )}
 
-            {/* Flared / Pleated Anime Skirts & Kimono Bases (clean seated scaling when !isStandingPose) */}
-            {(characterSkin === 'nezuko_kamado' ||
-              characterSkin === 'rem' ||
-              characterSkin === 'zero_two' ||
-              characterSkin === 'hatsune_miku' ||
-              characterSkin === 'megumin' ||
-              characterSkin === 'saber_artoria' ||
-              characterSkin === 'raiden_shogun' ||
-              characterSkin === 'yor_forger' ||
-              characterSkin === 'frieren' ||
-              characterSkin === 'asuna_yuuki' ||
-              characterSkin === 'hu_tao') && (
-              <mesh
-                position={skirtPos}
-                scale={skirtScale}
-                geometry={
-                  characterSkin === 'saber_artoria' ||
-                  characterSkin === 'raiden_shogun' ||
-                  characterSkin === 'nezuko_kamado' ||
-                  characterSkin === 'frieren'
-                    ? g.flaredDressSkirt
-                    : g.pleatedSkirt
-                }
-                material={
-                  isGhost
-                    ? m.ghost
-                    : characterSkin === 'nezuko_kamado'
-                        ? m.nezukoPink
-                        : characterSkin === 'zero_two'
-                          ? m.kurumiCrimson
-                          : characterSkin === 'megumin'
-                            ? m.meguminCrimsonCloth
-                            : characterSkin === 'saber_artoria'
-                              ? m.saberRoyalBlue
-                              : characterSkin === 'raiden_shogun'
-                                ? m.raidenKimono
-                                : characterSkin === 'frieren' || characterSkin === 'asuna_yuuki'
-                                  ? m.whiteCloth
-                                  : m.obsidianCloth
-                }
-                castShadow={castShadow}
-              />
+            {/* Flared / Pleated Chibi Skirts & Kimono Bases for the 12 Female Chibi Skins */}
+            {isFemaleRosterChibi && femaleRosterAssets && (
+              <group position={skirtPos} scale={skirtScale} rotation={[0, Math.PI, 0]}>
+                <mesh
+                  geometry={
+                    characterSkin === 'nezuko_kamado' || characterSkin === 'raiden_shogun'
+                      ? femaleRosterAssets.base.geometries.kimonoLower
+                      : characterSkin === 'makima' || characterSkin === 'frieren' || characterSkin === 'hu_tao'
+                        ? femaleRosterAssets.base.geometries.trenchCoatLower
+                        : characterSkin === 'hatsune_miku' || characterSkin === 'zero_two' || characterSkin === 'asuna_yuuki'
+                          ? femaleRosterAssets.base.geometries.skirtPleatedShort
+                          : femaleRosterAssets.base.geometries.skirtFlaredBell
+                  }
+                  material={isGhost ? m.ghost : femaleRosterAssets.pack.skirtMat}
+                  castShadow={castShadow}
+                />
+                {(characterSkin === 'rem' || characterSkin === 'saber_artoria' || characterSkin === 'megumin') && (
+                  <mesh
+                    geometry={femaleRosterAssets.base.geometries.petticoatWhite}
+                    material={isGhost ? m.ghost : femaleRosterAssets.base.whiteLaceMat}
+                  />
+                )}
+              </group>
             )}
 
             {/* Kurumi Tokisaki Nendoroid-Chibi Form 0 (Tinh Linh) & Form 1 (Thường Phục) */}
@@ -2712,10 +2738,28 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 <>
                   <mesh
                     position={[0, -0.155, 0]}
-                    geometry={g.upperArm}
-                    material={effectiveArmMat}
+                    geometry={
+                      isHeroicMale && heroicMaleAssets
+                        ? heroicMaleAssets.base.geometries.heroicUpperArm
+                        : g.upperArm
+                    }
+                    material={
+                      isHeroicMale && heroicMaleAssets
+                        ? isGhost
+                          ? m.ghost
+                          : heroicMaleAssets.pack.armMat
+                        : effectiveArmMat
+                    }
                     castShadow={castShadow}
                   />
+                  {isHeroicMale && heroicMaleAssets && (
+                    <mesh
+                      position={[0, -0.02, 0]}
+                      geometry={heroicMaleAssets.base.geometries.heroicShoulderCap}
+                      material={isGhost ? m.ghost : heroicMaleAssets.pack.armMat}
+                      castShadow={castShadow}
+                    />
+                  )}
                   {isAstolfoChibi && chibiAssets && (
                     <mesh
                       position={[0, -0.22, 0]}
@@ -2801,7 +2845,27 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                   material={skinMat}
                   castShadow={castShadow}
                 />
-                {/* Left-hand weapons: Kurumi Antique Flintlock Pistol (Form 0) & Yor Forger Stiletto */}
+                {/* Left-hand weapons: Kurumi Flintlock, Sung Jin-Woo Kasaka Dagger, Yor Forger Stiletto */}
+                {isHeroicMale && heroicMaleAssets && characterSkin === 'sung_jin_woo' && (
+                  <group position={[0, -0.36, 0.16]} rotation={[Math.PI / 2, 0, 0]}>
+                    <mesh
+                      position={[0, 0.22, 0]}
+                      geometry={heroicMaleAssets.base.geometries.daggerBlade}
+                      material={isGhost ? m.ghost : heroicMaleAssets.base.daggerKasakaMat}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.02, 0]}
+                      geometry={heroicMaleAssets.base.geometries.daggerGuard}
+                      material={isGhost ? m.ghost : m.obsidianCloth}
+                    />
+                    <mesh
+                      position={[0, -0.06, 0]}
+                      geometry={heroicMaleAssets.base.geometries.daggerHilt}
+                      material={isGhost ? m.ghost : m.obsidianCloth}
+                    />
+                  </group>
+                )}
                 {isKurumiChibi && kurumiAssets && characterForm === 0 && (
                   <group position={[0, -0.35, 0.15]}>
                     <mesh
@@ -2855,10 +2919,28 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 <>
                   <mesh
                     position={[0, -0.155, 0]}
-                    geometry={g.upperArm}
-                    material={effectiveArmMat}
+                    geometry={
+                      isHeroicMale && heroicMaleAssets
+                        ? heroicMaleAssets.base.geometries.heroicUpperArm
+                        : g.upperArm
+                    }
+                    material={
+                      isHeroicMale && heroicMaleAssets
+                        ? isGhost
+                          ? m.ghost
+                          : heroicMaleAssets.pack.armMat
+                        : effectiveArmMat
+                    }
                     castShadow={castShadow}
                   />
+                  {isHeroicMale && heroicMaleAssets && (
+                    <mesh
+                      position={[0, -0.02, 0]}
+                      geometry={heroicMaleAssets.base.geometries.heroicShoulderCap}
+                      material={isGhost ? m.ghost : heroicMaleAssets.pack.armMat}
+                      castShadow={castShadow}
+                    />
+                  )}
                   {isAstolfoChibi && chibiAssets && (
                     <mesh
                       position={[0, -0.22, 0]}
@@ -2945,6 +3027,70 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                   castShadow={castShadow}
                 />
                 {/* Right-hand weapons / staffs */}
+                {isHeroicMale && heroicMaleAssets && characterSkin === 'sung_jin_woo' && (
+                  <group position={[0, -0.36, 0.16]} rotation={[Math.PI / 2, 0, 0]}>
+                    <mesh
+                      position={[0, 0.22, 0]}
+                      geometry={heroicMaleAssets.base.geometries.daggerBlade}
+                      material={isGhost ? m.ghost : heroicMaleAssets.base.daggerKnightMat}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.02, 0]}
+                      geometry={heroicMaleAssets.base.geometries.daggerGuard}
+                      material={isGhost ? m.ghost : m.obsidianCloth}
+                    />
+                    <mesh
+                      position={[0, -0.06, 0]}
+                      geometry={heroicMaleAssets.base.geometries.daggerHilt}
+                      material={isGhost ? m.ghost : m.obsidianCloth}
+                    />
+                  </group>
+                )}
+                {isHeroicMale &&
+                  heroicMaleAssets &&
+                  (characterSkin === 'uchiha' || characterSkin === 'aizen') && (
+                    <group position={[0, -0.36, 0.34]} rotation={[Math.PI / 2.08, 0, 0]}>
+                      <mesh
+                        position={[0, 0.44, 0]}
+                        geometry={heroicMaleAssets.base.geometries.katanaBlade}
+                        material={isGhost ? m.ghost : heroicMaleAssets.base.katanaSteelMat}
+                        castShadow={castShadow}
+                      />
+                      <mesh
+                        position={[0, -0.02, 0]}
+                        geometry={heroicMaleAssets.base.geometries.katanaGuard}
+                        material={isGhost ? m.ghost : m.goldMetal}
+                      />
+                      <mesh
+                        position={[0, -0.14, 0]}
+                        geometry={heroicMaleAssets.base.geometries.katanaHilt}
+                        material={isGhost ? m.ghost : m.obsidianCloth}
+                      />
+                    </group>
+                  )}
+                {isHeroicMale && heroicMaleAssets && characterSkin === 'batman' && (
+                  <mesh
+                    position={[0, -0.35, 0.14]}
+                    rotation={[0.2, 0.4, 0.35]}
+                    geometry={heroicMaleAssets.base.geometries.batarangWing}
+                    material={isGhost ? m.ghost : heroicMaleAssets.base.batarangMat}
+                    castShadow={castShadow}
+                  />
+                )}
+                {isFemaleRosterChibi && femaleRosterAssets && characterSkin === 'hatsune_miku' && (
+                  <group position={[0, -0.36, 0.14]} rotation={[0.5, 0, -0.2]}>
+                    <mesh
+                      geometry={femaleRosterAssets.base.geometries.mikuLeekStalk}
+                      material={isGhost ? m.ghost : femaleRosterAssets.base.mikuLeekWhiteMat}
+                    />
+                    <mesh
+                      position={[0, 0.28, 0]}
+                      geometry={femaleRosterAssets.base.geometries.mikuLeekLeaf}
+                      material={isGhost ? m.ghost : femaleRosterAssets.base.mikuLeekGreenMat}
+                    />
+                  </group>
+                )}
                 {isKurumiChibi && kurumiAssets && characterForm === 0 && (
                   <group position={[0, -0.35, 0.24]}>
                     {/* Long Antique Zafkiel Musket */}
@@ -3197,6 +3343,58 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                       position={[0, -0.01, -0.005]}
                       geometry={chibiAssets.geometries.facePatch}
                       material={chibiAssets.materials.astolfoFaceMat}
+                    />
+                  )}
+                </>
+              ) : isFemaleRosterChibi && femaleRosterAssets ? (
+                <>
+                  {/* 12 Female Anime Skins: Smooth Nendoroid-Chibi Head + Painted 512x512 Anime Face */}
+                  <mesh
+                    scale={[1.02, 0.98, 0.95]}
+                    geometry={femaleRosterAssets.base.geometries.headBase}
+                    material={isGhost ? m.ghost : femaleRosterAssets.base.skinSmooth}
+                    castShadow={castShadow}
+                  />
+                  {!isGhost && (
+                    <mesh
+                      position={[0, -0.01, -0.005]}
+                      geometry={femaleRosterAssets.base.geometries.facePatch}
+                      material={femaleRosterAssets.pack.faceMat}
+                    />
+                  )}
+                  {/* Nezuko Form 0: Green bamboo muzzle with red strap */}
+                  {characterSkin === 'nezuko_kamado' && characterForm === 0 && (
+                    <>
+                      <mesh
+                        position={[0, -0.088, 0.255]}
+                        rotation={[0, 0, Math.PI / 2]}
+                        geometry={g.bambooMuzzle}
+                        material={isGhost ? m.ghost : m.nezukoBamboo}
+                        castShadow={castShadow}
+                      />
+                      <mesh
+                        position={[0, -0.088, 0.01]}
+                        rotation={[Math.PI / 2, 0, 0]}
+                        scale={[1.12, 1.12, 1]}
+                        geometry={g.muzzleStrap}
+                        material={isGhost ? m.ghost : m.crimsonTrim}
+                      />
+                    </>
+                  )}
+                </>
+              ) : isHeroicMale && heroicMaleAssets ? (
+                <>
+                  {/* 8 Male Aura-Farming Skins: Chiseled Angular Heroic Head + Sharp 512x512 Stoic Face */}
+                  <mesh
+                    geometry={heroicMaleAssets.base.geometries.heroicHead}
+                    material={isGhost ? m.ghost : heroicMaleAssets.pack.skinMat}
+                    castShadow={castShadow}
+                  />
+                  {!isGhost && (
+                    <mesh
+                      position={[0, 0.0, 0.004]}
+                      geometry={heroicMaleAssets.base.geometries.heroicFacePatch}
+                      material={heroicMaleAssets.pack.faceMat}
                     />
                   )}
                 </>
