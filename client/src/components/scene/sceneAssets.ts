@@ -208,6 +208,29 @@ export interface SceneGeometries {
   ghostBody: THREE.SphereGeometry;
   ghostArm: THREE.ConeGeometry;
   ghostTail: THREE.ConeGeometry;
+
+  // Upgraded Kurumi Tokisaki dual-form geometries
+  kurumiHeaddressArch: THREE.TorusGeometry;
+  kurumiHeaddressLace: THREE.TorusGeometry;
+  kurumiRuffleDot: THREE.SphereGeometry;
+  kurumiRibbonTail: THREE.BoxGeometry;
+  kurumiBowWing: THREE.ConeGeometry;
+  kurumiTwinTailCurve: THREE.CylinderGeometry;
+  kurumiSideLock: THREE.BoxGeometry;
+  kurumiChoker: THREE.CylinderGeometry;
+  kurumiBustRuffle: THREE.CylinderGeometry;
+  kurumiCorsetBand: THREE.CylinderGeometry;
+  kurumiCorsetButton: THREE.CylinderGeometry;
+  kurumiSkirtTierMid: THREE.CylinderGeometry;
+  kurumiSkirtTierLow: THREE.CylinderGeometry;
+  kurumiSkirtZigzag: THREE.ConeGeometry;
+  kurumiPuffSleeve: THREE.SphereGeometry;
+  kurumiEyepatchGauze: THREE.BoxGeometry;
+  kurumiEyepatchStrap: THREE.TorusGeometry;
+  kurumiRosePetal: THREE.DodecahedronGeometry;
+  kurumiPockyStick: THREE.CylinderGeometry;
+  kurumiPockyTip: THREE.CylinderGeometry;
+  kurumiClockPupil: THREE.RingGeometry;
 }
 
 export interface SceneMaterials {
@@ -359,6 +382,14 @@ export interface SceneMaterials {
   auraFrierenRing: THREE.MeshBasicMaterial;
   auraAsunaRing: THREE.MeshBasicMaterial;
   auraHuTaoRing: THREE.MeshBasicMaterial;
+
+  // Upgraded Kurumi Tokisaki dual-form materials
+  kurumiAstralFlame: THREE.MeshStandardMaterial;
+  kurumiAstralOrange: THREE.MeshStandardMaterial;
+  kurumiRoseRed: THREE.MeshStandardMaterial;
+  kurumiEyepatchWhite: THREE.MeshStandardMaterial;
+  kurumiPockyChoco: THREE.MeshStandardMaterial;
+  kurumiPockyBiscuit: THREE.MeshStandardMaterial;
 }
 
 export interface SceneAssets {
@@ -659,6 +690,29 @@ function createSceneAssets(): SceneAssets {
     ghostBody: new THREE.SphereGeometry(0.14, 12, 10),
     ghostArm: new THREE.ConeGeometry(0.04, 0.11, 6),
     ghostTail: new THREE.ConeGeometry(0.11, 0.14, 8),
+
+    // Upgraded Kurumi Tokisaki dual-form geometries
+    kurumiHeaddressArch: new THREE.TorusGeometry(0.245, 0.048, 7, 16, Math.PI),
+    kurumiHeaddressLace: new THREE.TorusGeometry(0.256, 0.017, 6, 16, Math.PI),
+    kurumiRuffleDot: new THREE.SphereGeometry(0.036, 6, 5),
+    kurumiRibbonTail: new THREE.BoxGeometry(0.045, 0.24, 0.018),
+    kurumiBowWing: new THREE.ConeGeometry(0.085, 0.16, 4),
+    kurumiTwinTailCurve: new THREE.CylinderGeometry(0.068, 0.024, 0.96, 7),
+    kurumiSideLock: new THREE.BoxGeometry(0.062, 0.36, 0.062),
+    kurumiChoker: new THREE.CylinderGeometry(0.125, 0.132, 0.048, 10),
+    kurumiBustRuffle: new THREE.CylinderGeometry(0.252, 0.248, 0.07, 10),
+    kurumiCorsetBand: new THREE.CylinderGeometry(0.268, 0.298, 0.26, 10),
+    kurumiCorsetButton: new THREE.CylinderGeometry(0.019, 0.019, 0.018, 8),
+    kurumiSkirtTierMid: new THREE.CylinderGeometry(0.31, 0.56, 0.28, 14),
+    kurumiSkirtTierLow: new THREE.CylinderGeometry(0.38, 0.62, 0.22, 14),
+    kurumiSkirtZigzag: new THREE.ConeGeometry(0.068, 0.14, 4),
+    kurumiPuffSleeve: new THREE.SphereGeometry(0.115, 10, 8),
+    kurumiEyepatchGauze: new THREE.BoxGeometry(0.128, 0.098, 0.032),
+    kurumiEyepatchStrap: new THREE.TorusGeometry(0.224, 0.0085, 5, 18),
+    kurumiRosePetal: new THREE.DodecahedronGeometry(0.056, 0),
+    kurumiPockyStick: new THREE.CylinderGeometry(0.011, 0.011, 0.11, 6),
+    kurumiPockyTip: new THREE.CylinderGeometry(0.0105, 0.0105, 0.042, 6),
+    kurumiClockPupil: new THREE.RingGeometry(0.012, 0.029, 12),
   };
 
   const materials: SceneMaterials = {
@@ -1173,6 +1227,42 @@ function createSceneAssets(): SceneAssets {
       metalness: 0.75,
       flatShading: true,
       toneMapped: false,
+    }),
+    kurumiAstralFlame: new THREE.MeshStandardMaterial({
+      color: '#ea4c23',
+      emissive: '#991b1b',
+      emissiveIntensity: 0.22,
+      roughness: 0.58,
+      flatShading: true,
+    }),
+    kurumiAstralOrange: new THREE.MeshStandardMaterial({
+      color: '#f97316',
+      emissive: '#c2410c',
+      emissiveIntensity: 0.25,
+      roughness: 0.55,
+      flatShading: true,
+    }),
+    kurumiRoseRed: new THREE.MeshStandardMaterial({
+      color: '#b91c1c',
+      emissive: '#7f1d1d',
+      emissiveIntensity: 0.18,
+      roughness: 0.52,
+      flatShading: true,
+    }),
+    kurumiEyepatchWhite: new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      roughness: 0.45,
+      flatShading: true,
+    }),
+    kurumiPockyChoco: new THREE.MeshStandardMaterial({
+      color: '#3e1f14',
+      roughness: 0.42,
+      flatShading: true,
+    }),
+    kurumiPockyBiscuit: new THREE.MeshStandardMaterial({
+      color: '#e6be8a',
+      roughness: 0.68,
+      flatShading: true,
     }),
     rimuruBlueHair: new THREE.MeshStandardMaterial({
       color: '#7dd3fc',

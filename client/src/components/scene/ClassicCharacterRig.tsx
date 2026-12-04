@@ -18,6 +18,7 @@ import {
   useSharedColorMaterial,
 } from './sceneAssets';
 import { AuraEffects3D } from './AuraEffects3D';
+import { useKurumiAssets } from './kurumiAssets';
 
 export interface HatMeshProps {
   hatStyle: HatStyle;
@@ -568,6 +569,10 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
 
   const isSlimeForm =
     characterSkin === 'rimuru_tempest' && characterForm === 0;
+  const kurumiAssets = useKurumiAssets(characterSkin === 'kurumi_tokisaki');
+  const isKurumiChibi = characterSkin === 'kurumi_tokisaki' && Boolean(kurumiAssets);
+  const isKurumiPreviewStanding =
+    characterSkin === 'kurumi_tokisaki' && previewMode && !isGhost;
 
   const scarfColor = useMemo(() => deriveScarfColor(shirtColor), [shirtColor]);
   const noseColor = useMemo(() => deriveNoseColor(skinColor), [skinColor]);
@@ -594,9 +599,12 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
   const slimeGroupRef = useRef<THREE.Group>(null);
   const haloRef = useRef<THREE.Group>(null);
   const companionRef = useRef<THREE.Group>(null);
+  const kurumiTwinTailLRef = useRef<THREE.Group>(null);
+  const kurumiTwinTailRRef = useRef<THREE.Group>(null);
+  const kurumiLooseHairRef = useRef<THREE.Group>(null);
 
   const isStandingPose =
-    auraPose !== 'none' || auraEmote !== 'none' || isSlimeForm;
+    auraPose !== 'none' || auraEmote !== 'none' || isSlimeForm || isKurumiPreviewStanding;
   const rigZ = !isGhost && isStandingPose ? (previewMode ? 0 : 0.32) : 0;
 
   useFrame((state) => {
@@ -649,6 +657,40 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
 
     let capeRotX = 0.14 + Math.sin(t * 1.85 + seatPhase) * 0.05 * motion;
     let capeRotZ = 0;
+
+    // Graceful default standing showcase pose for Kurumi in Lobby 3D Studio
+    if (
+      characterSkin === 'kurumi_tokisaki' &&
+      auraPose === 'none' &&
+      auraEmote === 'none' &&
+      isStandingPose
+    ) {
+      if (characterForm === 0) {
+        torsoRotY = 0.08;
+        headRotY = -0.06;
+        headRotZ = 0.04;
+        armLX = -0.38;
+        armLZ = -0.22;
+        forearmLX = -0.35;
+        forearmLZ = 0.14;
+        armRX = -0.48;
+        armRZ = 0.24;
+        forearmRX = -0.42;
+        forearmRZ = -0.14;
+      } else {
+        torsoRotY = 0.04;
+        headRotY = -0.04;
+        headRotZ = -0.03;
+        armLX = 0.12;
+        armLZ = -0.2;
+        forearmLX = -0.18;
+        forearmLZ = 0.08;
+        armRX = 0.12;
+        armRZ = 0.2;
+        forearmRX = -0.18;
+        forearmRZ = -0.08;
+      }
+    }
 
     switch (auraPose) {
       case 'piccolo_aura': {
@@ -1178,6 +1220,20 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
       haloRef.current.rotation.z = t * 0.55 * motion + seatPhase;
     }
 
+    // Animated Kurumi sweeping twin-tails (Form 0) & flowing loose hair (Form 1)
+    if (kurumiTwinTailLRef.current) {
+      kurumiTwinTailLRef.current.rotation.z = Math.sin(t * 2.1 + seatPhase) * 0.07 * motion;
+      kurumiTwinTailLRef.current.rotation.x = Math.cos(t * 1.6 + seatPhase) * 0.05 * motion;
+    }
+    if (kurumiTwinTailRRef.current) {
+      kurumiTwinTailRRef.current.rotation.z = -Math.sin(t * 2.1 + seatPhase + 0.5) * 0.07 * motion;
+      kurumiTwinTailRRef.current.rotation.x = Math.cos(t * 1.6 + seatPhase + 0.5) * 0.05 * motion;
+    }
+    if (kurumiLooseHairRef.current) {
+      kurumiLooseHairRef.current.rotation.x = 0.06 + Math.sin(t * 1.7 + seatPhase) * 0.045 * motion;
+      kurumiLooseHairRef.current.rotation.z = Math.sin(t * 1.15 + seatPhase) * 0.03 * motion;
+    }
+
     // Rimuru Form 1 Slime Orb / Hu Tao Boo Tao Ghost companion hover
     if (companionRef.current) {
       companionRef.current.position.y =
@@ -1339,17 +1395,17 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
         break;
       case 'kurumi_tokisaki':
         if (characterForm === 0) {
-          effectiveTorsoMat = m.kurumiCrimson;
-          effectiveArmMat = m.obsidianCloth;
-          effectivePantsMat = m.obsidianCloth;
-          effectivePantsDarkMat = m.kurumiCrimson;
-          effectiveBeltMat = m.obsidianCloth;
-        } else {
           effectiveTorsoMat = m.obsidianCloth;
           effectiveArmMat = m.obsidianCloth;
           effectivePantsMat = m.obsidianCloth;
           effectivePantsDarkMat = m.obsidianCloth;
-          effectiveBeltMat = m.kurumiCrimson;
+          effectiveBeltMat = m.kurumiAstralFlame;
+        } else {
+          effectiveTorsoMat = m.whiteCloth;
+          effectiveArmMat = m.obsidianCloth;
+          effectivePantsMat = m.obsidianCloth;
+          effectivePantsDarkMat = m.obsidianCloth;
+          effectiveBeltMat = m.obsidianCloth;
         }
         break;
       case 'rimuru_tempest':
@@ -1449,6 +1505,8 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
   }
 
   const hasHatOverride = hatStyle !== 'none';
+  const effectiveForearmMat =
+    characterSkin === 'kurumi_tokisaki' && characterForm === 1 ? skinMat : effectiveArmMat;
   const skinHasCape = SKIN_WITH_CAPE.has(characterSkin);
   const skinHasBuiltInCloak = SKIN_WITH_BUILT_IN_CLOAK.has(characterSkin);
   const showDefaultScarf = characterSkin === 'none';
@@ -1635,9 +1693,17 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
           <group ref={torsoRef} position={[0, 0.08, 0]}>
             {/* Tunic / Suit */}
             <mesh
-              position={[0, 0.33, 0]}
-              geometry={g.torso}
-              material={effectiveTorsoMat}
+              position={isKurumiChibi ? [0, 0, 0] : [0, 0.33, 0]}
+              geometry={isKurumiChibi && kurumiAssets ? kurumiAssets.geometries.chibiTorso : g.torso}
+              material={
+                isGhost
+                  ? m.ghost
+                  : isKurumiChibi && kurumiAssets
+                    ? characterForm === 0
+                      ? kurumiAssets.materials.astralBodiceMat
+                      : kurumiAssets.materials.casualWhiteLace
+                    : effectiveTorsoMat
+              }
               castShadow={castShadow}
             />
 
@@ -1784,8 +1850,7 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
             )}
 
             {/* Flared / Pleated Anime Skirts & Kimono Bases (clean seated scaling when !isStandingPose) */}
-            {(characterSkin === 'kurumi_tokisaki' ||
-              characterSkin === 'nezuko_kamado' ||
+            {(characterSkin === 'nezuko_kamado' ||
               characterSkin === 'rem' ||
               characterSkin === 'zero_two' ||
               characterSkin === 'hatsune_miku' ||
@@ -1800,23 +1865,17 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 position={skirtPos}
                 scale={skirtScale}
                 geometry={
-                  characterSkin === 'kurumi_tokisaki' && characterForm === 0
+                  characterSkin === 'saber_artoria' ||
+                  characterSkin === 'raiden_shogun' ||
+                  characterSkin === 'nezuko_kamado' ||
+                  characterSkin === 'frieren'
                     ? g.flaredDressSkirt
-                    : characterSkin === 'saber_artoria' ||
-                        characterSkin === 'raiden_shogun' ||
-                        characterSkin === 'nezuko_kamado' ||
-                        characterSkin === 'frieren'
-                      ? g.flaredDressSkirt
-                      : g.pleatedSkirt
+                    : g.pleatedSkirt
                 }
                 material={
                   isGhost
                     ? m.ghost
-                    : characterSkin === 'kurumi_tokisaki'
-                      ? characterForm === 0
-                        ? m.kurumiCrimson
-                        : m.obsidianCloth
-                      : characterSkin === 'nezuko_kamado'
+                    : characterSkin === 'nezuko_kamado'
                         ? m.nezukoPink
                         : characterSkin === 'zero_two'
                           ? m.kurumiCrimson
@@ -1834,49 +1893,203 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
               />
             )}
 
-            {/* Kurumi Tokisaki Form 0 (Tinh Linh) & Form 1 (Thường Phục) */}
-            {characterSkin === 'kurumi_tokisaki' && characterForm === 0 && (
+            {/* Kurumi Tokisaki Nendoroid-Chibi Form 0 (Tinh Linh) & Form 1 (Thường Phục) */}
+            {isKurumiChibi && kurumiAssets && characterForm === 0 && (
               <>
+                {/* Black gothic neck choker */}
                 <mesh
-                  position={skirtPos}
-                  scale={[skirtScale[0] * 1.05, skirtScale[1] * 0.55, skirtScale[2] * 1.05]}
-                  geometry={g.flaredDressSkirt}
-                  material={isGhost ? m.ghost : m.obsidianCloth}
+                  position={[0, 0.66, 0]}
+                  geometry={g.kurumiChoker}
+                  material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
                 />
-                {/* Zafkiel golden clock halo behind back */}
-                <group ref={haloRef} position={[0, 0.52, -0.32]}>
+                {/* Ruffled black bust bodice + crimson trim */}
+                <mesh
+                  position={[0, 0.54, 0]}
+                  scale={[0.88, 0.85, 0.88]}
+                  geometry={g.kurumiBustRuffle}
+                  material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                  castShadow={castShadow}
+                />
+                <mesh
+                  position={[0, 0.505, 0]}
+                  scale={[0.9, 0.4, 0.9]}
+                  geometry={g.kurumiBustRuffle}
+                  material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                />
+                {/* Front crimson-and-black waist bow */}
+                <group position={[0, 0.16, 0.21]}>
                   <mesh
-                    geometry={g.haloRing}
-                    material={isGhost ? m.ghost : m.kurumiClockGold}
+                    position={[-0.08, 0, 0]}
+                    rotation={[0, 0, -Math.PI / 2 - 0.1]}
+                    scale={[0.95, 1.1, 0.6]}
+                    geometry={g.kurumiBowWing}
+                    material={isGhost ? m.ghost : m.kurumiAstralFlame}
                   />
                   <mesh
-                    position={[0, 0.14, 0.01]}
+                    position={[0.08, 0, 0]}
+                    rotation={[0, 0, Math.PI / 2 + 0.1]}
+                    scale={[0.95, 1.1, 0.6]}
+                    geometry={g.kurumiBowWing}
+                    material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                  />
+                  <mesh
+                    position={[0, 0, 0.02]}
+                    scale={[0.65, 0.65, 0.65]}
+                    geometry={g.kurumiRuffleDot}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                  />
+                  <mesh
+                    position={[-0.045, -0.1, 0.005]}
+                    rotation={[0, 0, 0.18]}
+                    scale={[0.75, 0.8, 1]}
+                    geometry={g.kurumiRibbonTail}
+                    material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                  />
+                  <mesh
+                    position={[0.045, -0.1, 0.005]}
+                    rotation={[0, 0, -0.18]}
+                    scale={[0.75, 0.8, 1]}
+                    geometry={g.kurumiRibbonTail}
+                    material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                  />
+                </group>
+                {/* Bell-flared painted flame-zigzag Astral Dress skirt + gothic overskirt */}
+                <group position={skirtPos} scale={skirtScale}>
+                  <mesh
+                    geometry={kurumiAssets.geometries.astralSkirtBell}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.astralSkirtMat}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, 0.02, 0]}
+                    geometry={kurumiAssets.geometries.astralOverskirt}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0.31, -0.02, 0.15]}
+                    rotation={[0, 0.5, 0]}
+                    geometry={g.goldChainLink}
+                    material={isGhost ? m.ghost : m.steelMetal}
+                  />
+                  <mesh
+                    geometry={kurumiAssets.geometries.petticoatRuffle}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                  />
+                </group>
+                {/* Ornate 12-Roman-Numeral Zafkiel Golden Clock Halo behind back */}
+                <group ref={haloRef} position={[0, 0.56, -0.36]}>
+                  <mesh
+                    geometry={kurumiAssets.geometries.zafkielHaloDisc}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.zafkielHaloMat}
+                  />
+                  <mesh
+                    position={[0, 0.16, 0.015]}
                     geometry={g.haloClockHand}
                     material={isGhost ? m.ghost : m.kurumiClockGold}
                   />
                   <mesh
-                    position={[0.1, -0.05, 0.01]}
+                    position={[0.11, -0.06, 0.015]}
                     rotation={[0, 0, -1.1]}
-                    scale={[0.8, 0.7, 1]}
+                    scale={[0.8, 0.72, 1]}
                     geometry={g.haloClockHand}
                     material={isGhost ? m.ghost : m.kurumiClockGold}
                   />
                 </group>
               </>
             )}
-            {characterSkin === 'kurumi_tokisaki' && characterForm === 1 && (
+            {isKurumiChibi && kurumiAssets && characterForm === 1 && (
               <>
+                {/* Crisp white Peter-Pan collar + vertical ruffled blouse placket */}
                 <mesh
-                  position={[0, 0.44, 0.18]}
-                  scale={[0.7, 0.9, 0.6]}
-                  geometry={g.hairParted}
-                  material={isGhost ? m.ghost : m.whiteCloth}
+                  position={[0, 0.61, 0.01]}
+                  scale={[0.78, 0.6, 0.78]}
+                  geometry={g.kurumiBustRuffle}
+                  material={isGhost ? m.ghost : kurumiAssets.materials.casualWhiteLace}
                 />
+                {/* Oversized pleated black neck bow + sculpted 3D crimson rose brooch */}
+                <group position={[0, 0.5, 0.215]}>
+                  <mesh
+                    position={[-0.1, 0, 0]}
+                    rotation={[0, 0, -Math.PI / 2 - 0.14]}
+                    scale={[1.25, 1.35, 0.65]}
+                    geometry={g.kurumiBowWing}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0.1, 0, 0]}
+                    rotation={[0, 0, Math.PI / 2 + 0.14]}
+                    scale={[1.25, 1.35, 0.65]}
+                    geometry={g.kurumiBowWing}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[-0.055, -0.1, 0.005]}
+                    rotation={[0, 0, 0.16]}
+                    geometry={g.kurumiRibbonTail}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                  />
+                  <mesh
+                    position={[0.055, -0.1, 0.005]}
+                    rotation={[0, 0, -0.16]}
+                    geometry={g.kurumiRibbonTail}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                  />
+                  {/* Multi-layered sculpted crimson rose brooch */}
+                  <group position={[0, 0, 0.032]} rotation={[Math.PI / 2, 0, 0]}>
+                    <mesh
+                      geometry={kurumiAssets.geometries.roseCupOuter}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.roseVelvetOuter}
+                    />
+                    <mesh
+                      geometry={kurumiAssets.geometries.roseCupMid}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.roseVelvetInner}
+                    />
+                    <mesh
+                      position={[0, 0.036, 0]}
+                      geometry={kurumiAssets.geometries.roseBudCore}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.roseVelvetInner}
+                    />
+                  </group>
+                </group>
+                {/* High-waisted black corset with 6 gleaming gold buttons */}
                 <mesh
-                  position={[0, 0.52, 0.25]}
-                  geometry={g.hairRibbon}
-                  material={isGhost ? m.ghost : m.kurumiCrimson}
+                  position={[0, 0.21, 0]}
+                  scale={[0.74, 1.0, 0.74]}
+                  geometry={g.kurumiCorsetBand}
+                  material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                  castShadow={castShadow}
                 />
+                {[0.28, 0.21, 0.14].map((by, rowIdx) => (
+                  <group key={`kurumi-corset-row-${rowIdx}`}>
+                    <mesh
+                      position={[-0.06, by, 0.215]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={g.kurumiCorsetButton}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunBrassGold}
+                    />
+                    <mesh
+                      position={[0.06, by, 0.215]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={g.kurumiCorsetButton}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunBrassGold}
+                    />
+                  </group>
+                ))}
+                {/* Bell-shaped black Gothic Lolita skirt with crisp white scalloped lace petticoat */}
+                <group position={skirtPos} scale={skirtScale}>
+                  <mesh
+                    geometry={kurumiAssets.geometries.casualSkirtBell}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.casualSkirtMat}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    geometry={kurumiAssets.geometries.petticoatRuffle}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.casualWhiteLace}
+                  />
+                </group>
               </>
             )}
 
@@ -2368,13 +2581,45 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 material={effectiveArmMat}
                 castShadow={castShadow}
               />
+              {characterSkin === 'kurumi_tokisaki' && characterForm === 1 && (
+                <>
+                  <mesh
+                    position={[0, -0.09, 0]}
+                    geometry={g.kurumiPuffSleeve}
+                    material={isGhost ? m.ghost : m.obsidianCloth}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, -0.21, 0]}
+                    scale={[0.46, 0.48, 0.46]}
+                    geometry={g.kurumiBustRuffle}
+                    material={isGhost ? m.ghost : m.whiteCloth}
+                  />
+                </>
+              )}
               <group ref={leftForearmGroupRef} position={[0, -0.3, 0]}>
                 <mesh
                   position={[0, -0.16, 0]}
                   geometry={g.forearm}
-                  material={effectiveArmMat}
+                  material={effectiveForearmMat}
                   castShadow={castShadow}
                 />
+                {characterSkin === 'kurumi_tokisaki' && characterForm === 0 && (
+                  <>
+                    <mesh
+                      position={[0, -0.24, 0]}
+                      scale={[0.48, 0.65, 0.48]}
+                      geometry={g.kurumiBustRuffle}
+                      material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                    />
+                    <mesh
+                      position={[0, -0.32, -0.06]}
+                      scale={[0.55, 0.55, 1]}
+                      geometry={g.kurumiRibbonTail}
+                      material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                    />
+                  </>
+                )}
                 {characterSkin === 'gohan' && (
                   <mesh
                     position={[0, -0.25, 0]}
@@ -2389,7 +2634,35 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                   material={skinMat}
                   castShadow={castShadow}
                 />
-                {/* Left-hand weapon for Yor Forger */}
+                {/* Left-hand weapons: Kurumi Antique Flintlock Pistol (Form 0) & Yor Forger Stiletto */}
+                {isKurumiChibi && kurumiAssets && characterForm === 0 && (
+                  <group position={[0, -0.35, 0.15]}>
+                    <mesh
+                      geometry={kurumiAssets.geometries.flintlockStock}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunWoodDark}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.025, 0.18]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={kurumiAssets.geometries.flintlockBarrel}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunBrassGold}
+                      castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.025, 0.35]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={kurumiAssets.geometries.flintlockMuzzle}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunBrassGold}
+                    />
+                    <mesh
+                      position={[0, 0.05, 0.02]}
+                      rotation={[-0.3, 0, 0]}
+                      geometry={kurumiAssets.geometries.flintlockHammer}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunBrassGold}
+                    />
+                  </group>
+                )}
                 {characterSkin === 'yor_forger' && (
                   <mesh
                     position={[0, -0.38, 0.14]}
@@ -2410,13 +2683,45 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 material={effectiveArmMat}
                 castShadow={castShadow}
               />
+              {characterSkin === 'kurumi_tokisaki' && characterForm === 1 && (
+                <>
+                  <mesh
+                    position={[0, -0.09, 0]}
+                    geometry={g.kurumiPuffSleeve}
+                    material={isGhost ? m.ghost : m.obsidianCloth}
+                    castShadow={castShadow}
+                  />
+                  <mesh
+                    position={[0, -0.21, 0]}
+                    scale={[0.46, 0.48, 0.46]}
+                    geometry={g.kurumiBustRuffle}
+                    material={isGhost ? m.ghost : m.whiteCloth}
+                  />
+                </>
+              )}
               <group ref={rightForearmGroupRef} position={[0, -0.3, 0]}>
                 <mesh
                   position={[0, -0.16, 0]}
                   geometry={g.forearm}
-                  material={effectiveArmMat}
+                  material={effectiveForearmMat}
                   castShadow={castShadow}
                 />
+                {characterSkin === 'kurumi_tokisaki' && characterForm === 0 && (
+                  <>
+                    <mesh
+                      position={[0, -0.24, 0]}
+                      scale={[0.48, 0.65, 0.48]}
+                      geometry={g.kurumiBustRuffle}
+                      material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                    />
+                    <mesh
+                      position={[0, -0.32, -0.06]}
+                      scale={[0.55, 0.55, 1]}
+                      geometry={g.kurumiRibbonTail}
+                      material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                    />
+                  </>
+                )}
                 {characterSkin === 'gohan' && (
                   <mesh
                     position={[0, -0.25, 0]}
@@ -2432,19 +2737,38 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                   castShadow={castShadow}
                 />
                 {/* Right-hand weapons / staffs */}
-                {characterSkin === 'kurumi_tokisaki' && characterForm === 0 && (
-                  <group position={[0, -0.36, 0.14]}>
+                {isKurumiChibi && kurumiAssets && characterForm === 0 && (
+                  <group position={[0, -0.35, 0.24]}>
+                    {/* Long Antique Zafkiel Musket */}
                     <mesh
-                      geometry={g.flintlockBody}
-                      material={isGhost ? m.ghost : m.obsidianCloth}
+                      geometry={kurumiAssets.geometries.musketStock}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunWoodDark}
                       castShadow={castShadow}
                     />
                     <mesh
-                      position={[0, 0.025, 0.16]}
+                      position={[0, 0.028, 0.32]}
                       rotation={[Math.PI / 2, 0, 0]}
-                      geometry={g.flintlockBarrel}
-                      material={isGhost ? m.ghost : m.kurumiClockGold}
+                      geometry={kurumiAssets.geometries.musketBarrel}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunBrassGold}
                       castShadow={castShadow}
+                    />
+                    <mesh
+                      position={[0, 0.028, 0.72]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={kurumiAssets.geometries.musketMuzzle}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunBrassGold}
+                    />
+                    <mesh
+                      position={[0, 0.028, 0.18]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={kurumiAssets.geometries.musketBand}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunBrassGold}
+                    />
+                    <mesh
+                      position={[0, 0.028, 0.45]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={kurumiAssets.geometries.musketBand}
+                      material={isGhost ? m.ghost : kurumiAssets.materials.gunBrassGold}
                     />
                   </group>
                 )}
@@ -2594,14 +2918,56 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
 
             {/* Head, Face, Skin Headgear & Hat */}
             <group ref={headRef} position={[0, 0.93, 0.01]}>
-              <mesh
-                geometry={g.head}
-                material={skinMat}
-                castShadow={castShadow}
-              />
+              {isKurumiChibi && kurumiAssets ? (
+                <>
+                  {/* Smooth Nendoroid-Chibi Anime Head + Painted High-Res Anime Face Patch */}
+                  <mesh
+                    scale={[1.02, 0.98, 0.95]}
+                    geometry={kurumiAssets.geometries.headBase}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.skinSmooth}
+                    castShadow={castShadow}
+                  />
+                  {!isGhost && (
+                    <mesh
+                      position={[0, -0.01, -0.005]}
+                      geometry={kurumiAssets.geometries.facePatch}
+                      material={
+                        characterForm === 0
+                          ? kurumiAssets.materials.faceSpiritMat
+                          : kurumiAssets.materials.faceCasualMat
+                      }
+                    />
+                  )}
+                  {/* Form 1: 3D White Medical Eyepatch Straps wrapping cleanly around the back of the rounded head */}
+                  {characterForm === 1 && !isGhost && (
+                    <>
+                      <mesh
+                        position={[0, 0.045, -0.005]}
+                        rotation={[Math.PI / 2, 0, 0]}
+                        scale={[1.09, 1.04, 1.0]}
+                        geometry={g.kurumiEyepatchStrap}
+                        material={kurumiAssets.materials.eyepatchWhite}
+                      />
+                      <mesh
+                        position={[0, -0.025, -0.005]}
+                        rotation={[Math.PI / 2 - 0.18, 0.04, -0.18]}
+                        scale={[1.08, 1.03, 1.0]}
+                        geometry={g.kurumiEyepatchStrap}
+                        material={kurumiAssets.materials.eyepatchWhite}
+                      />
+                    </>
+                  )}
+                </>
+              ) : (
+                <mesh
+                  geometry={g.head}
+                  material={skinMat}
+                  castShadow={castShadow}
+                />
+              )}
 
-              {/* Expressive Eyes (suppressed to ghost material when isGhost === true) */}
-              {isWerewolfAlly && !isGhost ? (
+              {/* Expressive Eyes (suppressed on Kurumi Chibi which uses painted CanvasTexture facePatch) */}
+              {isKurumiChibi ? null : isWerewolfAlly && !isGhost ? (
                 <>
                   <mesh
                     position={[-0.095, 0.02, 0.215]}
@@ -2757,47 +3123,100 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
               ) : characterSkin === 'kurumi_tokisaki' ? (
                 characterForm === 0 ? (
                   <>
-                    {/* Golden clock eye on left, crimson eye on right */}
+                    {/* Right eye (viewer's left, -X): deep crimson ruby eye */}
                     <mesh
                       position={[-0.095, 0.02, 0.214]}
+                      geometry={g.eyeSclera}
+                      material={isGhost ? m.ghost : m.sharinganEye}
+                    />
+                    <mesh
+                      position={[-0.095, 0.02, 0.22]}
+                      geometry={g.eyePupil}
+                      material={isGhost ? m.ghost : m.eyePupil}
+                    />
+                    {/* Left eye (viewer's right, +X): luminous golden Zafkiel clock eye */}
+                    <mesh
+                      position={[0.095, 0.02, 0.214]}
                       geometry={g.eyeSclera}
                       material={isGhost ? m.ghost : m.kurumiClockGold}
                     />
                     <mesh
-                      position={[-0.095, 0.02, 0.22]}
-                      scale={[0.6, 0.85, 1]}
-                      geometry={g.eyePupil}
+                      position={[0.095, 0.02, 0.223]}
+                      geometry={g.kurumiClockPupil}
                       material={isGhost ? m.ghost : m.eyePupil}
                     />
                     <mesh
-                      position={[0.095, 0.02, 0.214]}
-                      geometry={g.eyeSclera}
-                      material={isGhost ? m.ghost : m.sharinganEye}
-                    />
-                    <mesh
-                      position={[0.095, 0.02, 0.22]}
+                      position={[0.095, 0.024, 0.224]}
+                      scale={[0.35, 0.78, 1]}
                       geometry={g.eyePupil}
                       material={isGhost ? m.ghost : m.eyePupil}
                     />
+                    {/* Mischievous playful Spirit smirk */}
+                    {!isGhost && (
+                      <mesh
+                        position={[0, -0.105, 0.216]}
+                        rotation={[0, 0, 0.06]}
+                        scale={[0.75, 0.6, 0.8]}
+                        geometry={g.eyebrow}
+                        material={m.eyePupil}
+                      />
+                    )}
                   </>
                 ) : (
                   <>
-                    {/* Form 1: Gothic eyepatch over left eye, crimson right eye */}
+                    {/* Form 1: Cute curved winking right eye (viewer's left, -X) */}
                     <mesh
-                      position={[-0.095, 0.02, 0.218]}
-                      geometry={g.eyepatch}
-                      material={isGhost ? m.ghost : m.obsidianCloth}
-                    />
-                    <mesh
-                      position={[0.095, 0.02, 0.214]}
-                      geometry={g.eyeSclera}
-                      material={isGhost ? m.ghost : m.sharinganEye}
-                    />
-                    <mesh
-                      position={[0.095, 0.02, 0.22]}
-                      geometry={g.eyePupil}
+                      position={[-0.095, 0.024, 0.218]}
+                      rotation={[0, 0, 0.14]}
+                      scale={[1.05, 0.75, 1]}
+                      geometry={g.eyeSlit}
                       material={isGhost ? m.ghost : m.eyePupil}
                     />
+                    <mesh
+                      position={[-0.132, 0.016, 0.218]}
+                      rotation={[0, 0, -0.28]}
+                      scale={[0.45, 0.65, 1]}
+                      geometry={g.eyeSlit}
+                      material={isGhost ? m.ghost : m.eyePupil}
+                    />
+                    {/* White medical eyepatch over left eye (viewer's right, +X) with criss-cross white straps */}
+                    <mesh
+                      position={[0.095, 0.022, 0.219]}
+                      geometry={g.kurumiEyepatchGauze}
+                      material={isGhost ? m.ghost : m.kurumiEyepatchWhite}
+                    />
+                    <mesh
+                      position={[0.095, 0.022, 0.222]}
+                      scale={[0.78, 0.72, 1.12]}
+                      geometry={g.kurumiEyepatchGauze}
+                      material={isGhost ? m.ghost : m.whiteCloth}
+                    />
+                    <mesh
+                      position={[0, 0.068, 0]}
+                      rotation={[Math.PI / 2, 0, 0]}
+                      geometry={g.kurumiEyepatchStrap}
+                      material={isGhost ? m.ghost : m.kurumiEyepatchWhite}
+                    />
+                    <mesh
+                      position={[0, -0.005, 0]}
+                      rotation={[Math.PI / 2 - 0.25, 0.05, -0.22]}
+                      geometry={g.kurumiEyepatchStrap}
+                      material={isGhost ? m.ghost : m.kurumiEyepatchWhite}
+                    />
+                    {/* Signature chocolate Pocky stick in mouth */}
+                    {!isGhost && (
+                      <group position={[0, -0.092, 0.27]} rotation={[Math.PI / 2 + 0.16, 0, 0]}>
+                        <mesh
+                          geometry={g.kurumiPockyStick}
+                          material={m.kurumiPockyChoco}
+                        />
+                        <mesh
+                          position={[0, 0.072, 0]}
+                          geometry={g.kurumiPockyTip}
+                          material={m.kurumiPockyBiscuit}
+                        />
+                      </group>
+                    )}
                   </>
                 )
               ) : characterSkin === 'rimuru_tempest' ? (
@@ -3077,8 +3496,8 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 </>
               )}
 
-              {/* Eyebrows (hidden under Gojo blindfold) */}
-              {characterSkin !== 'gojo' && (
+              {/* Eyebrows (hidden under Gojo blindfold and Kurumi Chibi painted face) */}
+              {characterSkin !== 'gojo' && !isKurumiChibi && (
                 <>
                   <mesh
                     position={[-0.095, 0.085, 0.216]}
@@ -3111,10 +3530,11 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                 </>
               )}
 
-              {/* Cute Tsundere Blush Cheek Bars (hidden when ghost or Batman cowl) */}
+              {/* Cute Blush Cheek Bars (Tsundere Stomp only; Kurumi Chibi has painted blush) */}
               {auraEmote === 'tsundere_stomp' &&
                 !isGhost &&
-                characterSkin !== 'batman' && (
+                characterSkin !== 'batman' &&
+                !isKurumiChibi && (
                   <>
                     <mesh
                       position={[-0.118, -0.042, 0.215]}
@@ -3129,12 +3549,14 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
                   </>
                 )}
 
-              {/* Low-poly Nose */}
-              <mesh
-                position={[0, -0.04, 0.22]}
-                geometry={g.nose}
-                material={noseMat}
-              />
+              {/* Low-poly Nose (suppressed on Kurumi Chibi painted face) */}
+              {!isKurumiChibi && (
+                <mesh
+                  position={[0, -0.04, 0.22]}
+                  geometry={g.nose}
+                  material={noseMat}
+                />
+              )}
 
               {/* Piccolo Pointed Namekian Ears (always kept even with Hat) */}
               {characterSkin === 'piccolo' && (
@@ -3432,76 +3854,207 @@ const ClassicCharacterRigInner: React.FC<ClassicCharacterRigProps> = ({
               )}
 
               {/* 14 Anime Female / Dual-Form Hair & Headgear */}
-              {!hasHatOverride && characterSkin === 'kurumi_tokisaki' && (
+              {!hasHatOverride && isKurumiChibi && kurumiAssets && (
                 <group>
+                  {/* Smooth enveloping glossy jet-black anime hair cap + wispy curved bangs + hime sidelocks */}
                   <mesh
-                    position={[0, 0.21, -0.01]}
-                    geometry={g.hairTop}
-                    material={isGhost ? m.ghost : m.ravenHair}
+                    position={[0, 0.02, -0.025]}
+                    rotation={[-0.22, 0, 0]}
+                    geometry={kurumiAssets.geometries.hairCap}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
                     castShadow={castShadow}
                   />
                   <mesh
-                    position={[0, 0.04, -0.2]}
-                    geometry={g.hairBack}
-                    material={isGhost ? m.ghost : m.ravenHair}
-                    castShadow={castShadow}
+                    geometry={kurumiAssets.geometries.bangCenter}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                  />
+                  <mesh
+                    geometry={kurumiAssets.geometries.bangLeft}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                  />
+                  <mesh
+                    geometry={kurumiAssets.geometries.bangRight}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                  />
+                  <mesh
+                    geometry={kurumiAssets.geometries.bangOuterL}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                  />
+                  <mesh
+                    geometry={kurumiAssets.geometries.bangOuterR}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                  />
+                  <mesh
+                    geometry={kurumiAssets.geometries.sideLockL}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                  />
+                  <mesh
+                    geometry={kurumiAssets.geometries.sideLockR}
+                    material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
                   />
                   {characterForm === 0 ? (
                     <>
-                      {/* Asymmetrical twin-tails + bangs covering right eye */}
+                      {/* Form 0: Sweeping animated twin-tails cascading outward & downward */}
+                      <group ref={kurumiTwinTailLRef} position={[-0.24, 0.14, -0.05]}>
+                        <mesh
+                          geometry={kurumiAssets.geometries.twinTailMainL}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.twinTailSecondaryL}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.twinTailWispL}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                        />
+                      </group>
+                      <group ref={kurumiTwinTailRRef} position={[0.24, 0.14, -0.05]}>
+                        <mesh
+                          geometry={kurumiAssets.geometries.twinTailMainR}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.twinTailSecondaryR}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.twinTailWispR}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                        />
+                      </group>
+                      {/* Iconic crimson-orange ruffled gothic headdress + black lattice + flowing side ribbons */}
                       <mesh
-                        position={[0.1, 0.1, 0.21]}
-                        rotation={[0.15, 0, -0.18]}
-                        geometry={g.hairParted}
-                        material={isGhost ? m.ghost : m.ravenHair}
-                      />
-                      <mesh
-                        position={[-0.28, -0.1, -0.08]}
-                        rotation={[0.1, 0, 0.22]}
-                        geometry={g.twinTailLong}
-                        material={isGhost ? m.ghost : m.ravenHair}
+                        position={[0, 0.08, 0.03]}
+                        geometry={kurumiAssets.geometries.headdressArch}
+                        material={isGhost ? m.ghost : m.kurumiAstralFlame}
                         castShadow={castShadow}
                       />
                       <mesh
-                        position={[0.26, 0.05, -0.08]}
-                        rotation={[0.1, 0, -0.22]}
-                        geometry={g.twinTailShort}
-                        material={isGhost ? m.ghost : m.ravenHair}
-                        castShadow={castShadow}
+                        position={[0, 0.088, 0.042]}
+                        geometry={kurumiAssets.geometries.headdressLattice}
+                        material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
                       />
-                      <mesh
-                        position={[-0.24, 0.16, -0.06]}
-                        geometry={g.hairRibbon}
-                        material={isGhost ? m.ghost : m.kurumiCrimson}
-                      />
+                      {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((idx) => {
+                        const a = 0.12 * Math.PI + (idx / 8) * 0.76 * Math.PI;
+                        return (
+                          <mesh
+                            key={`kurumi-hd-ruffle-${idx}`}
+                            position={[Math.cos(a) * 0.295, 0.08 + Math.sin(a) * 0.295, 0.025]}
+                            scale={[0.85, 0.85, 0.85]}
+                            geometry={g.kurumiRuffleDot}
+                            material={isGhost ? m.ghost : m.kurumiAstralOrange}
+                          />
+                        );
+                      })}
+                      {/* Twin side crimson bows & sweeping curved ribbon tails */}
+                      <group position={[-0.26, 0.13, 0.02]}>
+                        <mesh
+                          rotation={[0, 0, -0.55]}
+                          scale={[0.75, 0.82, 0.6]}
+                          geometry={g.kurumiBowWing}
+                          material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.headdressRibbonL}
+                          material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                        />
+                      </group>
+                      <group position={[0.26, 0.13, 0.02]}>
+                        <mesh
+                          rotation={[0, 0, 0.55]}
+                          scale={[0.75, 0.82, 0.6]}
+                          geometry={g.kurumiBowWing}
+                          material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.headdressRibbonR}
+                          material={isGhost ? m.ghost : m.kurumiAstralFlame}
+                        />
+                      </group>
                     </>
                   ) : (
                     <>
-                      {/* Form 1: Neat symmetrical twin-tails with crimson ribbons */}
-                      <mesh
-                        position={[-0.26, 0.05, -0.08]}
-                        rotation={[0.1, 0, 0.22]}
-                        geometry={g.twinTailShort}
-                        material={isGhost ? m.ghost : m.ravenHair}
-                        castShadow={castShadow}
-                      />
-                      <mesh
-                        position={[0.26, 0.05, -0.08]}
-                        rotation={[0.1, 0, -0.22]}
-                        geometry={g.twinTailShort}
-                        material={isGhost ? m.ghost : m.ravenHair}
-                        castShadow={castShadow}
-                      />
-                      <mesh
-                        position={[-0.23, 0.16, -0.06]}
-                        geometry={g.hairRibbon}
-                        material={isGhost ? m.ghost : m.kurumiCrimson}
-                      />
-                      <mesh
-                        position={[0.23, 0.16, -0.06]}
-                        geometry={g.hairRibbon}
-                        material={isGhost ? m.ghost : m.kurumiCrimson}
-                      />
+                      {/* Form 1: Silky long flowing loose straight jet-black hair (no twin-tails) */}
+                      <group ref={kurumiLooseHairRef} position={[0, 0.06, -0.02]}>
+                        <mesh
+                          geometry={kurumiAssets.geometries.looseHairCurtain}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.looseHairLock0}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.looseHairLock1}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.looseHairLock2}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.looseHairLock3}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.looseHairLock4}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.hairGlossy}
+                          castShadow={castShadow}
+                        />
+                      </group>
+                      {/* 3 Sculpted Multi-Petal Crimson Roses & Black Ribbon Hairpiece on viewer's right (+X) */}
+                      {(
+                        [
+                          { pos: [0.175, 0.225, 0.08], rot: [0.4, 0.2, -0.55], sc: 1.15 },
+                          { pos: [0.24, 0.165, 0.07], rot: [0.35, 0.25, -0.95], sc: 1.0 },
+                          { pos: [0.265, 0.095, 0.055], rot: [0.3, 0.25, -1.2], sc: 0.82 },
+                        ] as const
+                      ).map((rose, idx) => (
+                        <group
+                          key={`kurumi-hair-rose-${idx}`}
+                          position={[rose.pos[0], rose.pos[1], rose.pos[2]]}
+                          rotation={[rose.rot[0], rose.rot[1], rose.rot[2]]}
+                          scale={[rose.sc, rose.sc, rose.sc]}
+                        >
+                          <mesh
+                            geometry={kurumiAssets.geometries.roseCupOuter}
+                            material={isGhost ? m.ghost : kurumiAssets.materials.roseVelvetOuter}
+                            castShadow={castShadow}
+                          />
+                          <mesh
+                            geometry={kurumiAssets.geometries.roseCupMid}
+                            material={isGhost ? m.ghost : kurumiAssets.materials.roseVelvetInner}
+                          />
+                          <mesh
+                            position={[0, 0.036, 0]}
+                            geometry={kurumiAssets.geometries.roseBudCore}
+                            material={isGhost ? m.ghost : kurumiAssets.materials.roseVelvetInner}
+                          />
+                        </group>
+                      ))}
+                      {/* Flowing black ribbon bow & curved tails beneath the roses */}
+                      <group position={[0.265, 0.035, 0.03]}>
+                        <mesh
+                          rotation={[0, 0, -0.5]}
+                          scale={[0.85, 0.9, 0.6]}
+                          geometry={g.kurumiBowWing}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                        />
+                        <mesh
+                          geometry={kurumiAssets.geometries.headdressRibbonR}
+                          material={isGhost ? m.ghost : kurumiAssets.materials.astralBlackVelvet}
+                        />
+                      </group>
                     </>
                   )}
                 </group>

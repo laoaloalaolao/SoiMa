@@ -210,7 +210,8 @@ const PreviewStage: React.FC<PreviewStageProps> = React.memo(
       (characterModel === 'classic' || characterSkin !== 'none') &&
       auraPose === 'none' &&
       auraEmote === 'none' &&
-      !isSlimeForm;
+      !isSlimeForm &&
+      characterSkin !== 'kurumi_tokisaki';
 
     return (
       <group position={[0, -0.9, 0]}>

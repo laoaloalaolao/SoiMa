@@ -8,6 +8,7 @@ import type {
   CharacterSkinId,
 } from '../../types/game';
 import { useSceneAssets } from './sceneAssets';
+import { useKurumiAssets } from './kurumiAssets';
 
 export interface AuraEffects3DProps {
   characterSkin?: CharacterSkinId;
@@ -121,6 +122,7 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
   bodyOffsetY = 0,
 }) => {
   const assets = useSceneAssets();
+  const kurumiAssets = useKurumiAssets(characterSkin === 'kurumi_tokisaki');
 
   const skinOuterRingRef = useRef<THREE.Mesh>(null);
   const skinInnerRingRef = useRef<THREE.Mesh>(null);
@@ -136,6 +138,9 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
   const domainPillarRef = useRef<THREE.Group>(null);
   const formShiftBurstRef = useRef<THREE.Mesh>(null);
   const formShiftRing2Ref = useRef<THREE.Mesh>(null);
+  const kurumiClockSigilRef = useRef<THREE.Mesh>(null);
+  const kurumiShadowVeilRef = useRef<THREE.Mesh>(null);
+  const kurumiPetalsGroupRef = useRef<THREE.Group>(null);
 
   const prevSkinRef = useRef<CharacterSkinId>(characterSkin);
   const prevFormRef = useRef<CharacterFormIndex>(characterForm);
@@ -252,11 +257,12 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
     clockTimeRef.current = t;
     const motion = reducedMotion ? 0.2 : 1;
 
-    // Form-shift 1.0s expanding burst flash
+    // Form-shift expanding burst flash (1.15s cinematic Zafkiel Clock + Shadow Mist + Rose Petals for Kurumi; 1.0s for others)
+    const burstDuration = characterSkin === 'kurumi_tokisaki' ? 1.15 : 1.0;
     if (formBurstStartRef.current !== null) {
       const elapsed = t - formBurstStartRef.current;
-      if (elapsed >= 0 && elapsed < 1.0 && !isGhost) {
-        const progress = elapsed / 1.0;
+      if (elapsed >= 0 && elapsed < burstDuration && !isGhost) {
+        const progress = elapsed / burstDuration;
         const eased = 1 - Math.pow(1 - progress, 2);
         if (formShiftBurstRef.current) {
           formShiftBurstRef.current.visible = true;
@@ -271,15 +277,64 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
           formShiftRing2Ref.current.rotation.z = -elapsed * 3.2;
         }
         formBurstMat.opacity = (1 - progress) * 0.88;
+
+        // Kurumi cinematic Zafkiel Clock Sigil + Swirling Shadow Mist + 12 Rose Petals
+        if (characterSkin === 'kurumi_tokisaki' && kurumiAssets) {
+          if (kurumiClockSigilRef.current) {
+            kurumiClockSigilRef.current.visible = true;
+            const cs = 0.35 + eased * 1.3;
+            kurumiClockSigilRef.current.scale.set(cs, cs, 1);
+            kurumiClockSigilRef.current.rotation.z = elapsed * 2.8;
+            kurumiAssets.materials.zafkielGroundMat.opacity =
+              progress < 0.72 ? 0.92 : ((1 - progress) / 0.28) * 0.92;
+          }
+          if (kurumiShadowVeilRef.current) {
+            kurumiShadowVeilRef.current.visible = progress < 0.92;
+            const vs = 0.7 + eased * 0.65;
+            kurumiShadowVeilRef.current.scale.set(vs, 0.85 + progress * 0.35, vs);
+            kurumiShadowVeilRef.current.position.y = 0.25 + progress * 0.7;
+            kurumiShadowVeilRef.current.rotation.y = elapsed * 5.2;
+            const mistEnv =
+              progress < 0.35
+                ? (progress / 0.35) * 0.46
+                : Math.max(0, (1 - (progress - 0.35) / 0.57) * 0.46);
+            kurumiAssets.materials.shadowMistMat.opacity = mistEnv;
+          }
+          if (kurumiPetalsGroupRef.current) {
+            kurumiPetalsGroupRef.current.visible = true;
+            const children = kurumiPetalsGroupRef.current.children;
+            for (let i = 0; i < children.length; i++) {
+              const child = children[i];
+              const baseAngle = (i / children.length) * Math.PI * 2;
+              const angle = baseAngle + elapsed * 3.6;
+              const rad = 0.38 + eased * 0.62 + (i % 3) * 0.1;
+              const py = 0.08 + progress * 1.85 + ((i % 4) * 0.14);
+              child.position.set(Math.cos(angle) * rad, py, Math.sin(angle) * rad);
+              child.rotation.set(elapsed * 4 + i, angle, elapsed * 3.1 + i * 0.7);
+              const ps = (1 - progress * 0.55) * (0.85 + (i % 2) * 0.3);
+              child.scale.set(ps, ps, ps);
+            }
+          }
+        }
       } else {
         formBurstStartRef.current = null;
         if (formShiftBurstRef.current) formShiftBurstRef.current.visible = false;
         if (formShiftRing2Ref.current) formShiftRing2Ref.current.visible = false;
+        if (kurumiClockSigilRef.current) kurumiClockSigilRef.current.visible = false;
+        if (kurumiShadowVeilRef.current) kurumiShadowVeilRef.current.visible = false;
+        if (kurumiPetalsGroupRef.current) kurumiPetalsGroupRef.current.visible = false;
         formBurstMat.opacity = 0;
+        if (kurumiAssets) {
+          kurumiAssets.materials.zafkielGroundMat.opacity = 0;
+          kurumiAssets.materials.shadowMistMat.opacity = 0;
+        }
       }
     } else {
       if (formShiftBurstRef.current) formShiftBurstRef.current.visible = false;
       if (formShiftRing2Ref.current) formShiftRing2Ref.current.visible = false;
+      if (kurumiClockSigilRef.current) kurumiClockSigilRef.current.visible = false;
+      if (kurumiShadowVeilRef.current) kurumiShadowVeilRef.current.visible = false;
+      if (kurumiPetalsGroupRef.current) kurumiPetalsGroupRef.current.visible = false;
     }
 
     if (skinOuterRingRef.current) {
@@ -633,6 +688,34 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
           geometry={g.auraSigilHex}
           material={formBurstMat}
         />
+        {characterSkin === 'kurumi_tokisaki' && kurumiAssets && (
+          <>
+            <mesh
+              ref={kurumiClockSigilRef}
+              visible={false}
+              position={[0, 0.02, 0]}
+              rotation={[-Math.PI / 2, 0, 0]}
+              geometry={kurumiAssets.geometries.zafkielGroundSigil}
+              material={kurumiAssets.materials.zafkielGroundMat}
+            />
+            <mesh
+              ref={kurumiShadowVeilRef}
+              visible={false}
+              position={[0, 0.65, 0]}
+              geometry={kurumiAssets.geometries.shadowMistVeil}
+              material={kurumiAssets.materials.shadowMistMat}
+            />
+            <group ref={kurumiPetalsGroupRef} visible={false}>
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((idx) => (
+                <mesh
+                  key={`kurumi-burst-petal-${idx}`}
+                  geometry={kurumiAssets.geometries.rosePetalSingle}
+                  material={kurumiAssets.materials.rosePetalMat}
+                />
+              ))}
+            </group>
+          </>
+        )}
       </group>
 
       {/* Signature Back Cape Overlay (for GLB ModelAvatar3D when skin has a cape) */}

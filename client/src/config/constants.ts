@@ -1177,12 +1177,12 @@ export const DUAL_FORM_SKINS: Record<DualFormSkinId, DualFormSkinMeta> = {
       {
         id: 'astral_dress',
         label: 'Tinh Linh (Astral Dress)',
-        description: 'Váy Tinh Linh đỏ đen Elohim cùng đồng hồ Zafkiel và súng hỏa mai.',
+        description: 'Váy Tinh Linh Elohim họa tiết lửa răng cưa, mũ ren đỏ-đen, bím tóc đôi dài, đồng hồ Zafkiel 12 số La Mã & song súng hỏa mai.',
       },
       {
         id: 'gothic_casual',
         label: 'Thường Phục (Gothic)',
-        description: 'Blazer đen thanh lịch, bịt mắt gothic và bím tóc đôi cân đối.',
+        description: 'Váy Gothic Lolita áo sơ mi trắng nơ hoa hồng đỏ, corset 6 khuy vàng, bịt mắt y tế trắng, mắt đỏ ruby & tóc đen xõa dài cài hoa hồng.',
       },
     ],
   },
