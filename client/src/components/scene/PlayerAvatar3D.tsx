@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ThreeEvent, useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import {
@@ -11,17 +11,24 @@ import {
   Mic,
   Music,
   PawPrint,
+  Sparkles,
   VolumeX,
 } from 'lucide-react';
 import * as THREE from 'three';
-import { HatStyle, PublicPlayer } from '../../types/game';
-import { ROLE_INFO } from '../../config/constants';
-import {
-  deriveScarfColor,
-  SceneAssets,
-  useSceneAssets,
-  useSharedColorMaterial,
-} from './sceneAssets';
+import type {
+  AuraEmoteId,
+  AuraPoseId,
+  CharacterSkinId,
+  PublicPlayer,
+  Role,
+} from '../../types/game';
+import { AURA_EMOTE_OPTIONS, ROLE_INFO } from '../../config/constants';
+import { useSceneAssets } from './sceneAssets';
+import { ModelErrorBoundary } from './glbModels';
+import { ClassicCharacterRig } from './ClassicCharacterRig';
+import { WerewolfModel3D } from './WerewolfModel3D';
+import { ModelAvatar3D } from './ModelAvatar3D';
+import { AuraEffects3D } from './AuraEffects3D';
 
 export interface PlayerAvatar3DProps {
   player: PublicPlayer;
@@ -39,203 +46,13 @@ export interface PlayerAvatar3DProps {
   isRevealedMayor?: boolean;
   isSpeaking?: boolean;
   reducedMotion?: boolean;
+  isNight?: boolean;
+  isGameOver?: boolean;
+  isBloodMoon?: boolean;
+  knownWolfRole?: Role | null;
   voteCount: number;
   onSelect?: (playerId: string) => void;
 }
-
-interface HatMeshProps {
-  hatStyle: HatStyle;
-  assets: SceneAssets;
-  hatMat: THREE.Material;
-  isGhost: boolean;
-}
-
-const HatMesh: React.FC<HatMeshProps> = React.memo(
-  ({ hatStyle, assets, hatMat, isGhost }) => {
-    const { geometries: g, materials: m } = assets;
-    const castShadow = !isGhost;
-
-    switch (hatStyle) {
-      case 'beanie':
-        return (
-          <group>
-            <mesh
-              position={[0, 0.17, 0]}
-              geometry={g.beanieBrim}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.22, 0]}
-              geometry={g.beanieDome}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.49, 0]}
-              geometry={g.beaniePom}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-          </group>
-        );
-
-      case 'witch':
-        return (
-          <group>
-            <mesh
-              position={[0, 0.21, 0]}
-              geometry={g.witchBrim}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.255, 0]}
-              geometry={g.witchBand}
-              material={isGhost ? m.ghost : m.witchBand}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.54, -0.04]}
-              rotation={[-0.14, 0, 0]}
-              geometry={g.witchCone}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-          </group>
-        );
-
-      case 'straw':
-        return (
-          <group>
-            <mesh
-              position={[0, 0.2, 0]}
-              geometry={g.strawBrim}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.245, 0]}
-              geometry={g.strawBand}
-              material={isGhost ? m.ghost : m.strawBand}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.31, 0]}
-              geometry={g.strawCrown}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-          </group>
-        );
-
-      case 'crown':
-        return (
-          <group>
-            <mesh
-              position={[0, 0.24, 0]}
-              geometry={g.crownBand}
-              material={isGhost ? m.ghost : m.goldMetal}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.34, 0.21]}
-              geometry={g.crownSpike}
-              material={isGhost ? m.ghost : m.goldMetal}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.34, -0.21]}
-              geometry={g.crownSpike}
-              material={isGhost ? m.ghost : m.goldMetal}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0.21, 0.34, 0]}
-              geometry={g.crownSpike}
-              material={isGhost ? m.ghost : m.goldMetal}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[-0.21, 0.34, 0]}
-              geometry={g.crownSpike}
-              material={isGhost ? m.ghost : m.goldMetal}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.24, 0.245]}
-              geometry={g.crownGem}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-          </group>
-        );
-
-      case 'bandana':
-        return (
-          <group>
-            <mesh
-              position={[0, 0.14, 0]}
-              geometry={g.bandanaWrap}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.21, -0.01]}
-              geometry={g.bandanaTop}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.14, -0.245]}
-              geometry={g.bandanaKnot}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[-0.045, 0.05, -0.28]}
-              rotation={[0.25, 0, -0.22]}
-              geometry={g.bandanaTail}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0.045, 0.05, -0.28]}
-              rotation={[0.25, 0, 0.22]}
-              geometry={g.bandanaTail}
-              material={hatMat}
-              castShadow={castShadow}
-            />
-          </group>
-        );
-
-      case 'none':
-      default:
-        return (
-          <group>
-            <mesh
-              position={[0, 0.21, -0.01]}
-              geometry={g.hairTop}
-              material={isGhost ? m.ghost : m.hair}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0, 0.04, -0.2]}
-              geometry={g.hairBack}
-              material={isGhost ? m.ghost : m.hair}
-              castShadow={castShadow}
-            />
-            <mesh
-              position={[0.08, 0.16, 0.2]}
-              geometry={g.hairBangs}
-              material={isGhost ? m.ghost : m.hair}
-              castShadow={castShadow}
-            />
-          </group>
-        );
-    }
-  }
-);
 
 const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
   player,
@@ -253,20 +70,16 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
   isRevealedMayor = false,
   isSpeaking = false,
   reducedMotion = false,
+  isNight = false,
+  isGameOver = false,
+  isBloodMoon = false,
+  knownWolfRole = null,
   voteCount,
   onSelect,
 }) => {
   const assets = useSceneAssets();
-  const { shirtColor, hatStyle, hatColor } = player.appearance;
-  const scarfColor = useMemo(() => deriveScarfColor(shirtColor), [shirtColor]);
-
-  const shirtDynamicMat = useSharedColorMaterial(shirtColor, 0.82, 0.05);
-  const hatDynamicMat = useSharedColorMaterial(hatColor, 0.85, 0.06);
-  const scarfDynamicMat = useSharedColorMaterial(scarfColor, 0.88, 0.04);
 
   const bodyRef = useRef<THREE.Group>(null);
-  const torsoRef = useRef<THREE.Group>(null);
-  const headRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
   const ringMatRef = useRef<THREE.MeshBasicMaterial>(null);
   const speakingRingRef = useRef<THREE.Mesh>(null);
@@ -278,8 +91,31 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
   const hoveredRef = useRef(false);
 
   const isGhost = !player.isAlive;
-  const castShadow = !isGhost;
-  const revealedInfo = player.revealedRole ? ROLE_INFO[player.revealedRole] : null;
+  const seatPhase = player.seatIndex * 1.37;
+  const revealedInfo = player.revealedRole
+    ? ROLE_INFO[player.revealedRole]
+    : null;
+
+  const showWerewolfForm =
+    (Boolean(isNight) && isWerewolfAlly && !isGhost) ||
+    (Boolean(isGameOver) && isWerewolfAlly) ||
+    (isGhost &&
+      Boolean(player.revealedRole && ROLE_INFO[player.revealedRole]?.isWolfPack));
+
+  const glbCharacterModel =
+    player.appearance.characterModel &&
+    player.appearance.characterModel !== 'classic'
+      ? player.appearance.characterModel
+      : null;
+
+  const characterSkin: CharacterSkinId = player.appearance.characterSkin ?? 'none';
+  const auraPose: AuraPoseId = player.appearance.auraPose ?? 'none';
+  const auraEmote: AuraEmoteId = player.appearance.auraEmote ?? 'none';
+
+  const emoteMeta =
+    auraEmote !== 'none'
+      ? AURA_EMOTE_OPTIONS.find((item) => item.value === auraEmote) ?? null
+      : null;
 
   useEffect(() => {
     hoveredRef.current = hovered;
@@ -304,7 +140,6 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     }
 
     const t = state.clock.elapsedTime;
-    const phase = player.seatIndex * 1.37;
     const dt = Math.min(delta, 0.1);
     const motionScale = reducedMotion ? 0.2 : 1;
 
@@ -317,44 +152,6 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
         targetY,
         1 - Math.exp(-5 * dt)
       );
-    }
-
-    if (torsoRef.current) {
-      if (!isGhost) {
-        const breath = Math.sin(t * 2.1 + phase) * motionScale;
-        torsoRef.current.scale.set(
-          1 + breath * 0.018,
-          1 + breath * 0.024,
-          1 + breath * 0.018
-        );
-        torsoRef.current.position.y = 0.65 + breath * 0.008;
-      } else {
-        torsoRef.current.scale.set(1, 1, 1);
-        torsoRef.current.position.y = 0.65;
-      }
-    }
-
-    if (headRef.current) {
-      if (!isGhost) {
-        const speakBob =
-          isSpeaking && !reducedMotion ? Math.abs(Math.sin(t * 14.5 + phase)) * 0.042 : 0;
-        const speakNod =
-          isSpeaking && !reducedMotion ? Math.sin(t * 11.2 + phase) * 0.08 : 0;
-
-        headRef.current.position.y = 0.93 + speakBob;
-        headRef.current.rotation.y =
-          (Math.sin(t * 0.75 + phase) * 0.16 +
-            Math.sin(t * 0.31 + phase * 1.7) * 0.08) *
-          motionScale;
-        headRef.current.rotation.z = Math.sin(t * 0.55 + phase) * 0.05 * motionScale;
-        headRef.current.rotation.x =
-          Math.sin(t * 1.05 + phase) * 0.04 * motionScale + speakNod;
-      } else {
-        headRef.current.position.y = 0.93;
-        headRef.current.rotation.y = Math.sin(t * 0.85 + phase) * 0.1 * motionScale;
-        headRef.current.rotation.z = Math.sin(t * 1.05 + phase) * 0.06 * motionScale;
-        headRef.current.rotation.x = 0.08;
-      }
     }
 
     if (ringRef.current && ringMatRef.current) {
@@ -374,7 +171,12 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
       }
     }
 
-    if (speakingRingRef.current && speakingRingMatRef.current && isSpeaking && !isGhost) {
+    if (
+      speakingRingRef.current &&
+      speakingRingMatRef.current &&
+      isSpeaking &&
+      !isGhost
+    ) {
       const pulse = 0.5 + 0.5 * Math.sin(t * 8.5);
       const scale = reducedMotion ? 1.04 : 1 + pulse * 0.18;
       speakingRingRef.current.scale.set(scale, scale, 1);
@@ -382,14 +184,15 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     }
 
     if (wispGroupRef.current && isGhost) {
-      wispGroupRef.current.rotation.y = t * (reducedMotion ? 0.25 : 1.15) + phase;
+      wispGroupRef.current.rotation.y =
+        t * (reducedMotion ? 0.25 : 1.15) + seatPhase;
       wispGroupRef.current.position.y =
-        0.52 + Math.sin(t * 2.4 + phase) * 0.08 * motionScale;
+        0.52 + Math.sin(t * 2.4 + seatPhase) * 0.08 * motionScale;
     }
 
     if (dousedDropRef.current && isDousedByMe) {
       dousedDropRef.current.position.y =
-        0.38 + Math.sin(t * 3.2 + phase) * 0.06 * motionScale;
+        0.38 + Math.sin(t * 3.2 + seatPhase) * 0.06 * motionScale;
       dousedDropRef.current.rotation.y = t * (reducedMotion ? 0.3 : 1.5);
     }
   });
@@ -416,24 +219,11 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     onSelect?.(player.id);
   };
 
-  if (!assets || !shirtDynamicMat || !hatDynamicMat || !scarfDynamicMat) {
+  if (!assets) {
     return null;
   }
 
   const { geometries: g, materials: m } = assets;
-
-  const shirtMat = isGhost ? m.ghost : shirtDynamicMat;
-  const hatMat = isGhost ? m.ghost : hatDynamicMat;
-  const scarfMat = isGhost ? m.ghost : scarfDynamicMat;
-  const skinMat = isGhost ? m.ghost : m.skin;
-  const noseMat = isGhost ? m.ghost : m.nose;
-  const pantsMat = isGhost ? m.ghost : m.pants;
-  const pantsDarkMat = isGhost ? m.ghost : m.pantsDark;
-  const bootMat = isGhost ? m.ghost : m.bootLeather;
-  const bootCuffMat = isGhost ? m.ghost : m.bootCuff;
-  const bootSoleMat = isGhost ? m.ghost : m.bootSole;
-  const beltMat = isGhost ? m.ghost : m.belt;
-  const buckleMat = isGhost ? m.ghost : m.beltBuckle;
 
   const showRing = isSelected || (hovered && isTargetable) || isMe;
   const ringColor = isSelected
@@ -455,7 +245,53 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     isDousedByMe ||
     isCharmed ||
     isRevealedMayor ||
-    isSpeaking;
+    isSpeaking ||
+    Boolean(emoteMeta);
+
+  const classicFallback = (
+    <ClassicCharacterRig
+      appearance={player.appearance}
+      isGhost={isGhost}
+      isWerewolfAlly={isWerewolfAlly}
+      isRevealedMayor={isRevealedMayor}
+      isSilenced={isSilenced}
+      isSpeaking={isSpeaking}
+      reducedMotion={reducedMotion}
+      seatPhase={seatPhase}
+    />
+  );
+
+  const isElevatedPose =
+    auraPose === 'piccolo_aura' ||
+    auraPose === 'monarch_arise' ||
+    auraPose === 'infinity_hover';
+  const isElevatedEmote = auraEmote === 'heartburn_float';
+  const isTallSkin =
+    characterSkin === 'piccolo' ||
+    characterSkin === 'gohan' ||
+    characterSkin === 'gojo' ||
+    characterSkin === 'batman';
+
+  let nameplateY = isGhost ? 2.25 : showWerewolfForm ? 2.18 : 2.55;
+  if (!isGhost && !showWerewolfForm) {
+    if (isElevatedPose || isElevatedEmote) {
+      nameplateY += 0.25;
+    }
+    if (isTallSkin) {
+      nameplateY += 0.15;
+    }
+    nameplateY = Math.min(2.95, nameplateY);
+  } else if (isGhost && !showWerewolfForm && isTallSkin) {
+    nameplateY += 0.15;
+  }
+
+  const isStandingForward =
+    !isGhost &&
+    (showWerewolfForm ||
+      Boolean(glbCharacterModel) ||
+      auraPose !== 'none' ||
+      auraEmote === 'heartburn_float');
+  const ringZ = isStandingForward ? 0.28 : 0.12;
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
@@ -463,7 +299,7 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
       <mesh
         ref={ringRef}
         visible={showRing}
-        position={[0, 0.03, 0.12]}
+        position={[0, 0.03, ringZ]}
         rotation={[-Math.PI / 2, 0, 0]}
         geometry={g.groundRing}
       >
@@ -481,7 +317,7 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
       <mesh
         ref={speakingRingRef}
         visible={isSpeaking && !isGhost}
-        position={[0, 0.045, 0.12]}
+        position={[0, 0.045, ringZ]}
         rotation={[-Math.PI / 2, 0, 0]}
         geometry={g.speakingPulseRing}
       >
@@ -498,7 +334,7 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
       {/* Piper Charmed Violet Aura Ring */}
       <mesh
         visible={isCharmed && !isGhost}
-        position={[0, 0.036, 0.12]}
+        position={[0, 0.036, ringZ]}
         rotation={[-Math.PI / 2, 0, 0]}
         geometry={g.auraRing}
         material={m.charmedAura}
@@ -507,12 +343,12 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
       {/* Arsonist Doused Amber Ring & Floating Oil-Drop Flame */}
       <group visible={isDousedByMe && !isGhost}>
         <mesh
-          position={[0, 0.04, 0.12]}
+          position={[0, 0.04, ringZ]}
           rotation={[-Math.PI / 2, 0, 0]}
           geometry={g.auraRing}
           material={m.dousedAura}
         />
-        <group ref={dousedDropRef} position={[0.62, 0.38, 0.25]}>
+        <group ref={dousedDropRef} position={[0.62, 0.38, ringZ + 0.12]}>
           <mesh geometry={g.dousedDropBase} material={m.dousedFlame} />
           <mesh
             position={[0, 0.09, 0]}
@@ -608,330 +444,73 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
         </group>
       )}
 
-      {/* Seated / Spectral Low-Poly Player Character */}
+      {/* Active Character Rig: Werewolf GLB / Humanoid GLB / Classic Low-Poly */}
       <group
         ref={bodyRef}
         onPointerOver={handlePointerOver}
         onPointerOut={handlePointerOut}
         onClick={handleClick}
       >
-        {/* Hips & Seated Legs */}
-        <mesh
-          position={[0, 0.57, 0.02]}
-          geometry={g.hips}
-          material={pantsMat}
-          castShadow={castShadow}
-          receiveShadow={!isGhost}
-        />
-
-        {/* Left Leg + Cuffed Boot */}
-        <mesh
-          position={[-0.15, 0.53, 0.26]}
-          geometry={g.thigh}
-          material={pantsMat}
-          castShadow={castShadow}
-        />
-        <mesh
-          position={[-0.15, 0.32, 0.43]}
-          geometry={g.shin}
-          material={pantsDarkMat}
-          castShadow={castShadow}
-        />
-        <mesh
-          position={[-0.15, 0.185, 0.435]}
-          geometry={g.bootCuff}
-          material={bootCuffMat}
-          castShadow={castShadow}
-        />
-        <mesh
-          position={[-0.15, 0.095, 0.49]}
-          geometry={g.bootFoot}
-          material={bootMat}
-          castShadow={castShadow}
-        />
-        <mesh
-          position={[-0.15, 0.02, 0.49]}
-          geometry={g.bootSole}
-          material={bootSoleMat}
-        />
-
-        {/* Right Leg + Cuffed Boot */}
-        <mesh
-          position={[0.15, 0.53, 0.26]}
-          geometry={g.thigh}
-          material={pantsMat}
-          castShadow={castShadow}
-        />
-        <mesh
-          position={[0.15, 0.32, 0.43]}
-          geometry={g.shin}
-          material={pantsDarkMat}
-          castShadow={castShadow}
-        />
-        <mesh
-          position={[0.15, 0.185, 0.435]}
-          geometry={g.bootCuff}
-          material={bootCuffMat}
-          castShadow={castShadow}
-        />
-        <mesh
-          position={[0.15, 0.095, 0.49]}
-          geometry={g.bootFoot}
-          material={bootMat}
-          castShadow={castShadow}
-        />
-        <mesh
-          position={[0.15, 0.02, 0.49]}
-          geometry={g.bootSole}
-          material={bootSoleMat}
-        />
-
-        {/* Torso, Arms & Head */}
-        <group ref={torsoRef} position={[0, 0.65, 0]}>
-          {/* Tunic */}
-          <mesh
-            position={[0, 0.33, 0]}
-            geometry={g.torso}
-            material={shirtMat}
-            castShadow={castShadow}
-          />
-
-          {/* Waist Belt & Metallic Buckle */}
-          <mesh
-            position={[0, 0.07, 0]}
-            geometry={g.belt}
-            material={beltMat}
-            castShadow={castShadow}
-          />
-          <mesh
-            position={[0, 0.075, 0.295]}
-            geometry={g.beltBuckle}
-            material={buckleMat}
-            castShadow={castShadow}
-          />
-
-          {/* Scarf Collar & Tail */}
-          <mesh
-            position={[0, 0.64, 0.01]}
-            rotation={[Math.PI / 2, 0, 0]}
-            geometry={g.scarfCollar}
-            material={scarfMat}
-            castShadow={castShadow}
-          />
-          <mesh
-            position={[0.11, 0.5, 0.22]}
-            rotation={[0.25, 0, -0.14]}
-            geometry={g.scarfTail}
-            material={scarfMat}
-            castShadow={castShadow}
-          />
-
-          {/* Mayor Golden Sash & Chest Badge */}
-          {isRevealedMayor && !isGhost && (
-            <group>
-              <mesh
-                position={[0, 0.34, 0.02]}
-                rotation={[0, 0, -0.62]}
-                geometry={g.mayorSash}
-                material={m.mayorSash}
-                castShadow
+        {showWerewolfForm ? (
+          <>
+            <ModelErrorBoundary fallback={classicFallback}>
+              <React.Suspense fallback={classicFallback}>
+                <WerewolfModel3D
+                  wolfStyle={player.appearance.wolfStyle}
+                  roleOverride={knownWolfRole}
+                  isGhost={isGhost}
+                  isSelected={isSelected}
+                  isHovered={hovered && isTargetable}
+                  isSpeaking={isSpeaking}
+                  isBloodMoon={isBloodMoon}
+                  reducedMotion={reducedMotion}
+                  seatPhase={seatPhase}
+                  position={[0, 0, 0.34]}
+                />
+              </React.Suspense>
+            </ModelErrorBoundary>
+            {auraEmote !== 'none' && (
+              <AuraEffects3D
+                mode="wolf_pulse_only"
+                auraEmote={auraEmote}
+                isGhost={isGhost}
+                reducedMotion={reducedMotion}
+                seatPhase={seatPhase}
+                centerZ={0.34}
               />
-              <mesh
-                position={[0.12, 0.44, 0.26]}
-                geometry={g.mayorBadge}
-                material={m.mayorBadge}
+            )}
+          </>
+        ) : glbCharacterModel ? (
+          <ModelErrorBoundary fallback={classicFallback}>
+            <React.Suspense fallback={classicFallback}>
+              <ModelAvatar3D
+                modelId={glbCharacterModel}
+                shirtColor={player.appearance.shirtColor}
+                skinColor={player.appearance.skinColor}
+                hatStyle={player.appearance.hatStyle}
+                hatColor={player.appearance.hatColor}
+                accessory={player.appearance.accessory}
+                characterSkin={characterSkin}
+                auraPose={auraPose}
+                auraEmote={auraEmote}
+                isGhost={isGhost}
+                isSelected={isSelected}
+                isSpeaking={isSpeaking}
+                isRevealedMayor={isRevealedMayor}
+                isSilenced={isSilenced}
+                isWerewolfAlly={isWerewolfAlly}
+                reducedMotion={reducedMotion}
+                seatPhase={seatPhase}
               />
-            </group>
-          )}
-
-          {/* Neck */}
-          <mesh
-            position={[0, 0.69, 0]}
-            geometry={g.neck}
-            material={skinMat}
-            castShadow={castShadow}
-          />
-
-          {/* Left Arm resting on knee */}
-          <mesh
-            position={[-0.305, 0.405, 0.07]}
-            rotation={[-0.32, 0, -0.08]}
-            geometry={g.upperArm}
-            material={shirtMat}
-            castShadow={castShadow}
-          />
-          <mesh
-            position={[-0.24, 0.14, 0.25]}
-            rotation={[-0.82, 0, 0.36]}
-            geometry={g.forearm}
-            material={shirtMat}
-            castShadow={castShadow}
-          />
-          <mesh
-            position={[-0.16, 0.02, 0.38]}
-            geometry={g.hand}
-            material={skinMat}
-            castShadow={castShadow}
-          />
-
-          {/* Right Arm resting on knee */}
-          <mesh
-            position={[0.305, 0.405, 0.07]}
-            rotation={[-0.32, 0, 0.08]}
-            geometry={g.upperArm}
-            material={shirtMat}
-            castShadow={castShadow}
-          />
-          <mesh
-            position={[0.24, 0.14, 0.25]}
-            rotation={[-0.82, 0, -0.36]}
-            geometry={g.forearm}
-            material={shirtMat}
-            castShadow={castShadow}
-          />
-          <mesh
-            position={[0.16, 0.02, 0.38]}
-            geometry={g.hand}
-            material={skinMat}
-            castShadow={castShadow}
-          />
-
-          {/* Head & Hat */}
-          <group ref={headRef} position={[0, 0.93, 0.01]}>
-            <mesh
-              geometry={g.head}
-              material={skinMat}
-              castShadow={castShadow}
-            />
-
-            {/* Expressive Eyes */}
-            {isWerewolfAlly && !isGhost ? (
-              <>
-                <mesh
-                  position={[-0.095, 0.02, 0.215]}
-                  geometry={g.eyeSclera}
-                  material={m.wolfEye}
-                />
-                <mesh
-                  position={[0.095, 0.02, 0.215]}
-                  geometry={g.eyeSclera}
-                  material={m.wolfEye}
-                />
-              </>
-            ) : (
-              <>
-                <mesh
-                  position={[-0.095, 0.02, 0.213]}
-                  geometry={g.eyeSclera}
-                  material={isGhost ? m.ghost : m.eyeSclera}
-                />
-                <mesh
-                  position={[-0.095, 0.02, 0.22]}
-                  geometry={g.eyePupil}
-                  material={isGhost ? m.ghost : m.eyePupil}
-                />
-                <mesh
-                  position={[0.095, 0.02, 0.213]}
-                  geometry={g.eyeSclera}
-                  material={isGhost ? m.ghost : m.eyeSclera}
-                />
-                <mesh
-                  position={[0.095, 0.02, 0.22]}
-                  geometry={g.eyePupil}
-                  material={isGhost ? m.ghost : m.eyePupil}
-                />
-              </>
-            )}
-
-            {/* Expressive Eyebrows */}
-            <mesh
-              position={[-0.095, 0.085, 0.216]}
-              rotation={[0, 0, isWerewolfAlly ? -0.24 : 0.06]}
-              geometry={g.eyebrow}
-              material={isGhost ? m.ghost : m.eyebrow}
-            />
-            <mesh
-              position={[0.095, 0.085, 0.216]}
-              rotation={[0, 0, isWerewolfAlly ? 0.24 : -0.06]}
-              geometry={g.eyebrow}
-              material={isGhost ? m.ghost : m.eyebrow}
-            />
-
-            {/* Low-poly Nose */}
-            <mesh
-              position={[0, -0.04, 0.22]}
-              geometry={g.nose}
-              material={noseMat}
-            />
-
-            <HatMesh
-              hatStyle={hatStyle}
-              assets={assets}
-              hatMat={hatMat}
-              isGhost={isGhost}
-            />
-
-            {/* Werewolf Ally Low-Poly Wolf Ears */}
-            {isWerewolfAlly && !isGhost && (
-              <group position={[0, 0.27, -0.02]}>
-                <group position={[-0.19, 0, 0]} rotation={[0.1, 0, 0.34]}>
-                  <mesh
-                    geometry={g.wolfEarOuter}
-                    material={m.wolfEarOuter}
-                    castShadow
-                  />
-                  <mesh
-                    position={[0, -0.01, 0.032]}
-                    geometry={g.wolfEarInner}
-                    material={m.wolfEarInner}
-                  />
-                </group>
-                <group position={[0.19, 0, 0]} rotation={[0.1, 0, -0.34]}>
-                  <mesh
-                    geometry={g.wolfEarOuter}
-                    material={m.wolfEarOuter}
-                    castShadow
-                  />
-                  <mesh
-                    position={[0, -0.01, 0.032]}
-                    geometry={g.wolfEarInner}
-                    material={m.wolfEarInner}
-                  />
-                </group>
-              </group>
-            )}
-
-            {/* Silencer 3D Padlock & Crossed Tape Seal */}
-            {isSilenced && !isGhost && (
-              <group position={[0, -0.08, 0.36]}>
-                <mesh
-                  rotation={[0, 0, Math.PI / 4]}
-                  geometry={g.padlockTape}
-                  material={m.padlockTape}
-                />
-                <mesh
-                  rotation={[0, 0, -Math.PI / 4]}
-                  geometry={g.padlockTape}
-                  material={m.padlockTape}
-                />
-                <mesh
-                  position={[0, -0.02, 0.03]}
-                  geometry={g.padlockBody}
-                  material={m.padlockBody}
-                />
-                <mesh
-                  position={[0, 0.055, 0.03]}
-                  geometry={g.padlockShackle}
-                  material={m.padlockShackle}
-                />
-              </group>
-            )}
-          </group>
-        </group>
+            </React.Suspense>
+          </ModelErrorBoundary>
+        ) : (
+          classicFallback
+        )}
 
         {/* Floating 3D Nameplate */}
         <Html
-          position={[0, isGhost ? 2.25 : 2.55, 0]}
+          position={[0, nameplateY, 0]}
           center
           distanceFactor={13}
           zIndexRange={[10, 0]}
@@ -943,6 +522,23 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-600/90 text-emerald-50 text-[10px] font-bold leading-none shadow border border-emerald-300/70">
                     <Mic className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                     <span>Nói</span>
+                  </span>
+                )}
+                {emoteMeta && (
+                  <span
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none shadow border"
+                    style={{
+                      backgroundColor: `${emoteMeta.accentColor}2e`,
+                      borderColor: `${emoteMeta.accentColor}99`,
+                      color: '#f8fafc',
+                    }}
+                  >
+                    {emoteMeta.trackId ? (
+                      <Music className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{emoteMeta.label}</span>
                   </span>
                 )}
                 {isRevealedMayor && (

@@ -7,7 +7,7 @@ import { PlayerAvatar3D } from './PlayerAvatar3D';
 import { SceneEffects3D } from './SceneEffects3D';
 import { useDocumentHidden, useReducedMotion } from './sceneAssets';
 import { ROLE_INFO } from '../../config/constants';
-import type { CampfireSceneProps } from '../../types/game';
+import type { CampfireSceneProps, Role } from '../../types/game';
 
 export type { CampfireSceneProps };
 
@@ -277,6 +277,8 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
   }, [privateState?.role, privateState?.isCharmed, privateState?.charmedPeerIds, myPlayerId]);
 
   const activeEventTheme = room.activeEvent?.visualTheme ?? null;
+  const isGameOver = room.phase === 'GAME_OVER';
+  const isBloodMoon = activeEventTheme === 'BLOOD_MOON';
 
   return (
     <div className="relative h-full w-full overflow-hidden select-none">
@@ -313,6 +315,19 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
             Boolean(player.isMayorRevealed) ||
             room.revealedMayorId === player.id;
           const isSpeaking = Boolean(speakingPeers?.[player.id]);
+          let knownWolfRole: Role | null = null;
+          if (
+            player.id === myPlayerId &&
+            privateState?.isWolfPack &&
+            privateState.role
+          ) {
+            knownWolfRole = privateState.role;
+          } else if (
+            player.revealedRole &&
+            ROLE_INFO[player.revealedRole]?.isWolfPack
+          ) {
+            knownWolfRole = player.revealedRole;
+          }
 
           return (
             <PlayerAvatar3D
@@ -332,6 +347,10 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
               isRevealedMayor={isRevealedMayor}
               isSpeaking={isSpeaking}
               reducedMotion={reducedMotion}
+              isNight={isNight}
+              isGameOver={isGameOver}
+              isBloodMoon={isBloodMoon}
+              knownWolfRole={knownWolfRole}
               voteCount={player.votesReceived ?? 0}
               onSelect={onSelectPlayer}
             />

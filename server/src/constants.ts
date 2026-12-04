@@ -1,5 +1,10 @@
 import type {
+  AccessoryStyle,
   ActiveGameEvent,
+  AuraEmoteId,
+  AuraPoseId,
+  CharacterModelId,
+  CharacterSkinId,
   GameEventId,
   GamePhase,
   HatStyle,
@@ -7,6 +12,7 @@ import type {
   RolePinState,
   RoomSettings,
   RuleModifiers,
+  WolfStyleId,
 } from './types.js';
 
 export const MIN_PLAYERS = 5;
@@ -261,6 +267,8 @@ export const HAT_STYLES: HatStyle[] = [
   'straw',
   'crown',
   'bandana',
+  'wolf_hood',
+  'horns',
 ];
 
 export const HAT_COLORS: string[] = [
@@ -272,6 +280,71 @@ export const HAT_COLORS: string[] = [
   '#b45309',
   '#f59e0b',
   '#e2e8f0',
+];
+
+export const CHARACTER_MODELS: CharacterModelId[] = [
+  'classic',
+  'farmer',
+  'medieval',
+  'witch',
+  'knight',
+  'rogue',
+  'mage',
+  'barbarian',
+];
+
+export const WOLF_STYLES: WolfStyleId[] = [
+  'timber',
+  'crimson',
+  'frost',
+  'husky',
+  'fox',
+];
+
+export const SKIN_COLORS: string[] = [
+  '#fde2c4',
+  '#f5cba7',
+  '#e0ac69',
+  '#c68642',
+  '#8d5524',
+  '#5c3824',
+];
+
+export const ACCESSORY_STYLES: AccessoryStyle[] = [
+  'none',
+  'lantern',
+  'cape',
+  'aura_ember',
+  'aura_moon',
+];
+
+export const CHARACTER_SKINS: CharacterSkinId[] = [
+  'none',
+  'piccolo',
+  'uchiha',
+  'sung_jin_woo',
+  'gohan',
+  'batman',
+  'gojo',
+  'jotaro',
+  'aizen',
+];
+
+export const AURA_POSES: AuraPoseId[] = [
+  'none',
+  'piccolo_aura',
+  'monarch_arise',
+  'uchiha_perch',
+  'gargoyle_brood',
+  'infinity_hover',
+];
+
+export const AURA_EMOTES: AuraEmoteId[] = [
+  'none',
+  'swag_walk',
+  'piccolo_flex',
+  'heartburn_float',
+  'monarch_domain',
 ];
 
 export const BOT_NAMES: string[] = [

@@ -84,12 +84,74 @@ export interface ActiveGameEvent {
   dayNumber: number;
 }
 
-export type HatStyle = 'none' | 'beanie' | 'witch' | 'straw' | 'crown' | 'bandana';
+export type HatStyle =
+  | 'none'
+  | 'beanie'
+  | 'witch'
+  | 'straw'
+  | 'crown'
+  | 'bandana'
+  | 'wolf_hood'
+  | 'horns';
+
+export type CharacterModelId =
+  | 'classic'
+  | 'farmer'
+  | 'medieval'
+  | 'witch'
+  | 'knight'
+  | 'rogue'
+  | 'mage'
+  | 'barbarian';
+
+export type WolfStyleId = 'timber' | 'crimson' | 'frost' | 'husky' | 'fox';
+
+export type AccessoryStyle =
+  | 'none'
+  | 'lantern'
+  | 'cape'
+  | 'aura_ember'
+  | 'aura_moon';
+
+export type CharacterSkinId =
+  | 'none'
+  | 'piccolo'
+  | 'uchiha'
+  | 'sung_jin_woo'
+  | 'gohan'
+  | 'batman'
+  | 'gojo'
+  | 'jotaro'
+  | 'aizen';
+
+export type AuraPoseId =
+  | 'none'
+  | 'piccolo_aura'
+  | 'monarch_arise'
+  | 'uchiha_perch'
+  | 'gargoyle_brood'
+  | 'infinity_hover';
+
+export type AuraEmoteId =
+  | 'none'
+  | 'swag_walk'
+  | 'piccolo_flex'
+  | 'heartburn_float'
+  | 'monarch_domain';
+
+export type EmoteMusicTrackId = 'swagness' | 'heartburn_slowed';
 
 export interface PlayerAppearance {
   shirtColor: string;
   hatStyle: HatStyle;
   hatColor: string;
+  characterModel?: CharacterModelId;
+  wolfStyle?: WolfStyleId;
+  skinColor?: string;
+  accessory?: AccessoryStyle;
+  characterSkin?: CharacterSkinId;
+  auraPose?: AuraPoseId;
+  auraEmote?: AuraEmoteId;
 }
 
 export interface RuleModifiers {

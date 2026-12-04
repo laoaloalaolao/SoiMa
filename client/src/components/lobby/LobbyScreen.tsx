@@ -6,15 +6,20 @@ import {
   Clock,
   Copy,
   Crown,
+  ExternalLink,
   Flame,
+  Info,
   Link2,
   LogOut,
-  Minus,
+  Music,
+  PawPrint,
   Play,
   Plus,
   Settings,
   Sparkles,
+  Square,
   Trash2,
+  User,
   Users,
   Volume2,
 } from 'lucide-react';
@@ -22,19 +27,35 @@ import { AvatarPreview3D } from './AvatarPreview3D';
 import { LobbyRoleSetup } from './LobbyRoleSetup';
 import { VoiceAudioControls } from '../audio/VoiceAudioControls';
 import type {
+  AccessoryStyle,
+  AuraEmoteId,
+  AuraPoseId,
+  CharacterModelId,
+  CharacterSkinId,
+  HatStyle,
   PlayerAppearance,
   PresetId,
   RoomSettings,
   RoomState,
   VoiceAudioSnapshot,
+  WolfStyleId,
 } from '../../types/game';
 import {
+  ACCESSORY_OPTIONS,
+  AURA_EMOTE_OPTIONS,
+  AURA_POSE_OPTIONS,
+  CHARACTER_MODEL_OPTIONS,
+  CHARACTER_SKIN_OPTIONS,
+  EMOTE_MUSIC_TRACKS,
   HAT_COLORS,
   HAT_STYLES,
   MAX_PLAYERS,
   MIN_PLAYERS,
   SHIRT_COLORS,
+  SKIN_COLORS,
+  WOLF_STYLE_OPTIONS,
 } from '../../config/constants';
+import type { EmoteMusicSnapshot } from '../../services/emoteMusicService';
 import { SERVER_URL } from '../../services/socket';
 
 export interface LobbyScreenProps {
@@ -44,6 +65,8 @@ export interface LobbyScreenProps {
   initialRoomCode?: string;
   voiceSnapshot: VoiceAudioSnapshot;
   gameVolume: number;
+  emoteMusicSnapshot?: EmoteMusicSnapshot;
+  onSelectEmote?: (emoteId: AuraEmoteId) => void;
   onCreateRoom: (name: string, appearance: PlayerAppearance) => void;
   onJoinRoom: (code: string, name: string, appearance: PlayerAppearance) => void;
   onLeaveRoom: () => void;
@@ -78,7 +101,51 @@ const HAT_LABEL_MAP: Record<string, string> = {
   straw: 'Nón rơm',
   crown: 'Vương miện',
   bandana: 'Khăn buộc',
+  wolf_hood: 'Mũ Tai Sói',
+  horns: 'Sừng Quỷ',
 };
+
+const ACCESSORY_ACCENT_MAP: Record<AccessoryStyle, string> = {
+  none: '#64748b',
+  lantern: '#f59e0b',
+  cape: '#e11d48',
+  aura_ember: '#f97316',
+  aura_moon: '#38bdf8',
+};
+
+const VALID_CHARACTER_MODELS = new Set<CharacterModelId>(
+  CHARACTER_MODEL_OPTIONS.map((item) => item.value)
+);
+const VALID_CHARACTER_SKINS = new Set<CharacterSkinId>(
+  CHARACTER_SKIN_OPTIONS.map((item) => item.value)
+);
+const VALID_AURA_POSES = new Set<AuraPoseId>(
+  AURA_POSE_OPTIONS.map((item) => item.value)
+);
+const VALID_WOLF_STYLES = new Set<WolfStyleId>(WOLF_STYLE_OPTIONS.map((item) => item.value));
+const VALID_HAT_STYLES = new Set<HatStyle>(HAT_STYLES.map((item) => item.value));
+const VALID_ACCESSORIES = new Set<AccessoryStyle>(ACCESSORY_OPTIONS.map((item) => item.value));
+
+function isLightHex(hex: string): boolean {
+  const cleaned = hex.replace('#', '');
+  if (cleaned.length !== 6) return false;
+  const r = parseInt(cleaned.slice(0, 2), 16);
+  const g = parseInt(cleaned.slice(2, 4), 16);
+  const b = parseInt(cleaned.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return false;
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.72;
+}
+
+function pickRandom<T>(items: readonly T[], exclude?: T): T {
+  if (items.length === 1) return items[0];
+  const pool =
+    exclude !== undefined && items.length > 1
+      ? items.filter((item) => item !== exclude)
+      : items;
+  const source = pool.length > 0 ? pool : items;
+  return source[Math.floor(Math.random() * source.length)];
+}
 
 function getColorHex(item: (typeof SHIRT_COLORS)[number] | (typeof HAT_COLORS)[number]): string {
   const raw = item as unknown;
@@ -116,9 +183,16 @@ function getHatStyleLabel(item: (typeof HAT_STYLES)[number]): string {
 
 function getDefaultAppearance(): PlayerAppearance {
   const fallback: PlayerAppearance = {
-    shirtColor: SHIRT_COLORS.length > 0 ? getColorHex(SHIRT_COLORS[0]) : '#3b82f6',
+    shirtColor: SHIRT_COLORS.length > 0 ? getColorHex(SHIRT_COLORS[0]) : '#e11d48',
     hatStyle: HAT_STYLES.length > 0 ? getHatStyleId(HAT_STYLES[0]) : 'none',
-    hatColor: HAT_COLORS.length > 0 ? getColorHex(HAT_COLORS[0]) : '#f59e0b',
+    hatColor: HAT_COLORS.length > 0 ? getColorHex(HAT_COLORS[0]) : '#1e293b',
+    characterModel: 'classic',
+    wolfStyle: 'timber',
+    skinColor: SKIN_COLORS[1] ?? '#f5cba7',
+    accessory: 'none',
+    characterSkin: 'none',
+    auraPose: 'none',
+    auraEmote: 'none',
   };
 
   try {
@@ -126,9 +200,43 @@ function getDefaultAppearance(): PlayerAppearance {
     if (!saved) return fallback;
     const parsed = JSON.parse(saved) as Partial<PlayerAppearance>;
     return {
-      shirtColor: typeof parsed.shirtColor === 'string' ? parsed.shirtColor : fallback.shirtColor,
-      hatStyle: parsed.hatStyle ?? fallback.hatStyle,
-      hatColor: typeof parsed.hatColor === 'string' ? parsed.hatColor : fallback.hatColor,
+      shirtColor:
+        typeof parsed.shirtColor === 'string' && parsed.shirtColor.trim()
+          ? parsed.shirtColor
+          : fallback.shirtColor,
+      hatStyle:
+        parsed.hatStyle && VALID_HAT_STYLES.has(parsed.hatStyle)
+          ? parsed.hatStyle
+          : fallback.hatStyle,
+      hatColor:
+        typeof parsed.hatColor === 'string' && parsed.hatColor.trim()
+          ? parsed.hatColor
+          : fallback.hatColor,
+      characterModel:
+        parsed.characterModel && VALID_CHARACTER_MODELS.has(parsed.characterModel)
+          ? parsed.characterModel
+          : fallback.characterModel,
+      wolfStyle:
+        parsed.wolfStyle && VALID_WOLF_STYLES.has(parsed.wolfStyle)
+          ? parsed.wolfStyle
+          : fallback.wolfStyle,
+      skinColor:
+        typeof parsed.skinColor === 'string' && parsed.skinColor.trim()
+          ? parsed.skinColor
+          : fallback.skinColor,
+      accessory:
+        parsed.accessory && VALID_ACCESSORIES.has(parsed.accessory)
+          ? parsed.accessory
+          : fallback.accessory,
+      characterSkin:
+        parsed.characterSkin && VALID_CHARACTER_SKINS.has(parsed.characterSkin)
+          ? parsed.characterSkin
+          : fallback.characterSkin,
+      auraPose:
+        parsed.auraPose && VALID_AURA_POSES.has(parsed.auraPose)
+          ? parsed.auraPose
+          : fallback.auraPose,
+      auraEmote: 'none',
     };
   } catch {
     return fallback;
@@ -169,17 +277,27 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
+type StudioTabId = 'character' | 'aura' | 'wolf' | 'accessories';
+
 interface AppearancePickerProps {
   appearance: PlayerAppearance;
   onChange: (next: PlayerAppearance) => void;
+  onChangePreviewMode: (mode: 'human' | 'wolf') => void;
+  emoteMusicSnapshot?: EmoteMusicSnapshot;
+  onSelectEmote?: (emoteId: AuraEmoteId) => void;
   compact?: boolean;
 }
 
 const AppearancePicker: React.FC<AppearancePickerProps> = ({
   appearance,
   onChange,
+  onChangePreviewMode,
+  emoteMusicSnapshot,
+  onSelectEmote,
   compact = false,
 }) => {
+  const [activeTab, setActiveTab] = useState<StudioTabId>('character');
+
   const hatStyleOptions = useMemo(
     () =>
       HAT_STYLES.map((item) => ({
@@ -191,113 +309,780 @@ const AppearancePicker: React.FC<AppearancePickerProps> = ({
 
   const shirtColorHexes = useMemo(() => SHIRT_COLORS.map(getColorHex), []);
   const hatColorHexes = useMemo(() => HAT_COLORS.map(getColorHex), []);
+
+  const currentModelId: CharacterModelId = appearance.characterModel ?? 'classic';
+  const currentSkinId: CharacterSkinId = appearance.characterSkin ?? 'none';
+  const currentAuraPose: AuraPoseId = appearance.auraPose ?? 'none';
+  const currentAuraEmote: AuraEmoteId = appearance.auraEmote ?? 'none';
+  const currentWolfStyle: WolfStyleId = appearance.wolfStyle ?? 'timber';
+  const currentSkinColor = appearance.skinColor ?? (SKIN_COLORS[1] ?? '#f5cba7');
+  const currentAccessory: AccessoryStyle = appearance.accessory ?? 'none';
   const hasHat = String(appearance.hatStyle) !== 'none';
+
+  const activeModel = useMemo(
+    () =>
+      CHARACTER_MODEL_OPTIONS.find((item) => item.value === currentModelId) ??
+      CHARACTER_MODEL_OPTIONS[0],
+    [currentModelId]
+  );
+
+  const activeSkinMeta = useMemo(
+    () =>
+      CHARACTER_SKIN_OPTIONS.find((item) => item.value === currentSkinId) ??
+      CHARACTER_SKIN_OPTIONS[0],
+    [currentSkinId]
+  );
+
+  const activePoseMeta = useMemo(
+    () => AURA_POSE_OPTIONS.find((item) => item.value === currentAuraPose) ?? AURA_POSE_OPTIONS[0],
+    [currentAuraPose]
+  );
+
+  const activeEmoteMeta = useMemo(
+    () =>
+      AURA_EMOTE_OPTIONS.find((item) => item.value === currentAuraEmote) ?? AURA_EMOTE_OPTIONS[0],
+    [currentAuraEmote]
+  );
+
+  const activeMusicTrackId =
+    emoteMusicSnapshot?.activeTrackId ?? activeEmoteMeta?.trackId ?? null;
+  const activeMusicTrack = activeMusicTrackId ? EMOTE_MUSIC_TRACKS[activeMusicTrackId] : null;
+  const isMusicPlaying = Boolean(
+    emoteMusicSnapshot?.isPlaying && emoteMusicSnapshot.activeTrackId
+  );
+
+  const handleSelectTab = (tab: StudioTabId) => {
+    setActiveTab(tab);
+    if (tab === 'wolf') {
+      onChangePreviewMode('wolf');
+    } else {
+      onChangePreviewMode('human');
+    }
+  };
 
   return (
     <div className={compact ? 'space-y-3.5' : 'space-y-4'}>
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-            Màu áo
-          </span>
-          <span className="font-mono text-[11px] text-slate-400">{appearance.shirtColor}</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {shirtColorHexes.map((hex) => {
-            const active = appearance.shirtColor.toLowerCase() === hex.toLowerCase();
-            return (
-              <button
-                key={hex}
-                type="button"
-                onClick={() => onChange({ ...appearance, shirtColor: hex })}
-                aria-label={`Chọn màu áo ${hex}`}
-                aria-pressed={active}
-                className={`relative flex h-11 w-11 items-center justify-center rounded-full border-2 transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                  active
-                    ? 'scale-110 border-amber-300 ring-2 ring-amber-400/50 shadow-lg shadow-amber-500/20'
-                    : 'border-white/20 hover:scale-105 hover:border-white/50'
-                }`}
-                style={{ backgroundColor: hex }}
-              >
-                {active && (
-                  <Check
-                    className="h-4 w-4 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
+      {/* 4-Tab Customization Studio Header */}
+      <div
+        role="tablist"
+        aria-label="Tùy chỉnh ngoại hình 3D"
+        className={`grid gap-1.5 rounded-xl border border-white/10 bg-slate-950/75 p-1 ${
+          compact ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'
+        }`}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'character'}
+          onClick={() => handleSelectTab('character')}
+          className={`min-h-[44px] flex ${
+            compact ? 'flex-col xl:flex-row' : 'flex-col sm:flex-row'
+          } items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+            activeTab === 'character'
+              ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50 shadow-sm shadow-amber-500/15'
+              : 'text-slate-300 hover:bg-white/5 hover:text-white'
+          }`}
+        >
+          <User className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="leading-tight text-center">Skin &amp; Nhân vật</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'aura'}
+          onClick={() => handleSelectTab('aura')}
+          className={`min-h-[44px] flex ${
+            compact ? 'flex-col xl:flex-row' : 'flex-col sm:flex-row'
+          } items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+            activeTab === 'aura'
+              ? 'bg-purple-500/25 text-purple-100 ring-1 ring-purple-400/55 shadow-sm shadow-purple-500/20'
+              : 'text-slate-300 hover:bg-purple-500/10 hover:text-purple-200'
+          }`}
+        >
+          <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="leading-tight text-center">Pose &amp; Emote</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'wolf'}
+          onClick={() => handleSelectTab('wolf')}
+          className={`min-h-[44px] flex ${
+            compact ? 'flex-col xl:flex-row' : 'flex-col sm:flex-row'
+          } items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+            activeTab === 'wolf'
+              ? 'bg-rose-500/25 text-rose-100 ring-1 ring-rose-400/55 shadow-sm shadow-rose-600/20'
+              : 'text-slate-300 hover:bg-rose-500/10 hover:text-rose-200'
+          }`}
+        >
+          <PawPrint className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="leading-tight text-center">Dạng Sói</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'accessories'}
+          onClick={() => handleSelectTab('accessories')}
+          className={`min-h-[44px] flex ${
+            compact ? 'flex-col xl:flex-row' : 'flex-col sm:flex-row'
+          } items-center justify-center gap-1 sm:gap-1.5 rounded-lg px-2 py-1.5 text-[11px] sm:text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+            activeTab === 'accessories'
+              ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50 shadow-sm shadow-amber-500/15'
+              : 'text-slate-300 hover:bg-white/5 hover:text-white'
+          }`}
+        >
+          <Crown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span className="leading-tight text-center">Mũ &amp; Phụ kiện</span>
+        </button>
       </div>
 
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-            Kiểu mũ
-          </span>
-          <span className="text-[11px] text-amber-300">
-            {hatStyleOptions.find((h) => h.id === appearance.hatStyle)?.label ??
-              String(appearance.hatStyle)}
-          </span>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {hatStyleOptions.map((option) => {
-            const active = appearance.hatStyle === option.id;
-            return (
-              <button
-                key={String(option.id)}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onChange({ ...appearance, hatStyle: option.id })}
-                className={`min-h-[44px] rounded-xl border px-2 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                  active
-                    ? 'border-amber-400/80 bg-amber-500/20 text-amber-200 shadow-inner'
-                    : 'border-white/10 bg-slate-900/65 text-slate-200 hover:border-white/25 hover:bg-slate-800/80'
-                }`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* TAB 1: STYLIZED AURA-FARMING SKINS, CHARACTER MODEL, SKIN COLOR & SHIRT COLOR */}
+      {activeTab === 'character' && (
+        <div
+          role="tabpanel"
+          aria-label="Skin & Nhân vật"
+          className={compact ? 'space-y-3.5' : 'space-y-4'}
+        >
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Skin Aura-Farming
+              </span>
+              <span className="text-[11px] font-medium text-emerald-300">
+                {activeSkinMeta.label}
+              </span>
+            </div>
 
-      <div className={hasHat ? 'opacity-100 transition-opacity' : 'opacity-60 transition-opacity'}>
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-            Màu mũ
-          </span>
-          {!hasHat && <span className="text-[11px] text-slate-400">Chọn kiểu mũ để áp dụng</span>}
+            <div className={compact ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2 sm:grid-cols-3'}>
+              {CHARACTER_SKIN_OPTIONS.map((skin) => {
+                const active = currentSkinId === skin.value;
+                return (
+                  <button
+                    key={skin.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (skin.value !== 'none') {
+                        onChange({
+                          ...appearance,
+                          characterSkin: skin.value,
+                          characterModel: 'classic',
+                          hatStyle: 'none',
+                          accessory: 'none',
+                          skinColor: skin.skinColor ?? currentSkinColor,
+                          shirtColor: skin.shirtColor ?? appearance.shirtColor,
+                        });
+                      } else {
+                        onChange({
+                          ...appearance,
+                          characterSkin: 'none',
+                        });
+                      }
+                      onChangePreviewMode('human');
+                    }}
+                    className={`relative min-h-[72px] flex flex-col items-start justify-between gap-1 rounded-xl border px-2.5 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                      active
+                        ? 'border-emerald-400/85 bg-emerald-500/15 text-emerald-50 ring-1 ring-emerald-400/35 shadow-md shadow-emerald-950/35'
+                        : 'border-white/10 bg-slate-950/60 text-slate-200 hover:border-white/25 hover:bg-slate-800/75'
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1.5">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full border border-white/40"
+                          style={{
+                            background: `linear-gradient(135deg, ${skin.accentColor}, ${skin.secondaryColor})`,
+                            boxShadow: active ? `0 0 8px ${skin.accentColor}` : undefined,
+                          }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate text-xs font-bold leading-tight">
+                          {skin.label}
+                        </span>
+                      </div>
+                      {active && (
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-slate-950">
+                          <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                        </span>
+                      )}
+                    </div>
+                    <span className="inline-flex items-center rounded-md border border-white/15 bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-slate-200">
+                      {skin.tag}
+                    </span>
+                    <p className="line-clamp-2 text-[10px] leading-snug text-slate-300">
+                      {skin.description}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Mẫu nhân vật 3D
+              </span>
+              <span className="text-[11px] font-medium text-amber-300">{activeModel.label}</span>
+            </div>
+
+            <div className={compact ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2 sm:grid-cols-4'}>
+              {CHARACTER_MODEL_OPTIONS.map((option) => {
+                const active = currentModelId === option.value;
+                const badgeText =
+                  option.value === 'classic'
+                    ? 'Cổ điển'
+                    : option.tintable
+                      ? 'Đổi màu'
+                      : '3D Động';
+                const badgeClass =
+                  option.value === 'classic'
+                    ? 'border-amber-400/30 bg-amber-500/15 text-amber-200'
+                    : option.tintable
+                      ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200'
+                      : 'border-indigo-400/30 bg-indigo-500/15 text-indigo-200';
+
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      onChange({ ...appearance, characterModel: option.value });
+                      onChangePreviewMode('human');
+                    }}
+                    className={`relative min-h-[58px] flex flex-col items-start justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                      active
+                        ? 'border-amber-400/80 bg-amber-500/15 text-amber-100 ring-1 ring-amber-400/30 shadow-md shadow-amber-950/30'
+                        : 'border-white/10 bg-slate-950/60 text-slate-200 hover:border-white/25 hover:bg-slate-800/75'
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="truncate text-xs font-bold leading-tight">
+                        {option.label}
+                      </span>
+                      {active && (
+                        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-amber-400 text-slate-950">
+                          <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                        </span>
+                      )}
+                    </div>
+                    <span
+                      className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-none ${badgeClass}`}
+                    >
+                      {badgeText}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {!activeModel.tintable && (
+            <div className="flex items-start gap-2 rounded-xl border border-indigo-400/25 bg-indigo-500/10 px-3 py-2 text-[11px] leading-relaxed text-indigo-200">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-300" aria-hidden="true" />
+              <span>
+                Mẫu <strong>{activeModel.label}</strong> sử dụng chất liệu 3D nguyên bản. Chọn{' '}
+                <strong>Cổ điển</strong> hoặc mẫu gắn nhãn <strong>Đổi màu</strong> để tùy chỉnh màu
+                da &amp; màu áo trực tiếp.
+              </span>
+            </div>
+          )}
+
+          <div
+            className={
+              activeModel.tintable ? 'opacity-100 transition-opacity' : 'opacity-65 transition-opacity'
+            }
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Màu da
+              </span>
+              <span className="font-mono text-[11px] text-slate-400">
+                {activeModel.tintable ? currentSkinColor : 'Chất liệu cố định'}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {SKIN_COLORS.map((hex) => {
+                const active = currentSkinColor.toLowerCase() === hex.toLowerCase();
+                const light = isLightHex(hex);
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => onChange({ ...appearance, skinColor: hex })}
+                    aria-label={`Chọn màu da ${hex}`}
+                    aria-pressed={active}
+                    className="group flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform duration-150 ${
+                        active
+                          ? 'scale-110 border-amber-300 ring-2 ring-amber-400/50 shadow-lg shadow-amber-500/20'
+                          : 'border-white/25 group-hover:scale-105 group-hover:border-white/60'
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    >
+                      {active && (
+                        <Check
+                          className={`h-4 w-4 ${
+                            light
+                              ? 'text-slate-900'
+                              : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div
+            className={
+              activeModel.tintable ? 'opacity-100 transition-opacity' : 'opacity-65 transition-opacity'
+            }
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Màu áo
+              </span>
+              <span className="font-mono text-[11px] text-slate-400">{appearance.shirtColor}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {shirtColorHexes.map((hex) => {
+                const active = appearance.shirtColor.toLowerCase() === hex.toLowerCase();
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => onChange({ ...appearance, shirtColor: hex })}
+                    aria-label={`Chọn màu áo ${hex}`}
+                    aria-pressed={active}
+                    className="group flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform duration-150 ${
+                        active
+                          ? 'scale-110 border-amber-300 ring-2 ring-amber-400/50 shadow-lg shadow-amber-500/20'
+                          : 'border-white/20 group-hover:scale-105 group-hover:border-white/55'
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    >
+                      {active && (
+                        <Check
+                          className="h-4 w-4 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {hatColorHexes.map((hex) => {
-            const active = appearance.hatColor.toLowerCase() === hex.toLowerCase();
-            return (
+      )}
+
+      {/* TAB 2: AURA-FARMING POSES & EMOTES + MUSIC */}
+      {activeTab === 'aura' && (
+        <div
+          role="tabpanel"
+          aria-label="Pose & Emote"
+          className={compact ? 'space-y-3.5' : 'space-y-4'}
+        >
+          {(isMusicPlaying || currentAuraEmote !== 'none') && activeMusicTrack && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-400/45 bg-gradient-to-r from-purple-950/70 via-slate-900/85 to-amber-950/50 px-3 py-2.5 shadow-lg">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-purple-500/25 text-purple-200">
+                  <Music className="h-4 w-4 animate-pulse motion-reduce:animate-none" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                      Đang phát nhạc
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-300">
+                      {activeMusicTrack.bpm} BPM
+                    </span>
+                  </div>
+                  <p className="truncate text-xs font-bold text-white">
+                    {activeMusicTrack.title}{' '}
+                    <span className="font-normal text-slate-300">· {activeMusicTrack.artist}</span>
+                  </p>
+                </div>
+              </div>
+
               <button
-                key={hex}
                 type="button"
-                onClick={() => onChange({ ...appearance, hatColor: hex })}
-                aria-label={`Chọn màu mũ ${hex}`}
-                aria-pressed={active}
-                className={`relative flex h-11 w-11 items-center justify-center rounded-full border-2 transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                  active
-                    ? 'scale-110 border-amber-300 ring-2 ring-amber-400/50'
-                    : 'border-white/20 hover:scale-105 hover:border-white/50'
-                }`}
-                style={{ backgroundColor: hex }}
+                onClick={() => {
+                  onSelectEmote?.('none');
+                  onChange({ ...appearance, auraEmote: 'none' });
+                }}
+                className="min-h-[44px] inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-rose-400/50 bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-100 transition hover:bg-rose-500/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
               >
-                {active && (
-                  <Check
-                    className="h-3.5 w-3.5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                <span>Dừng nhạc</span>
+              </button>
+            </div>
+          )}
+
+          {/* 6 Aura-Farming Poses */}
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Tư thế Aura-Farming
+              </span>
+              <span className="text-[11px] font-medium text-amber-300">
+                {activePoseMeta.label}
+              </span>
+            </div>
+
+            <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}>
+              {AURA_POSE_OPTIONS.map((option) => {
+                const active = currentAuraPose === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      onChange({ ...appearance, auraPose: option.value });
+                      onChangePreviewMode('human');
+                    }}
+                    className={`min-h-[56px] flex items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                      active
+                        ? 'border-amber-400/80 bg-amber-500/15 text-amber-50 ring-1 ring-amber-400/35 shadow-md shadow-amber-950/30'
+                        : 'border-white/10 bg-slate-950/65 text-slate-200 hover:border-amber-400/35 hover:bg-slate-900/85'
+                    }`}
+                  >
+                    <span
+                      className="mt-1 h-3 w-3 shrink-0 rounded-full border border-white/40"
+                      style={{
+                        backgroundColor: option.accentColor,
+                        boxShadow: active ? `0 0 8px ${option.accentColor}` : undefined,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="truncate text-xs font-bold text-slate-100">
+                          {option.label}
+                        </span>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <span className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+                            {option.tag}
+                          </span>
+                          {active && (
+                            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-slate-950">
+                              <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-snug text-slate-300">
+                        {option.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 5 Aura Emotes with Music */}
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Emote &amp; Nhạc Nền
+              </span>
+              <span className="text-[11px] font-medium text-purple-300">
+                {activeEmoteMeta.label}
+              </span>
+            </div>
+
+            <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}>
+              {AURA_EMOTE_OPTIONS.map((option) => {
+                const active = currentAuraEmote === option.value;
+                const track = option.trackId ? EMOTE_MUSIC_TRACKS[option.trackId] : null;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      onSelectEmote?.(option.value);
+                      onChange({ ...appearance, auraEmote: option.value });
+                      onChangePreviewMode('human');
+                    }}
+                    className={`min-h-[56px] flex items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                      active
+                        ? 'border-purple-400/85 bg-purple-500/20 text-purple-50 ring-1 ring-purple-400/35 shadow-md shadow-purple-950/40'
+                        : 'border-white/10 bg-slate-950/65 text-slate-200 hover:border-purple-400/40 hover:bg-slate-900/85'
+                    }`}
+                  >
+                    <span
+                      className="mt-1 h-3 w-3 shrink-0 rounded-full border border-white/40"
+                      style={{
+                        backgroundColor: option.accentColor,
+                        boxShadow: active ? `0 0 10px ${option.accentColor}` : undefined,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="truncate text-xs font-bold text-slate-100">
+                          {option.label}
+                        </span>
+                        {active && (
+                          <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-purple-400 text-slate-950">
+                            <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                          </span>
+                        )}
+                      </div>
+                      {track && (
+                        <div className="mt-0.5 inline-flex items-center gap-1 rounded border border-purple-400/30 bg-purple-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-purple-200">
+                          <Music className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{track.title}</span>
+                        </div>
+                      )}
+                      <p className="mt-0.5 text-[11px] leading-snug text-slate-300">
+                        {option.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* YouTube Track Reference Links */}
+          <div className="rounded-xl border border-white/10 bg-slate-950/65 p-2.5">
+            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+              <Music className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+              <span>Nhạc gốc tham chiếu (YouTube)</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[EMOTE_MUSIC_TRACKS.swagness, EMOTE_MUSIC_TRACKS.heartburn_slowed].map((track) => (
+                <a
+                  key={track.id}
+                  href={track.youtubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-slate-900/80 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-amber-400/50 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ backgroundColor: track.accentColor }}
                     aria-hidden="true"
                   />
-                )}
-              </button>
-            );
-          })}
+                  <span>
+                    {track.title} — {track.artist}
+                  </span>
+                  <ExternalLink className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* TAB 3: WOLF FORM (5 3D WOLF STYLES) */}
+      {activeTab === 'wolf' && (
+        <div role="tabpanel" aria-label="Dạng Sói" className={compact ? 'space-y-3' : 'space-y-3.5'}>
+          <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-gradient-to-r from-rose-950/60 via-slate-900/75 to-rose-950/40 px-3 py-2.5 text-xs leading-relaxed text-rose-100/95">
+            <PawPrint className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
+            <span>
+              Khi vào vai Ma Sói, bạn sẽ hóa thành hình dạng Sói 3D này trong đêm săn mồi và màn lật
+              bài cuối trận.
+            </span>
+          </div>
+
+          <div className={compact ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'}>
+            {WOLF_STYLE_OPTIONS.map((option) => {
+              const active = currentWolfStyle === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    onChange({ ...appearance, wolfStyle: option.value });
+                    onChangePreviewMode('wolf');
+                  }}
+                  className={`min-h-[56px] flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                    active
+                      ? 'border-rose-400/85 bg-rose-500/15 text-rose-50 ring-1 ring-rose-400/35 shadow-md shadow-rose-950/40'
+                      : 'border-white/10 bg-slate-950/65 text-slate-200 hover:border-rose-400/35 hover:bg-slate-900/85'
+                  }`}
+                >
+                  <span
+                    className="mt-1 h-3.5 w-3.5 shrink-0 rounded-full border border-white/40"
+                    style={{
+                      backgroundColor: option.accentColor,
+                      boxShadow: active ? `0 0 10px ${option.accentColor}` : undefined,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-bold tracking-wide text-slate-100">
+                        {option.label}
+                      </span>
+                      {active && (
+                        <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white">
+                          <Check className="h-2.5 w-2.5 stroke-[3]" aria-hidden="true" />
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-snug text-slate-300">
+                      {option.description}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: HATS, HAT COLORS & ACCESSORIES */}
+      {activeTab === 'accessories' && (
+        <div
+          role="tabpanel"
+          aria-label="Mũ và Phụ kiện"
+          className={compact ? 'space-y-3.5' : 'space-y-4'}
+        >
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Kiểu mũ
+              </span>
+              <span className="text-[11px] font-medium text-amber-300">
+                {hatStyleOptions.find((h) => h.id === appearance.hatStyle)?.label ??
+                  String(appearance.hatStyle)}
+              </span>
+            </div>
+            <div className={compact ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2 sm:grid-cols-4'}>
+              {hatStyleOptions.map((option) => {
+                const active = appearance.hatStyle === option.id;
+                return (
+                  <button
+                    key={String(option.id)}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      onChange({ ...appearance, hatStyle: option.id });
+                      onChangePreviewMode('human');
+                    }}
+                    className={`min-h-[44px] rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                      active
+                        ? 'border-amber-400/80 bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/30 shadow-inner'
+                        : 'border-white/10 bg-slate-950/65 text-slate-200 hover:border-white/25 hover:bg-slate-800/80'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className={hasHat ? 'opacity-100 transition-opacity' : 'opacity-60 transition-opacity'}>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Màu mũ
+              </span>
+              {!hasHat && <span className="text-[11px] text-slate-400">Chọn kiểu mũ để áp dụng</span>}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {hatColorHexes.map((hex) => {
+                const active = appearance.hatColor.toLowerCase() === hex.toLowerCase();
+                const light = isLightHex(hex);
+                return (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => onChange({ ...appearance, hatColor: hex })}
+                    aria-label={`Chọn màu mũ ${hex}`}
+                    aria-pressed={active}
+                    className="group flex h-11 w-11 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition-transform duration-150 ${
+                        active
+                          ? 'scale-110 border-amber-300 ring-2 ring-amber-400/50'
+                          : 'border-white/20 group-hover:scale-105 group-hover:border-white/55'
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    >
+                      {active && (
+                        <Check
+                          className={`h-3.5 w-3.5 ${
+                            light
+                              ? 'text-slate-900'
+                              : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                Phụ kiện &amp; Hào quang
+              </span>
+              <span className="text-[11px] font-medium text-amber-300">
+                {ACCESSORY_OPTIONS.find((item) => item.value === currentAccessory)?.label ?? 'Không'}
+              </span>
+            </div>
+            <div className={compact ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2 sm:grid-cols-3'}>
+              {ACCESSORY_OPTIONS.map((option) => {
+                const active = currentAccessory === option.value;
+                const dotColor = ACCESSORY_ACCENT_MAP[option.value];
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      onChange({ ...appearance, accessory: option.value });
+                      onChangePreviewMode('human');
+                    }}
+                    className={`min-h-[44px] flex items-center justify-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                      active
+                        ? 'border-amber-400/80 bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/30 shadow-inner'
+                        : 'border-white/10 bg-slate-950/65 text-slate-200 hover:border-white/25 hover:bg-slate-800/80'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/35"
+                      style={{
+                        backgroundColor: dotColor,
+                        boxShadow:
+                          option.value !== 'none' && active ? `0 0 8px ${dotColor}` : undefined,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -309,6 +1094,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   initialRoomCode,
   voiceSnapshot,
   gameVolume,
+  emoteMusicSnapshot,
+  onSelectEmote,
   onCreateRoom,
   onJoinRoom,
   onLeaveRoom,
@@ -330,6 +1117,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 }) => {
   const [playerName, setPlayerName] = useState<string>(getSavedName);
   const [appearance, setAppearance] = useState<PlayerAppearance>(getDefaultAppearance);
+  const [previewMode, setPreviewMode] = useState<'human' | 'wolf'>('human');
   const [roomCodeInput, setRoomCodeInput] = useState<string>((initialRoomCode || '').toUpperCase());
   const [formError, setFormError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
@@ -341,6 +1129,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const codeTimerRef = useRef<number | null>(null);
   const linkTimerRef = useRef<number | null>(null);
   const publicUrlTimerRef = useRef<number | null>(null);
+  const hadRoomRef = useRef<boolean>(Boolean(room));
 
   useEffect(() => {
     if (initialRoomCode) {
@@ -398,13 +1187,42 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   );
 
   useEffect(() => {
+    if (hadRoomRef.current && !room) {
+      setAppearance((prev) =>
+        prev.auraEmote && prev.auraEmote !== 'none'
+          ? { ...prev, auraEmote: 'none' }
+          : prev
+      );
+    }
+    hadRoomRef.current = Boolean(room);
+  }, [room]);
+
+  useEffect(() => {
     if (myPlayer?.appearance) {
-      setAppearance(myPlayer.appearance);
+      setAppearance((prev) => ({
+        shirtColor: myPlayer.appearance.shirtColor || prev.shirtColor,
+        hatStyle: myPlayer.appearance.hatStyle ?? prev.hatStyle,
+        hatColor: myPlayer.appearance.hatColor || prev.hatColor,
+        characterModel: myPlayer.appearance.characterModel ?? prev.characterModel ?? 'classic',
+        wolfStyle: myPlayer.appearance.wolfStyle ?? prev.wolfStyle ?? 'timber',
+        skinColor: myPlayer.appearance.skinColor ?? prev.skinColor ?? (SKIN_COLORS[1] ?? '#f5cba7'),
+        accessory: myPlayer.appearance.accessory ?? prev.accessory ?? 'none',
+        characterSkin: myPlayer.appearance.characterSkin ?? prev.characterSkin ?? 'none',
+        auraPose: myPlayer.appearance.auraPose ?? prev.auraPose ?? 'none',
+        auraEmote: myPlayer.appearance.auraEmote ?? 'none',
+      }));
     }
   }, [
     myPlayer?.appearance?.shirtColor,
     myPlayer?.appearance?.hatStyle,
     myPlayer?.appearance?.hatColor,
+    myPlayer?.appearance?.characterModel,
+    myPlayer?.appearance?.wolfStyle,
+    myPlayer?.appearance?.skinColor,
+    myPlayer?.appearance?.accessory,
+    myPlayer?.appearance?.characterSkin,
+    myPlayer?.appearance?.auraPose,
+    myPlayer?.appearance?.auraEmote,
   ]);
 
   const handleNameChange = (value: string) => {
@@ -421,13 +1239,75 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const handleAppearanceChange = (next: PlayerAppearance) => {
     setAppearance(next);
     try {
-      localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(next));
+      const { auraEmote: _omitAuraEmote, ...persistable } = next;
+      localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(persistable));
     } catch {
       // Ignore storage errors
     }
     if (room) {
       onUpdateAppearance(next);
     }
+  };
+
+  const handleRandomizeAppearance = () => {
+    const modelIds = CHARACTER_MODEL_OPTIONS.map((item) => item.value);
+    const skinIds = CHARACTER_SKIN_OPTIONS.map((item) => item.value);
+    const poseIds = AURA_POSE_OPTIONS.map((item) => item.value);
+    const wolfIds = WOLF_STYLE_OPTIONS.map((item) => item.value);
+    const hatIds = HAT_STYLES.map((item) => item.value);
+    const accessoryIds = ACCESSORY_OPTIONS.map((item) => item.value);
+
+    const nextCharacterSkin = pickRandom(skinIds, appearance.characterSkin ?? 'none');
+    const selectedSkinMeta = CHARACTER_SKIN_OPTIONS.find(
+      (item) => item.value === nextCharacterSkin
+    );
+    const nextAuraPose = pickRandom(poseIds, appearance.auraPose ?? 'none');
+    const nextModel =
+      nextCharacterSkin !== 'none'
+        ? 'classic'
+        : pickRandom(
+            modelIds,
+            previewMode === 'human' ? (appearance.characterModel ?? 'classic') : undefined
+          );
+    const nextWolf = pickRandom(
+      wolfIds,
+      previewMode === 'wolf' ? (appearance.wolfStyle ?? 'timber') : undefined
+    );
+    const nextShirt =
+      nextCharacterSkin !== 'none' && selectedSkinMeta?.shirtColor
+        ? selectedSkinMeta.shirtColor
+        : pickRandom(SHIRT_COLORS, appearance.shirtColor);
+    const nextSkin =
+      nextCharacterSkin !== 'none' && selectedSkinMeta?.skinColor
+        ? selectedSkinMeta.skinColor
+        : pickRandom(SKIN_COLORS, appearance.skinColor);
+    const nonEmptyHats = hatIds.filter((h) => h !== 'none');
+    const nextHat =
+      nextCharacterSkin !== 'none' || Math.random() < 0.15 || nonEmptyHats.length === 0
+        ? 'none'
+        : pickRandom(nonEmptyHats, appearance.hatStyle);
+    const nextHatColor = pickRandom(HAT_COLORS, appearance.hatColor);
+    const nextAccessory =
+      nextCharacterSkin !== 'none'
+        ? 'none'
+        : pickRandom(accessoryIds, appearance.accessory);
+
+    if (appearance.auraEmote && appearance.auraEmote !== 'none') {
+      onSelectEmote?.('none');
+    }
+
+    handleAppearanceChange({
+      shirtColor: nextShirt,
+      hatStyle: nextHat,
+      hatColor: nextHatColor,
+      characterModel: nextModel,
+      wolfStyle: nextWolf,
+      skinColor: nextSkin,
+      accessory: nextAccessory,
+      characterSkin: nextCharacterSkin,
+      auraPose: nextAuraPose,
+      auraEmote: 'none',
+    });
   };
 
   const validateName = (): string | null => {
@@ -587,8 +1467,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 </span>
               </div>
 
-              <div className="relative mb-5 h-60 w-full overflow-hidden rounded-xl border border-white/10 bg-gradient-to-b from-indigo-950/60 via-slate-900/80 to-amber-950/30 sm:h-72">
-                <AvatarPreview3D appearance={appearance} name={playerName.trim() || 'Người chơi'} />
+              <div className="relative mb-5 h-64 w-full sm:h-72">
+                <AvatarPreview3D
+                  appearance={appearance}
+                  name={playerName.trim() || 'Người chơi'}
+                  previewMode={previewMode}
+                  onChangePreviewMode={setPreviewMode}
+                  onRandomize={handleRandomizeAppearance}
+                />
               </div>
 
               <div className="mb-5">
@@ -613,7 +1499,13 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 />
               </div>
 
-              <AppearancePicker appearance={appearance} onChange={handleAppearanceChange} />
+              <AppearancePicker
+                appearance={appearance}
+                onChange={handleAppearanceChange}
+                onChangePreviewMode={setPreviewMode}
+                emoteMusicSnapshot={emoteMusicSnapshot}
+                onSelectEmote={onSelectEmote}
+              />
             </section>
 
             <aside className="flex flex-col gap-5 lg:col-span-5">
@@ -854,14 +1746,24 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               </span>
             </div>
 
-            <div className="relative mb-4 h-56 w-full overflow-hidden rounded-xl border border-white/10 bg-gradient-to-b from-indigo-950/60 via-slate-900/80 to-amber-950/30 sm:h-60">
+            <div className="relative mb-4 h-60 w-full sm:h-64">
               <AvatarPreview3D
                 appearance={appearance}
                 name={myPlayer?.name || playerName || 'Người chơi'}
+                previewMode={previewMode}
+                onChangePreviewMode={setPreviewMode}
+                onRandomize={handleRandomizeAppearance}
               />
             </div>
 
-            <AppearancePicker appearance={appearance} onChange={handleAppearanceChange} compact />
+            <AppearancePicker
+              appearance={appearance}
+              onChange={handleAppearanceChange}
+              onChangePreviewMode={setPreviewMode}
+              emoteMusicSnapshot={emoteMusicSnapshot}
+              onSelectEmote={onSelectEmote}
+              compact
+            />
           </section>
 
           {/* Middle Column: Player List & Test Bot Controls */}

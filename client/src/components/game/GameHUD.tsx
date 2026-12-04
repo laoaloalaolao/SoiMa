@@ -9,6 +9,7 @@ import {
   Crosshair,
   Crown,
   Droplets,
+  ExternalLink,
   Eye,
   EyeOff,
   FastForward,
@@ -26,6 +27,7 @@ import {
   Shield,
   Skull,
   Sparkles,
+  Square,
   Sun,
   Users,
   VolumeX,
@@ -33,6 +35,8 @@ import {
 } from 'lucide-react';
 import type {
   ActiveGameEvent,
+  AuraEmoteId,
+  AuraPoseId,
   DetectiveResult,
   MediumResult,
   PrivatePlayerState,
@@ -41,7 +45,15 @@ import type {
   VoiceAudioSnapshot,
   WolfSeerResult,
 } from '../../types/game';
-import { GAME_EVENTS, PHASE_INFO, ROLE_INFO } from '../../config/constants';
+import {
+  AURA_EMOTE_OPTIONS,
+  AURA_POSE_OPTIONS,
+  EMOTE_MUSIC_TRACKS,
+  GAME_EVENTS,
+  PHASE_INFO,
+  ROLE_INFO,
+} from '../../config/constants';
+import type { EmoteMusicSnapshot } from '../../services/emoteMusicService';
 import { PhaseTimer } from './PhaseTimer';
 import { renderRoleIconByKey } from './RoleCardReveal';
 import { VoiceAudioControls } from '../audio/VoiceAudioControls';
@@ -57,9 +69,11 @@ export interface GameHUDProps {
   detectiveFlashResult: DetectiveResult | null;
   voiceSnapshot: VoiceAudioSnapshot;
   gameVolume: number;
+  emoteMusicSnapshot?: EmoteMusicSnapshot;
   chatOpen: boolean;
   chatUnreadCount: number;
   onToggleChat: () => void;
+  onSetAuraState: (state: { auraPose?: AuraPoseId; auraEmote?: AuraEmoteId }) => void;
   onSelectTarget: (targetId: string | null) => void;
   onSubmitCupidLink: (targetIds: string[]) => void;
   onSubmitBodyguard: (targetId: string) => void;
@@ -130,9 +144,11 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   detectiveFlashResult,
   voiceSnapshot,
   gameVolume,
+  emoteMusicSnapshot,
   chatOpen,
   chatUnreadCount,
   onToggleChat,
+  onSetAuraState,
   onSelectTarget,
   onSubmitCupidLink,
   onSubmitBodyguard,
@@ -162,6 +178,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 }) => {
   const [roleDrawerOpen, setRoleDrawerOpen] = useState(false);
   const [rosterDrawerOpen, setRosterDrawerOpen] = useState(false);
+  const [auraPopoverOpen, setAuraPopoverOpen] = useState(false);
   const [eventExpanded, setEventExpanded] = useState(false);
 
   const [nightSubmitted, setNightSubmitted] = useState(false);
@@ -176,6 +193,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
 
   const roleDialogTitleId = useId();
   const rosterDialogTitleId = useId();
+  const auraDialogTitleId = useId();
 
   const isNight = room.phase.startsWith('NIGHT_');
   const isDay = !isNight && room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER';
@@ -227,16 +245,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   }, [room.phase, room.dayNumber]);
 
   useEffect(() => {
-    if (!roleDrawerOpen && !rosterDrawerOpen) return;
+    if (!roleDrawerOpen && !rosterDrawerOpen && !auraPopoverOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setRoleDrawerOpen(false);
         setRosterDrawerOpen(false);
+        setAuraPopoverOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [roleDrawerOpen, rosterDrawerOpen]);
+  }, [roleDrawerOpen, rosterDrawerOpen, auraPopoverOpen]);
 
   useEffect(() => {
     if (room.phase === 'HUNTER_SHOT' && selectedTargetIds[0]) {
@@ -1549,6 +1568,17 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const mediumHistory = privateState?.mediumHistory ?? [];
   const detectiveHistory = privateState?.detectiveHistory ?? [];
 
+  const currentAuraPose: AuraPoseId = me?.appearance?.auraPose ?? 'none';
+  const currentAuraEmote: AuraEmoteId = me?.appearance?.auraEmote ?? 'none';
+  const currentEmoteMeta =
+    AURA_EMOTE_OPTIONS.find((item) => item.value === currentAuraEmote) ?? AURA_EMOTE_OPTIONS[0];
+  const activeTrackId = emoteMusicSnapshot?.activeTrackId ?? currentEmoteMeta?.trackId ?? null;
+  const activeTrack = activeTrackId ? EMOTE_MUSIC_TRACKS[activeTrackId] : null;
+  const isMusicPlaying = Boolean(
+    emoteMusicSnapshot?.isPlaying && emoteMusicSnapshot.activeTrackId
+  );
+  const hasActiveAura = currentAuraPose !== 'none' || currentAuraEmote !== 'none';
+
   return (
     <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-2.5 pt-safe pb-safe sm:p-4 select-none">
       {/* TOP BAR */}
@@ -1624,6 +1654,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               onClick={() => {
                 setRosterDrawerOpen((prev) => !prev);
                 setRoleDrawerOpen(false);
+                setAuraPopoverOpen(false);
               }}
               aria-expanded={rosterDrawerOpen}
               aria-label="Bảng bỏ phiếu và danh sách người chơi"
@@ -1641,6 +1672,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 onClick={() => {
                   setRoleDrawerOpen((prev) => !prev);
                   setRosterDrawerOpen(false);
+                  setAuraPopoverOpen(false);
                 }}
                 aria-expanded={roleDrawerOpen}
                 aria-label="Xem vai trò bí mật và nhật ký tình báo"
@@ -1656,6 +1688,33 @@ export const GameHUD: React.FC<GameHUDProps> = ({
                 </span>
               </button>
             )}
+
+            {/* Aura & Emote Controls Button (Living & Dead) */}
+            <button
+              type="button"
+              data-testid="hud-aura-btn"
+              onClick={() => {
+                setAuraPopoverOpen((prev) => !prev);
+                setRoleDrawerOpen(false);
+                setRosterDrawerOpen(false);
+              }}
+              aria-expanded={auraPopoverOpen}
+              aria-label="Tư thế Aura và Emote"
+              title="Tư thế Aura & Emote"
+              className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1.5 rounded-2xl border px-2.5 sm:px-3 text-xs font-bold shadow-xl backdrop-blur-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                auraPopoverOpen || hasActiveAura || isMusicPlaying
+                  ? 'border-purple-400/65 bg-purple-500/20 text-purple-100'
+                  : 'border-white/15 bg-slate-950/85 text-slate-100 hover:border-purple-400/50'
+              }`}
+            >
+              <Sparkles
+                className={`h-4 w-4 shrink-0 ${
+                  isMusicPlaying ? 'animate-pulse motion-reduce:animate-none text-purple-300' : 'text-purple-300'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="hidden md:inline">Aura</span>
+            </button>
 
             {/* Voice & Audio Controls */}
             <VoiceAudioControls
@@ -1848,6 +1907,199 @@ export const GameHUD: React.FC<GameHUDProps> = ({
       >
         {renderBottomDock()}
       </footer>
+
+      {/* AURA-FARMING POSE & EMOTE POPOVER DRAWER */}
+      {auraPopoverOpen && (
+        <div
+          className="pointer-events-auto fixed inset-0 z-40 flex items-start justify-end bg-slate-950/50 backdrop-blur-sm p-3 sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAuraPopoverOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={auraDialogTitleId}
+            className="mt-14 w-full max-w-md max-h-[82dvh] flex flex-col overflow-hidden rounded-2xl border border-purple-400/30 bg-slate-950/95 shadow-2xl backdrop-blur-xl"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Sparkles className="h-5 w-5 text-purple-300 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <h3 id={auraDialogTitleId} className="truncate text-sm font-extrabold text-white">
+                    Tư Thế Aura &amp; Emote
+                  </h3>
+                  <p className="text-[11px] text-slate-300">
+                    Hiển thị trực tiếp cho cả bàn chơi
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAuraPopoverOpen(false)}
+                aria-label="Đóng bảng Aura và Emote"
+                className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {(isMusicPlaying || currentAuraEmote !== 'none') && activeTrack && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-400/45 bg-gradient-to-r from-purple-950/75 via-slate-900/90 to-amber-950/50 px-3 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Music
+                      className="h-4 w-4 shrink-0 animate-pulse motion-reduce:animate-none text-purple-300"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+                          Đang phát nhạc
+                        </span>
+                        {emoteMusicSnapshot?.ducked && (
+                          <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
+                            Giảm âm
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-xs font-bold text-white">{activeTrack.title}</p>
+                      <p className="truncate text-[11px] text-slate-300">{activeTrack.artist}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSetAuraState({ auraEmote: 'none' })}
+                    className="min-h-[44px] inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-rose-400/50 bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-100 transition hover:bg-rose-500/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                    <span>Dừng nhạc</span>
+                  </button>
+                </div>
+              )}
+
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    Tư thế Aura-Farming
+                  </span>
+                  <span className="text-[11px] font-medium text-amber-300">
+                    {AURA_POSE_OPTIONS.find((p) => p.value === currentAuraPose)?.label ?? 'Tự nhiên'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {AURA_POSE_OPTIONS.map((pose) => {
+                    const active = currentAuraPose === pose.value;
+                    return (
+                      <button
+                        key={pose.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onSetAuraState({ auraPose: pose.value })}
+                        className={`min-h-[48px] flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                          active
+                            ? 'border-amber-400/80 bg-amber-500/20 text-amber-100 ring-1 ring-amber-400/30'
+                            : 'border-white/10 bg-slate-900/75 text-slate-200 hover:border-amber-400/40'
+                        }`}
+                      >
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/40"
+                          style={{
+                            backgroundColor: pose.accentColor,
+                            boxShadow: active ? `0 0 8px ${pose.accentColor}` : undefined,
+                          }}
+                          aria-hidden="true"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-bold">{pose.label}</div>
+                          <div className="truncate text-[10px] text-slate-400">{pose.tag}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    Emote &amp; Nhạc Nền
+                  </span>
+                  <span className="text-[11px] font-medium text-purple-300">
+                    {currentEmoteMeta.label}
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {AURA_EMOTE_OPTIONS.map((emote) => {
+                    const active = currentAuraEmote === emote.value;
+                    const track = emote.trackId ? EMOTE_MUSIC_TRACKS[emote.trackId] : null;
+                    return (
+                      <button
+                        key={emote.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onSetAuraState({ auraEmote: emote.value })}
+                        className={`min-h-[48px] flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                          active
+                            ? 'border-purple-400/85 bg-purple-500/20 text-purple-100 ring-1 ring-purple-400/35'
+                            : 'border-white/10 bg-slate-900/75 text-slate-200 hover:border-purple-400/40'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/40"
+                            style={{
+                              backgroundColor: emote.accentColor,
+                              boxShadow: active ? `0 0 8px ${emote.accentColor}` : undefined,
+                            }}
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-bold">{emote.label}</div>
+                            {track && (
+                              <div className="truncate text-[10px] text-purple-200">
+                                {track.title}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        {active && (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-purple-300" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="border-t border-slate-800 pt-3">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  <Music className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                  <span>Nhạc gốc tham chiếu</span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {[EMOTE_MUSIC_TRACKS.swagness, EMOTE_MUSIC_TRACKS.heartburn_slowed].map(
+                    (track) => (
+                      <a
+                        key={track.id}
+                        href={track.youtubeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-[36px] inline-flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-slate-900/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-amber-400/50 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      >
+                        <span className="truncate">
+                          {track.title} — {track.artist}
+                        </span>
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                      </a>
+                    )
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* SECRET ROLE & PRIVATE INTELLIGENCE DRAWER */}
       {roleDrawerOpen && privateState && myRoleInfo && (

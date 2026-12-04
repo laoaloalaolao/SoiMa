@@ -1,4 +1,10 @@
 import type {
+  AccessoryStyle,
+  AuraEmoteId,
+  AuraPoseId,
+  CharacterModelId,
+  CharacterSkinId,
+  EmoteMusicTrackId,
   EventFrequency,
   Faction,
   GameEventId,
@@ -10,6 +16,7 @@ import type {
   RoomSettings,
   RuleModifiers,
   TieVoteBehavior,
+  WolfStyleId,
 } from '../types/game';
 
 export const MIN_PLAYERS = 5;
@@ -861,6 +868,8 @@ export const HAT_STYLES: Array<{ value: HatStyle; label: string }> = [
   { value: 'straw', label: 'Nón rơm' },
   { value: 'crown', label: 'Vương miện' },
   { value: 'bandana', label: 'Khăn buộc' },
+  { value: 'wolf_hood', label: 'Mũ Tai Sói' },
+  { value: 'horns', label: 'Sừng Quỷ' },
 ];
 
 export const HAT_COLORS = [
@@ -872,4 +881,313 @@ export const HAT_COLORS = [
   '#b45309',
   '#f59e0b',
   '#e2e8f0',
+];
+
+export const SKIN_COLORS: string[] = [
+  '#fde2c4',
+  '#f5cba7',
+  '#e0ac69',
+  '#c68642',
+  '#8d5524',
+  '#5c3824',
+];
+
+export const CHARACTER_MODEL_OPTIONS: Array<{
+  value: CharacterModelId;
+  label: string;
+  tag: string;
+  tintable: boolean;
+}> = [
+  { value: 'classic', label: 'Cổ điển', tag: 'Tùy biến', tintable: true },
+  { value: 'farmer', label: 'Nông dân', tag: 'Dân làng', tintable: true },
+  { value: 'medieval', label: 'Trung cổ', tag: 'Dân làng', tintable: true },
+  { value: 'witch', label: 'Phù thủy', tag: 'Huyền bí', tintable: true },
+  { value: 'knight', label: 'Kỵ sĩ', tag: 'Hiệp sĩ', tintable: true },
+  { value: 'rogue', label: 'Sát thủ', tag: 'Bóng tối', tintable: false },
+  { value: 'mage', label: 'Pháp sư', tag: 'Phép thuật', tintable: false },
+  { value: 'barbarian', label: 'Chiến binh', tag: 'Dũng mãnh', tintable: false },
+];
+
+export const WOLF_STYLE_OPTIONS: Array<{
+  value: WolfStyleId;
+  label: string;
+  description: string;
+  accentColor: string;
+}> = [
+  {
+    value: 'timber',
+    label: 'Sói Xám',
+    description: 'Bộ lông xám rừng cổ điển, ánh mắt vàng săn mồi trong đêm.',
+    accentColor: '#94a3b8',
+  },
+  {
+    value: 'crimson',
+    label: 'Sói Huyết Nguyệt',
+    description: 'Bộ lông đen ánh đỏ máu, tỏa sát khí dưới đêm Trăng Máu.',
+    accentColor: '#ef4444',
+  },
+  {
+    value: 'frost',
+    label: 'Sói Băng',
+    description: 'Bộ lông trắng xanh băng giá với đôi mắt lam lạnh lẽo.',
+    accentColor: '#38bdf8',
+  },
+  {
+    value: 'husky',
+    label: 'Sói Bắc Cực',
+    description: 'Sói tuyết hoang dã khoang đen trắng, nhanh nhẹn và bền bỉ.',
+    accentColor: '#e2e8f0',
+  },
+  {
+    value: 'fox',
+    label: 'Hồ Ly Đêm',
+    description: 'Linh hồ lông cam đỏ ranh mãnh, ẩn hiện ma mị giữa rừng khuya.',
+    accentColor: '#f97316',
+  },
+];
+
+export const ACCESSORY_OPTIONS: Array<{
+  value: AccessoryStyle;
+  label: string;
+}> = [
+  { value: 'none', label: 'Không' },
+  { value: 'lantern', label: 'Đèn lồng' },
+  { value: 'cape', label: 'Áo choàng' },
+  { value: 'aura_ember', label: 'Hào quang Lửa' },
+  { value: 'aura_moon', label: 'Hào quang Trăng' },
+];
+
+export interface EmoteMusicTrackMeta {
+  id: EmoteMusicTrackId;
+  title: string;
+  artist: string;
+  youtubeId: string;
+  youtubeUrl: string;
+  bpm: number;
+  mood: string;
+  accentColor: string;
+}
+
+export const EMOTE_MUSIC_TRACKS: Record<EmoteMusicTrackId, EmoteMusicTrackMeta> = {
+  swagness: {
+    id: 'swagness',
+    title: 'Swagness (TikTok Dance Beat)',
+    artist: 'fss',
+    youtubeId: '9ootZ6TDdeE',
+    youtubeUrl: 'https://youtu.be/9ootZ6TDdeE?si=ADZjtanvbSPuV5gT',
+    bpm: 128,
+    mood: 'Phonk / Viral Aura Beat',
+    accentColor: '#f59e0b',
+  },
+  heartburn_slowed: {
+    id: 'heartburn_slowed',
+    title: 'Heartburn (Slowed + Reverb)',
+    artist: 'Tenseoh',
+    youtubeId: 'FQoyuGNkVpQ',
+    youtubeUrl: 'https://youtu.be/FQoyuGNkVpQ?si=T9kz4YIwKRHikgSS',
+    bpm: 92,
+    mood: 'Dreamy Slowed + Reverb',
+    accentColor: '#a855f7',
+  },
+};
+
+export interface CharacterSkinMetadata {
+  value: CharacterSkinId;
+  label: string;
+  tag: string;
+  description: string;
+  accentColor: string;
+  secondaryColor: string;
+  skinColor?: string;
+  shirtColor?: string;
+}
+
+export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
+  {
+    value: 'none',
+    label: 'Tùy chỉnh (Mặc định)',
+    tag: 'Cơ bản',
+    description: 'Tự phối màu áo, màu da, mũ và phụ kiện theo ý thích.',
+    accentColor: '#94a3b8',
+    secondaryColor: '#475569',
+  },
+  {
+    value: 'piccolo',
+    label: 'Piccolo (Namek)',
+    tag: 'Aura Farming',
+    description: 'Khăn xếp trắng, giáp vai nặng, áo choàng gió bay và khí ki lục bảo.',
+    accentColor: '#4ade80',
+    secondaryColor: '#f8fafc',
+    skinColor: '#c68642',
+    shirtColor: '#9333ea',
+  },
+  {
+    value: 'uchiha',
+    label: 'Uchiha (Sharingan)',
+    tag: 'Huyễn Thuật',
+    description: 'Mắt Sharingan đỏ rực, băng trán shinobi và áo choàng hắc hỏa.',
+    accentColor: '#ef4444',
+    secondaryColor: '#1e293b',
+    skinColor: '#fde2c4',
+    shirtColor: '#475569',
+  },
+  {
+    value: 'sung_jin_woo',
+    label: 'Sung Jin-Woo',
+    tag: 'Shadow Monarch',
+    description: 'Áo khoác thợ săn cổ cao, mắt lam tím và trụ bóng tối ARISE.',
+    accentColor: '#a855f7',
+    secondaryColor: '#38bdf8',
+    skinColor: '#fde2c4',
+    shirtColor: '#475569',
+  },
+  {
+    value: 'gohan',
+    label: 'Gohan (Beast)',
+    tag: 'Siêu Thần',
+    description: 'Tóc bạc dựng đứng sắc bén, võ phục tím và tia sét ki bùng nổ.',
+    accentColor: '#e2e8f0',
+    secondaryColor: '#a855f7',
+    skinColor: '#f5cba7',
+    shirtColor: '#4f46e5',
+  },
+  {
+    value: 'batman',
+    label: 'Batman (Dark Knight)',
+    tag: 'Kỵ Sĩ Đêm',
+    description: 'Mặt nạ dơi mắt trắng, thắt lưng vàng, huy hiệu ngực và áo choàng đen.',
+    accentColor: '#38bdf8',
+    secondaryColor: '#facc15',
+    skinColor: '#f5cba7',
+    shirtColor: '#475569',
+  },
+  {
+    value: 'gojo',
+    label: 'Satoru Gojo',
+    tag: 'Vô Hạn',
+    description: 'Bịt mắt đen, tóc tuyết trắng và quỹ đạo Hư Thức Tử hội tụ.',
+    accentColor: '#38bdf8',
+    secondaryColor: '#ef4444',
+    skinColor: '#fde2c4',
+    shirtColor: '#475569',
+  },
+  {
+    value: 'jotaro',
+    label: 'Jotaro Kujo',
+    tag: 'Stardust',
+    description: 'Mũ lưỡi trai liền tóc, dây xích cổ vàng và hào quang ゴゴゴ.',
+    accentColor: '#9333ea',
+    secondaryColor: '#fbbf24',
+    skinColor: '#e0ac69',
+    shirtColor: '#4f46e5',
+  },
+  {
+    value: 'aizen',
+    label: 'Sosuke Aizen',
+    tag: 'Chủ Tể',
+    description: 'Áo choàng trắng Hueco Mundo, tóc vuốt ngược và linh áp vàng tím.',
+    accentColor: '#fbbf24',
+    secondaryColor: '#7e22ce',
+    skinColor: '#fde2c4',
+    shirtColor: '#475569',
+  },
+];
+
+export interface AuraPoseMetadata {
+  value: AuraPoseId;
+  label: string;
+  tag: string;
+  description: string;
+  accentColor: string;
+}
+
+export const AURA_POSE_OPTIONS: AuraPoseMetadata[] = [
+  {
+    value: 'none',
+    label: 'Tự nhiên (Mặc định)',
+    tag: 'Ngồi gỗ',
+    description: 'Tư thế ngồi tự nhiên quanh đống lửa trại.',
+    accentColor: '#94a3b8',
+  },
+  {
+    value: 'piccolo_aura',
+    label: 'Piccolo Khoanh Tay',
+    tag: 'Kinh điển',
+    description: 'Đứng hiên ngang khoanh tay trước ngực, mắt liếc lạnh lùng, áo choàng tung bay.',
+    accentColor: '#4ade80',
+  },
+  {
+    value: 'monarch_arise',
+    label: 'Bá Chủ (Arise)',
+    tag: 'Lơ lửng',
+    description: 'Lơ lửng triệu hồi bóng tối bằng bàn tay úp xuống đầy uy áp.',
+    accentColor: '#a855f7',
+  },
+  {
+    value: 'uchiha_perch',
+    label: 'Án Ngữ (Uchiha)',
+    tag: 'Rình rập',
+    description: 'Tư thế cúi thấp dồn lực, một tay tỳ gối, ánh nhìn sắc lẹm.',
+    accentColor: '#ef4444',
+  },
+  {
+    value: 'gargoyle_brood',
+    label: 'Kỵ Sĩ Đêm (Brood)',
+    tag: 'Uy nghiêm',
+    description: 'Đứng rộng chân vững chãi, vai gồng lực, cằm thu sau cổ áo.',
+    accentColor: '#38bdf8',
+  },
+  {
+    value: 'infinity_hover',
+    label: 'Vô Hạn Lơ Lửng',
+    tag: 'Thần thái',
+    description: 'Lơ lửng không trọng lực trên không trung, một tay giơ cao tụ năng lượng.',
+    accentColor: '#06b6d4',
+  },
+];
+
+export interface AuraEmoteMetadata {
+  value: AuraEmoteId;
+  label: string;
+  description: string;
+  trackId: EmoteMusicTrackId | null;
+  accentColor: string;
+}
+
+export const AURA_EMOTE_OPTIONS: AuraEmoteMetadata[] = [
+  {
+    value: 'none',
+    label: 'Tắt Emote',
+    description: 'Dừng biểu cảm và tắt nhạc nền emote.',
+    trackId: null,
+    accentColor: '#64748b',
+  },
+  {
+    value: 'swag_walk',
+    label: 'Swagness Aura',
+    description: 'Nhún vai theo nhịp 128 BPM cùng vòng sóng năng lượng vàng hổ phách.',
+    trackId: 'swagness',
+    accentColor: '#f59e0b',
+  },
+  {
+    value: 'piccolo_flex',
+    label: 'Namekian Power Drop',
+    description: 'Bùng nổ luồng ki ngọc lục bảo và hất áo choàng theo nhịp drop.',
+    trackId: 'swagness',
+    accentColor: '#4ade80',
+  },
+  {
+    value: 'heartburn_float',
+    label: 'Heartburn Slowed',
+    description: 'Lơ lửng chậm rãi mơ màng giữa vòng bụi sao tím lam 92 BPM.',
+    trackId: 'heartburn_slowed',
+    accentColor: '#a855f7',
+  },
+  {
+    value: 'monarch_domain',
+    label: 'Shadow Domain',
+    description: 'Mở rộng lãnh địa bóng tối tím đỏ cùng các trụ linh áp dâng trào.',
+    trackId: 'heartburn_slowed',
+    accentColor: '#ec4899',
+  },
 ];

@@ -269,6 +269,29 @@ export function registerSocketHandlers(
       }
     );
 
+    socket.on(
+      'room:set_aura_state',
+      (rawPayload?: unknown, cb?: unknown) => {
+        try {
+          const payload = asRecord(rawPayload);
+          const { room, player } = requireRoomAndPlayer(socket.id);
+          roomManager.updateAuraState(room.roomCode, player.id, {
+            auraPose: payload.auraPose,
+            auraEmote: payload.auraEmote,
+          });
+          emitRoomState(room);
+          safeAck(cb, { ok: true });
+        } catch (err) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : 'Không thể cập nhật tư thế / emote.';
+          socket.emit('error:toast', { message });
+          safeAck(cb, { ok: false, error: message });
+        }
+      }
+    );
+
     socket.on('room:update_settings', (rawPayload?: unknown, cb?: unknown) => {
       try {
         const payload = asRecord(rawPayload);

@@ -9,6 +9,7 @@ export interface SceneGeometries {
   // Articulated body
   hips: THREE.BoxGeometry;
   thigh: THREE.BoxGeometry;
+  thighVertical: THREE.BoxGeometry;
   shin: THREE.BoxGeometry;
   bootCuff: THREE.BoxGeometry;
   bootFoot: THREE.BoxGeometry;
@@ -50,6 +51,71 @@ export interface SceneGeometries {
   bandanaTop: THREE.BoxGeometry;
   bandanaKnot: THREE.IcosahedronGeometry;
   bandanaTail: THREE.BoxGeometry;
+
+  // New hats: wolf_hood & horns
+  wolfHoodCowl: THREE.BoxGeometry;
+  wolfHoodTop: THREE.BoxGeometry;
+  wolfHoodEarOuter: THREE.ConeGeometry;
+  wolfHoodEarInner: THREE.ConeGeometry;
+  wolfHoodSnout: THREE.BoxGeometry;
+  wolfHoodNose: THREE.BoxGeometry;
+
+  hornBand: THREE.CylinderGeometry;
+  hornBase: THREE.ConeGeometry;
+  hornTip: THREE.ConeGeometry;
+
+  // New accessories: lantern, cape, aura_ember, aura_moon
+  lanternHook: THREE.TorusGeometry;
+  lanternCap: THREE.ConeGeometry;
+  lanternBase: THREE.CylinderGeometry;
+  lanternPost: THREE.BoxGeometry;
+  lanternCore: THREE.OctahedronGeometry;
+  lanternGlass: THREE.CylinderGeometry;
+
+  capeClasp: THREE.BoxGeometry;
+  capeBody: THREE.BufferGeometry;
+  skinCapeBody: THREE.BufferGeometry;
+  batCapeBody: THREE.BufferGeometry;
+
+  // Stylized Skin & Aura geometries
+  turbanWrap: THREE.TorusGeometry;
+  turbanCrown: THREE.SphereGeometry;
+  turbanGem: THREE.OctahedronGeometry;
+  antenna: THREE.CylinderGeometry;
+  pointedEar: THREE.ConeGeometry;
+  pauldron: THREE.BoxGeometry;
+  pauldronRim: THREE.BoxGeometry;
+  headbandBand: THREE.BoxGeometry;
+  headbandPlate: THREE.BoxGeometry;
+  highCollarBack: THREE.BoxGeometry;
+  highCollarSide: THREE.BoxGeometry;
+  trenchCoatSkirt: THREE.CylinderGeometry;
+  hairSpike: THREE.ConeGeometry;
+  hairSpikeTall: THREE.ConeGeometry;
+  hairParted: THREE.BoxGeometry;
+  hairStrand: THREE.BoxGeometry;
+  blindfold: THREE.BoxGeometry;
+  cowlMask: THREE.BoxGeometry;
+  batEar: THREE.ConeGeometry;
+  batCrest: THREE.BoxGeometry;
+  utilityBeltPouch: THREE.BoxGeometry;
+  peakedCapCrown: THREE.CylinderGeometry;
+  peakedCapVisor: THREE.BoxGeometry;
+  capEmblem: THREE.OctahedronGeometry;
+  goldChainLink: THREE.TorusGeometry;
+  eyeSlit: THREE.BoxGeometry;
+  chestCore: THREE.OctahedronGeometry;
+  sashBand: THREE.CylinderGeometry;
+
+  auraShard: THREE.ConeGeometry;
+  auraPillar: THREE.CylinderGeometry;
+  auraOrb: THREE.SphereGeometry;
+  auraShockwaveRing: THREE.RingGeometry;
+  auraSigilHex: THREE.RingGeometry;
+
+  accessoryAuraOuter: THREE.RingGeometry;
+  accessoryAuraInner: THREE.RingGeometry;
+  accessoryAuraOrb: THREE.OctahedronGeometry;
 
   hairTop: THREE.BoxGeometry;
   hairBack: THREE.BoxGeometry;
@@ -115,6 +181,58 @@ export interface SceneMaterials {
   dousedFlame: THREE.MeshStandardMaterial;
   charmedAura: THREE.MeshBasicMaterial;
   dousedAura: THREE.MeshBasicMaterial;
+
+  // New hat & accessory materials
+  wolfHoodFur: THREE.MeshStandardMaterial;
+  wolfHoodNose: THREE.MeshStandardMaterial;
+  hornBand: THREE.MeshStandardMaterial;
+  hornMaterial: THREE.MeshStandardMaterial;
+  lanternIron: THREE.MeshStandardMaterial;
+  lanternGlow: THREE.MeshStandardMaterial;
+  lanternGlass: THREE.MeshStandardMaterial;
+  auraEmberRing: THREE.MeshBasicMaterial;
+  auraEmberOrb: THREE.MeshStandardMaterial;
+  auraMoonRing: THREE.MeshBasicMaterial;
+  auraMoonOrb: THREE.MeshStandardMaterial;
+
+  // Stylized Skin & Aura materials
+  whiteCloth: THREE.MeshStandardMaterial;
+  obsidianCloth: THREE.MeshStandardMaterial;
+  charcoalArmor: THREE.MeshStandardMaterial;
+  purpleGi: THREE.MeshStandardMaterial;
+  crimsonTrim: THREE.MeshStandardMaterial;
+  navyUniform: THREE.MeshStandardMaterial;
+  indigoSash: THREE.MeshStandardMaterial;
+  steelMetal: THREE.MeshStandardMaterial;
+  ravenHair: THREE.MeshStandardMaterial;
+  silverHair: THREE.MeshStandardMaterial;
+  snowHair: THREE.MeshStandardMaterial;
+  auburnHair: THREE.MeshStandardMaterial;
+  piccoloSkin: THREE.MeshStandardMaterial;
+  piccoloNose: THREE.MeshStandardMaterial;
+  sharinganEye: THREE.MeshStandardMaterial;
+  monarchEye: THREE.MeshStandardMaterial;
+  batEye: THREE.MeshStandardMaterial;
+  amberEye: THREE.MeshStandardMaterial;
+  beastEye: THREE.MeshStandardMaterial;
+  sixEyesShimmer: THREE.MeshStandardMaterial;
+  auraEmeraldRing: THREE.MeshBasicMaterial;
+  auraEmeraldShard: THREE.MeshStandardMaterial;
+  auraCrimsonRing: THREE.MeshBasicMaterial;
+  auraCrimsonShard: THREE.MeshStandardMaterial;
+  auraShadowRing: THREE.MeshBasicMaterial;
+  auraShadowPillar: THREE.MeshStandardMaterial;
+  auraBeastRing: THREE.MeshBasicMaterial;
+  auraBeastShard: THREE.MeshStandardMaterial;
+  auraBatRing: THREE.MeshBasicMaterial;
+  auraBatWisp: THREE.MeshStandardMaterial;
+  auraInfinityRing: THREE.MeshBasicMaterial;
+  auraRedOrb: THREE.MeshStandardMaterial;
+  auraBlueOrb: THREE.MeshStandardMaterial;
+  auraJotaroRing: THREE.MeshBasicMaterial;
+  auraJotaroShard: THREE.MeshStandardMaterial;
+  auraReiatsuRing: THREE.MeshBasicMaterial;
+  auraReiatsuPillar: THREE.MeshStandardMaterial;
 }
 
 export interface SceneAssets {
@@ -132,6 +250,92 @@ interface CachedColorMaterial {
 
 const colorMaterialCache = new Map<string, CachedColorMaterial>();
 
+function createCapeGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.23, 0);
+  shape.lineTo(0.23, 0);
+  shape.lineTo(0.41, -0.82);
+  shape.lineTo(0, -0.88);
+  shape.lineTo(-0.41, -0.82);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.036,
+    bevelEnabled: false,
+    curveSegments: 2,
+  });
+
+  // Add subtle backward drape curve so the cape flows away from the torso/log
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const t = Math.min(1, Math.max(0, -y / 0.88));
+    const curveZ = -t * t * 0.22 - t * 0.05;
+    pos.setZ(i, pos.getZ(i) + curveZ);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createSkinCapeGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.27, 0);
+  shape.lineTo(0.27, 0);
+  shape.lineTo(0.49, -0.96);
+  shape.lineTo(0, -1.04);
+  shape.lineTo(-0.49, -0.96);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.036,
+    bevelEnabled: false,
+    curveSegments: 2,
+  });
+
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const t = Math.min(1, Math.max(0, -y / 1.04));
+    const curveZ = -t * t * 0.25 - t * 0.06;
+    pos.setZ(i, pos.getZ(i) + curveZ);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function createBatCapeGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.28, 0);
+  shape.lineTo(0.28, 0);
+  shape.lineTo(0.56, -0.98);
+  shape.lineTo(0.32, -0.88);
+  shape.lineTo(0.14, -1.04);
+  shape.lineTo(0, -0.92);
+  shape.lineTo(-0.14, -1.04);
+  shape.lineTo(-0.32, -0.88);
+  shape.lineTo(-0.56, -0.98);
+  shape.closePath();
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.034,
+    bevelEnabled: false,
+    curveSegments: 2,
+  });
+
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const t = Math.min(1, Math.max(0, -y / 1.04));
+    const curveZ = -t * t * 0.24 - t * 0.06;
+    pos.setZ(i, pos.getZ(i) + curveZ);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function createSceneAssets(): SceneAssets {
   const geometries: SceneGeometries = {
     seatLog: new THREE.CylinderGeometry(0.28, 0.3, 1.36, 9),
@@ -139,6 +343,7 @@ function createSceneAssets(): SceneAssets {
 
     hips: new THREE.BoxGeometry(0.5, 0.18, 0.36),
     thigh: new THREE.BoxGeometry(0.17, 0.17, 0.42),
+    thighVertical: new THREE.BoxGeometry(0.17, 0.36, 0.17),
     shin: new THREE.BoxGeometry(0.15, 0.34, 0.15),
     bootCuff: new THREE.BoxGeometry(0.18, 0.075, 0.18),
     bootFoot: new THREE.BoxGeometry(0.175, 0.15, 0.27),
@@ -179,6 +384,68 @@ function createSceneAssets(): SceneAssets {
     bandanaTop: new THREE.BoxGeometry(0.43, 0.06, 0.43),
     bandanaKnot: new THREE.IcosahedronGeometry(0.058, 0),
     bandanaTail: new THREE.BoxGeometry(0.045, 0.18, 0.025),
+
+    wolfHoodCowl: new THREE.BoxGeometry(0.475, 0.34, 0.46),
+    wolfHoodTop: new THREE.BoxGeometry(0.495, 0.14, 0.48),
+    wolfHoodEarOuter: new THREE.ConeGeometry(0.098, 0.25, 4),
+    wolfHoodEarInner: new THREE.ConeGeometry(0.054, 0.155, 4),
+    wolfHoodSnout: new THREE.BoxGeometry(0.18, 0.085, 0.16),
+    wolfHoodNose: new THREE.BoxGeometry(0.072, 0.052, 0.052),
+
+    hornBand: new THREE.CylinderGeometry(0.248, 0.255, 0.065, 10),
+    hornBase: new THREE.ConeGeometry(0.068, 0.24, 6),
+    hornTip: new THREE.ConeGeometry(0.044, 0.22, 6),
+
+    lanternHook: new THREE.TorusGeometry(0.048, 0.012, 6, 10, Math.PI * 1.35),
+    lanternCap: new THREE.ConeGeometry(0.11, 0.085, 6),
+    lanternBase: new THREE.CylinderGeometry(0.088, 0.098, 0.045, 6),
+    lanternPost: new THREE.BoxGeometry(0.016, 0.19, 0.016),
+    lanternCore: new THREE.OctahedronGeometry(0.066, 0),
+    lanternGlass: new THREE.CylinderGeometry(0.078, 0.072, 0.175, 6),
+
+    capeClasp: new THREE.BoxGeometry(0.48, 0.075, 0.09),
+    capeBody: createCapeGeometry(),
+    skinCapeBody: createSkinCapeGeometry(),
+    batCapeBody: createBatCapeGeometry(),
+
+    turbanWrap: new THREE.TorusGeometry(0.225, 0.085, 8, 14),
+    turbanCrown: new THREE.SphereGeometry(0.235, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.62),
+    turbanGem: new THREE.OctahedronGeometry(0.052, 0),
+    antenna: new THREE.CylinderGeometry(0.016, 0.024, 0.18, 6),
+    pointedEar: new THREE.ConeGeometry(0.055, 0.18, 4),
+    pauldron: new THREE.BoxGeometry(0.24, 0.13, 0.34),
+    pauldronRim: new THREE.BoxGeometry(0.27, 0.045, 0.37),
+    headbandBand: new THREE.BoxGeometry(0.45, 0.08, 0.45),
+    headbandPlate: new THREE.BoxGeometry(0.22, 0.065, 0.025),
+    highCollarBack: new THREE.BoxGeometry(0.48, 0.24, 0.07),
+    highCollarSide: new THREE.BoxGeometry(0.06, 0.22, 0.32),
+    trenchCoatSkirt: new THREE.CylinderGeometry(0.30, 0.38, 0.42, 8),
+    hairSpike: new THREE.ConeGeometry(0.075, 0.26, 4),
+    hairSpikeTall: new THREE.ConeGeometry(0.085, 0.36, 4),
+    hairParted: new THREE.BoxGeometry(0.22, 0.09, 0.12),
+    hairStrand: new THREE.BoxGeometry(0.036, 0.16, 0.036),
+    blindfold: new THREE.BoxGeometry(0.445, 0.115, 0.445),
+    cowlMask: new THREE.BoxGeometry(0.445, 0.27, 0.445),
+    batEar: new THREE.ConeGeometry(0.055, 0.24, 4),
+    batCrest: new THREE.BoxGeometry(0.18, 0.08, 0.025),
+    utilityBeltPouch: new THREE.BoxGeometry(0.08, 0.085, 0.06),
+    peakedCapCrown: new THREE.CylinderGeometry(0.23, 0.245, 0.14, 8),
+    peakedCapVisor: new THREE.BoxGeometry(0.34, 0.032, 0.20),
+    capEmblem: new THREE.OctahedronGeometry(0.042, 0),
+    goldChainLink: new THREE.TorusGeometry(0.052, 0.014, 5, 8),
+    eyeSlit: new THREE.BoxGeometry(0.09, 0.032, 0.022),
+    chestCore: new THREE.OctahedronGeometry(0.058, 0),
+    sashBand: new THREE.CylinderGeometry(0.308, 0.318, 0.11, 8),
+
+    auraShard: new THREE.ConeGeometry(0.052, 0.28, 4),
+    auraPillar: new THREE.CylinderGeometry(0.04, 0.065, 0.95, 6),
+    auraOrb: new THREE.SphereGeometry(0.075, 10, 8),
+    auraShockwaveRing: new THREE.RingGeometry(0.55, 0.72, 32),
+    auraSigilHex: new THREE.RingGeometry(0.76, 0.86, 6),
+
+    accessoryAuraOuter: new THREE.RingGeometry(0.68, 0.78, 28),
+    accessoryAuraInner: new THREE.RingGeometry(0.48, 0.55, 6),
+    accessoryAuraOrb: new THREE.OctahedronGeometry(0.052, 0),
 
     hairTop: new THREE.BoxGeometry(0.45, 0.1, 0.44),
     hairBack: new THREE.BoxGeometry(0.44, 0.28, 0.08),
@@ -321,6 +588,348 @@ function createSceneAssets(): SceneAssets {
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
+    wolfHoodFur: new THREE.MeshStandardMaterial({
+      color: '#475569',
+      roughness: 0.9,
+      flatShading: true,
+    }),
+    wolfHoodNose: new THREE.MeshStandardMaterial({
+      color: '#0f172a',
+      roughness: 0.42,
+      flatShading: true,
+    }),
+    hornBand: new THREE.MeshStandardMaterial({
+      color: '#1e1b24',
+      roughness: 0.5,
+      metalness: 0.55,
+      flatShading: true,
+    }),
+    hornMaterial: new THREE.MeshStandardMaterial({
+      color: '#7f1d1d',
+      emissive: '#450a0a',
+      emissiveIntensity: 0.3,
+      roughness: 0.42,
+      metalness: 0.18,
+      flatShading: true,
+    }),
+    lanternIron: new THREE.MeshStandardMaterial({
+      color: '#1e293b',
+      roughness: 0.52,
+      metalness: 0.62,
+      flatShading: true,
+    }),
+    lanternGlow: new THREE.MeshStandardMaterial({
+      color: '#fef08a',
+      emissive: '#f59e0b',
+      emissiveIntensity: 2.35,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    lanternGlass: new THREE.MeshStandardMaterial({
+      color: '#fde68a',
+      emissive: '#f59e0b',
+      emissiveIntensity: 0.75,
+      transparent: true,
+      opacity: 0.46,
+      roughness: 0.15,
+      flatShading: true,
+    }),
+    auraEmberRing: new THREE.MeshBasicMaterial({
+      color: '#f97316',
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraEmberOrb: new THREE.MeshStandardMaterial({
+      color: '#fdba74',
+      emissive: '#f97316',
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraMoonRing: new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.68,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraMoonOrb: new THREE.MeshStandardMaterial({
+      color: '#bae6fd',
+      emissive: '#60a5fa',
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
+
+    whiteCloth: new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      roughness: 0.75,
+      flatShading: true,
+    }),
+    obsidianCloth: new THREE.MeshStandardMaterial({
+      color: '#0f172a',
+      roughness: 0.72,
+      flatShading: true,
+    }),
+    charcoalArmor: new THREE.MeshStandardMaterial({
+      color: '#1e293b',
+      roughness: 0.58,
+      metalness: 0.25,
+      flatShading: true,
+    }),
+    purpleGi: new THREE.MeshStandardMaterial({
+      color: '#5b21b6',
+      roughness: 0.8,
+      flatShading: true,
+    }),
+    crimsonTrim: new THREE.MeshStandardMaterial({
+      color: '#dc2626',
+      roughness: 0.72,
+      flatShading: true,
+    }),
+    navyUniform: new THREE.MeshStandardMaterial({
+      color: '#172554',
+      roughness: 0.78,
+      flatShading: true,
+    }),
+    indigoSash: new THREE.MeshStandardMaterial({
+      color: '#4c1d95',
+      roughness: 0.72,
+      flatShading: true,
+    }),
+    steelMetal: new THREE.MeshStandardMaterial({
+      color: '#94a3b8',
+      roughness: 0.28,
+      metalness: 0.82,
+      flatShading: true,
+    }),
+    ravenHair: new THREE.MeshStandardMaterial({
+      color: '#09090b',
+      roughness: 0.88,
+      flatShading: true,
+    }),
+    silverHair: new THREE.MeshStandardMaterial({
+      color: '#e2e8f0',
+      roughness: 0.65,
+      flatShading: true,
+    }),
+    snowHair: new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      roughness: 0.6,
+      flatShading: true,
+    }),
+    auburnHair: new THREE.MeshStandardMaterial({
+      color: '#451a03',
+      roughness: 0.85,
+      flatShading: true,
+    }),
+    piccoloSkin: new THREE.MeshStandardMaterial({
+      color: '#4ade80',
+      roughness: 0.76,
+      flatShading: true,
+    }),
+    piccoloNose: new THREE.MeshStandardMaterial({
+      color: '#22c55e',
+      roughness: 0.78,
+      flatShading: true,
+    }),
+    sharinganEye: new THREE.MeshStandardMaterial({
+      color: '#ef4444',
+      emissive: '#ef4444',
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    monarchEye: new THREE.MeshStandardMaterial({
+      color: '#38bdf8',
+      emissive: '#a855f7',
+      emissiveIntensity: 2.1,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    batEye: new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      emissive: '#e0f2fe',
+      emissiveIntensity: 1.9,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    amberEye: new THREE.MeshStandardMaterial({
+      color: '#fbbf24',
+      emissive: '#d97706',
+      emissiveIntensity: 1.3,
+      roughness: 0.25,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    beastEye: new THREE.MeshStandardMaterial({
+      color: '#f43f5e',
+      emissive: '#e11d48',
+      emissiveIntensity: 1.8,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    sixEyesShimmer: new THREE.MeshStandardMaterial({
+      color: '#38bdf8',
+      emissive: '#0ea5e9',
+      emissiveIntensity: 1.6,
+      roughness: 0.2,
+      transparent: true,
+      opacity: 0.75,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraEmeraldRing: new THREE.MeshBasicMaterial({
+      color: '#4ade80',
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraEmeraldShard: new THREE.MeshStandardMaterial({
+      color: '#bbf7d0',
+      emissive: '#4ade80',
+      emissiveIntensity: 1.9,
+      transparent: true,
+      opacity: 0.85,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraCrimsonRing: new THREE.MeshBasicMaterial({
+      color: '#ef4444',
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraCrimsonShard: new THREE.MeshStandardMaterial({
+      color: '#18181b',
+      emissive: '#dc2626',
+      emissiveIntensity: 2.0,
+      transparent: true,
+      opacity: 0.9,
+      roughness: 0.25,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraShadowRing: new THREE.MeshBasicMaterial({
+      color: '#9333ea',
+      transparent: true,
+      opacity: 0.74,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraShadowPillar: new THREE.MeshStandardMaterial({
+      color: '#1e1b4b',
+      emissive: '#7e22ce',
+      emissiveIntensity: 1.85,
+      transparent: true,
+      opacity: 0.78,
+      roughness: 0.25,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraBeastRing: new THREE.MeshBasicMaterial({
+      color: '#e2e8f0',
+      transparent: true,
+      opacity: 0.74,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraBeastShard: new THREE.MeshStandardMaterial({
+      color: '#f8fafc',
+      emissive: '#c084fc',
+      emissiveIntensity: 2.2,
+      transparent: true,
+      opacity: 0.88,
+      roughness: 0.15,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraBatRing: new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      transparent: true,
+      opacity: 0.56,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraBatWisp: new THREE.MeshStandardMaterial({
+      color: '#0f172a',
+      emissive: '#0284c7',
+      emissiveIntensity: 1.4,
+      transparent: true,
+      opacity: 0.85,
+      roughness: 0.3,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraInfinityRing: new THREE.MeshBasicMaterial({
+      color: '#22d3ee',
+      transparent: true,
+      opacity: 0.7,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraRedOrb: new THREE.MeshStandardMaterial({
+      color: '#f87171',
+      emissive: '#ef4444',
+      emissiveIntensity: 2.3,
+      roughness: 0.15,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraBlueOrb: new THREE.MeshStandardMaterial({
+      color: '#60a5fa',
+      emissive: '#2563eb',
+      emissiveIntensity: 2.3,
+      roughness: 0.15,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraJotaroRing: new THREE.MeshBasicMaterial({
+      color: '#a855f7',
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraJotaroShard: new THREE.MeshStandardMaterial({
+      color: '#c084fc',
+      emissive: '#9333ea',
+      emissiveIntensity: 2.1,
+      transparent: true,
+      opacity: 0.9,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
+    auraReiatsuRing: new THREE.MeshBasicMaterial({
+      color: '#fbbf24',
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }),
+    auraReiatsuPillar: new THREE.MeshStandardMaterial({
+      color: '#fde68a',
+      emissive: '#f59e0b',
+      emissiveIntensity: 1.9,
+      transparent: true,
+      opacity: 0.74,
+      roughness: 0.2,
+      flatShading: true,
+      toneMapped: false,
+    }),
   };
 
   return { geometries, materials };
@@ -452,6 +1061,25 @@ export function deriveScarfColor(shirtHex: string): string {
     return `#${c.getHexString()}`;
   } catch {
     return '#b45309';
+  }
+}
+
+/**
+ * Returns a slightly warmer, darker nose shade derived from custom skin hex.
+ */
+export function deriveNoseColor(skinHex: string): string {
+  const c = new THREE.Color();
+  try {
+    c.set(skinHex);
+    const hsl = { h: 0, s: 0, l: 0 };
+    c.getHSL(hsl);
+    const nextH = (hsl.h - 0.012 + 1) % 1;
+    const nextS = Math.min(0.92, hsl.s + 0.08);
+    const nextL = Math.max(0.12, Math.min(0.86, hsl.l - 0.075));
+    c.setHSL(nextH, nextS, nextL);
+    return `#${c.getHexString()}`;
+  } catch {
+    return '#e8b48a';
   }
 }
 

@@ -1,7 +1,13 @@
 import crypto from 'node:crypto';
 import type {
+  AccessoryStyle,
+  AuraEmoteId,
+  AuraPoseId,
   AutoStyle,
+  CharacterModelId,
+  CharacterSkinId,
   EventFrequency,
+  HatStyle,
   PlayerAppearance,
   PlayerState,
   PresetId,
@@ -14,10 +20,16 @@ import type {
   RuleModifiers,
   SetupMode,
   TieVoteBehavior,
+  WolfStyleId,
 } from './types.js';
 import {
+  ACCESSORY_STYLES,
   ALL_ROLE_IDS,
+  AURA_EMOTES,
+  AURA_POSES,
   BOT_NAMES,
+  CHARACTER_MODELS,
+  CHARACTER_SKINS,
   DEFAULT_RULE_MODIFIERS,
   DEFAULT_SETTINGS,
   HAT_COLORS,
@@ -25,6 +37,8 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   SHIRT_COLORS,
+  SKIN_COLORS,
+  WOLF_STYLES,
   createDefaultRolePins,
   createEmptyRoleCounts,
 } from './constants.js';
@@ -88,26 +102,77 @@ export class RoomManager {
     const shirtColors = SHIRT_COLORS as readonly string[];
     const hatStyles = HAT_STYLES as readonly string[];
     const hatColors = HAT_COLORS as readonly string[];
+    const characterModels = CHARACTER_MODELS as readonly string[];
+    const wolfStyles = WOLF_STYLES as readonly string[];
+    const skinColors = SKIN_COLORS as readonly string[];
+    const accessoryStyles = ACCESSORY_STYLES as readonly string[];
+    const characterSkins = CHARACTER_SKINS as readonly string[];
+    const auraPoses = AURA_POSES as readonly string[];
+    const auraEmotes = AURA_EMOTES as readonly string[];
 
     const shirtColor =
-      appearance?.shirtColor && shirtColors.includes(appearance.shirtColor)
+      typeof appearance?.shirtColor === 'string' && shirtColors.includes(appearance.shirtColor)
         ? appearance.shirtColor
         : SHIRT_COLORS[crypto.randomInt(SHIRT_COLORS.length)];
 
     const hatStyle =
-      appearance?.hatStyle && hatStyles.includes(appearance.hatStyle)
-        ? appearance.hatStyle
+      typeof appearance?.hatStyle === 'string' && hatStyles.includes(appearance.hatStyle)
+        ? (appearance.hatStyle as HatStyle)
         : HAT_STYLES[crypto.randomInt(HAT_STYLES.length)];
 
     const hatColor =
-      appearance?.hatColor && hatColors.includes(appearance.hatColor)
+      typeof appearance?.hatColor === 'string' && hatColors.includes(appearance.hatColor)
         ? appearance.hatColor
         : HAT_COLORS[crypto.randomInt(HAT_COLORS.length)];
+
+    const characterModel =
+      typeof appearance?.characterModel === 'string' &&
+      characterModels.includes(appearance.characterModel)
+        ? (appearance.characterModel as CharacterModelId)
+        : CHARACTER_MODELS[crypto.randomInt(CHARACTER_MODELS.length)];
+
+    const wolfStyle =
+      typeof appearance?.wolfStyle === 'string' && wolfStyles.includes(appearance.wolfStyle)
+        ? (appearance.wolfStyle as WolfStyleId)
+        : WOLF_STYLES[crypto.randomInt(WOLF_STYLES.length)];
+
+    const skinColor =
+      typeof appearance?.skinColor === 'string' && skinColors.includes(appearance.skinColor)
+        ? appearance.skinColor
+        : SKIN_COLORS[crypto.randomInt(SKIN_COLORS.length)];
+
+    const accessory =
+      typeof appearance?.accessory === 'string' && accessoryStyles.includes(appearance.accessory)
+        ? (appearance.accessory as AccessoryStyle)
+        : ACCESSORY_STYLES[crypto.randomInt(ACCESSORY_STYLES.length)];
+
+    const characterSkin: CharacterSkinId =
+      typeof appearance?.characterSkin === 'string' &&
+      characterSkins.includes(appearance.characterSkin)
+        ? (appearance.characterSkin as CharacterSkinId)
+        : 'none';
+
+    const auraPose: AuraPoseId =
+      typeof appearance?.auraPose === 'string' && auraPoses.includes(appearance.auraPose)
+        ? (appearance.auraPose as AuraPoseId)
+        : 'none';
+
+    const auraEmote: AuraEmoteId =
+      typeof appearance?.auraEmote === 'string' && auraEmotes.includes(appearance.auraEmote)
+        ? (appearance.auraEmote as AuraEmoteId)
+        : 'none';
 
     return {
       shirtColor,
       hatStyle,
       hatColor,
+      characterModel,
+      wolfStyle,
+      skinColor,
+      accessory,
+      characterSkin,
+      auraPose,
+      auraEmote,
     };
   }
 
@@ -360,10 +425,54 @@ export class RoomManager {
       throw new Error('Không tìm thấy người chơi trong phòng.');
     }
 
-    player.appearance = this.sanitizeAppearance({
+    const merged: Partial<PlayerAppearance> = { ...player.appearance };
+    if (appearance && typeof appearance === 'object') {
+      for (const [key, value] of Object.entries(appearance)) {
+        if (value !== undefined) {
+          (merged as Record<string, unknown>)[key] = value;
+        }
+      }
+    }
+
+    player.appearance = this.sanitizeAppearance(merged);
+
+    return room;
+  }
+
+  public updateAuraState(
+    roomCode: string,
+    playerId: string,
+    state: { auraPose?: unknown; auraEmote?: unknown },
+  ): RoomStateInternal {
+    const room = this.requireRoom(roomCode);
+    const player = room.players.find((p) => p.id === playerId);
+
+    if (!player) {
+      throw new Error('Không tìm thấy người chơi trong phòng.');
+    }
+
+    const auraPoses = AURA_POSES as readonly string[];
+    const auraEmotes = AURA_EMOTES as readonly string[];
+
+    const nextAuraPose: AuraPoseId =
+      state?.auraPose === undefined
+        ? player.appearance.auraPose ?? 'none'
+        : typeof state.auraPose === 'string' && auraPoses.includes(state.auraPose)
+          ? (state.auraPose as AuraPoseId)
+          : 'none';
+
+    const nextAuraEmote: AuraEmoteId =
+      state?.auraEmote === undefined
+        ? player.appearance.auraEmote ?? 'none'
+        : typeof state.auraEmote === 'string' && auraEmotes.includes(state.auraEmote)
+          ? (state.auraEmote as AuraEmoteId)
+          : 'none';
+
+    player.appearance = {
       ...player.appearance,
-      ...appearance,
-    });
+      auraPose: nextAuraPose,
+      auraEmote: nextAuraEmote,
+    };
 
     return room;
   }
@@ -597,12 +706,41 @@ export class RoomManager {
         : `Bot ${room.players.length + 1}`;
     const botName = this.deduplicateName(room, baseBotName);
 
+    const stylizedSkins = CHARACTER_SKINS.filter((s) => s !== 'none');
+    const stylizedPoses = AURA_POSES.filter((p) => p !== 'none');
+    const useStylizedSkin = crypto.randomInt(100) < 45;
+    const characterSkin: CharacterSkinId = useStylizedSkin
+      ? stylizedSkins[crypto.randomInt(stylizedSkins.length)]
+      : 'none';
+    const auraPose: AuraPoseId =
+      crypto.randomInt(100) < 45
+        ? stylizedPoses[crypto.randomInt(stylizedPoses.length)]
+        : 'none';
+
+    const botAppearance: Partial<PlayerAppearance> = {
+      shirtColor: SHIRT_COLORS[crypto.randomInt(SHIRT_COLORS.length)],
+      hatStyle: useStylizedSkin
+        ? 'none'
+        : HAT_STYLES[crypto.randomInt(HAT_STYLES.length)],
+      hatColor: HAT_COLORS[crypto.randomInt(HAT_COLORS.length)],
+      characterModel: useStylizedSkin
+        ? 'classic'
+        : CHARACTER_MODELS[crypto.randomInt(CHARACTER_MODELS.length)],
+      wolfStyle: WOLF_STYLES[crypto.randomInt(WOLF_STYLES.length)],
+      skinColor: SKIN_COLORS[crypto.randomInt(SKIN_COLORS.length)],
+      accessory: ACCESSORY_STYLES[crypto.randomInt(ACCESSORY_STYLES.length)],
+      characterSkin,
+      auraPose,
+      auraEmote: 'none',
+    };
+
     const bot = this.createPlayerState({
       socketId: null,
       name: botName,
       isHost: false,
       isBot: true,
       seatIndex: room.players.length,
+      appearance: botAppearance,
     });
 
     room.players.push(bot);

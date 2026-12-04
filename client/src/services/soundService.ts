@@ -44,6 +44,7 @@ export class SoundService implements SoundServiceApi {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private volume: number = readStoredVolume();
+  private volumeListeners: Set<(volume: number) => void> = new Set();
 
   private ensureContext(): AudioContext | null {
     if (this.ctx && this.ctx.state === 'closed') {
@@ -71,6 +72,13 @@ export class SoundService implements SoundServiceApi {
     return this.volume;
   }
 
+  onVolumeChange(listener: (volume: number) => void): () => void {
+    this.volumeListeners.add(listener);
+    return () => {
+      this.volumeListeners.delete(listener);
+    };
+  }
+
   setVolume(v: number): void {
     const next = clampVolume(v);
     this.volume = next;
@@ -83,6 +91,14 @@ export class SoundService implements SoundServiceApi {
         this.masterGain.gain.value = next;
       }
     }
+
+    this.volumeListeners.forEach((listener) => {
+      try {
+        listener(next);
+      } catch {
+        // Isolate subscriber errors
+      }
+    });
   }
 
   async unlock(): Promise<void> {
@@ -270,6 +286,7 @@ export class SoundService implements SoundServiceApi {
   }
 
   dispose(): void {
+    this.volumeListeners.clear();
     if (this.ctx && this.ctx.state !== 'closed') {
       void this.ctx.close().catch(() => {});
     }

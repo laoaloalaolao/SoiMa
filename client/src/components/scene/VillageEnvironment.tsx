@@ -1,7 +1,14 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import type { GameEventVisualTheme } from '../../types/game';
+import {
+  cloneNormalizedGlb,
+  MODEL_PATHS,
+  ModelErrorBoundary,
+} from './glbModels';
+import { WerewolfModel3D } from './WerewolfModel3D';
 
 export interface VillageEnvironmentProps {
   isNight: boolean;
@@ -112,6 +119,145 @@ const STAR_COUNT = 180;
 const TREE_COUNT = 40;
 const GRASS_COUNT = 140;
 
+const WELL_POS: [number, number, number] = [-11.5, 0, -5.5];
+const CAULDRON_POS: [number, number, number] = [11.0, 0, -6.2];
+const WOLF_KNOLL_POS: [number, number, number] = [-9.5, 0, -11.5];
+const WOLF_KNOLL_ROT_Y = Math.atan2(-WOLF_KNOLL_POS[0], -WOLF_KNOLL_POS[2]);
+
+interface GlbBonfireBaseProps {
+  ashMatColor?: string;
+}
+
+const GlbBonfireBase: React.FC<GlbBonfireBaseProps> = React.memo(() => {
+  const gltf = useGLTF(MODEL_PATHS.bonfire_lit);
+  const normalized = useMemo(
+    () => cloneNormalizedGlb(MODEL_PATHS.bonfire_lit, gltf.scene, 1.05),
+    [gltf.scene]
+  );
+
+  useLayoutEffect(() => {
+    normalized.scene.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const mesh = obj as THREE.Mesh;
+      const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      const matName = (mat?.name || '').toLowerCase();
+      // Hide static untinted 'Fire' cone so our animated 3-layer flames & embers shine cleanly
+      if (matName === 'fire') {
+        mesh.visible = false;
+      }
+    });
+  }, [normalized.scene]);
+
+  return (
+    <group scale={[1.55, 1.35, 1.55]}>
+      <primitive
+        object={normalized.scene}
+        scale={normalized.scale}
+        position={[
+          normalized.centerOffsetX,
+          normalized.yOffset,
+          normalized.centerOffsetZ,
+        ]}
+      />
+    </group>
+  );
+});
+
+interface GlbVillageHouseProps {
+  url: string;
+  windowMaterial: THREE.MeshStandardMaterial;
+}
+
+const GlbVillageHouse: React.FC<GlbVillageHouseProps> = React.memo(
+  ({ url, windowMaterial }) => {
+    const gltf = useGLTF(url);
+    const normalized = useMemo(
+      () => cloneNormalizedGlb(url, gltf.scene, 4.6),
+      [url, gltf.scene]
+    );
+
+    useLayoutEffect(() => {
+      normalized.scene.traverse((obj) => {
+        if (!(obj as THREE.Mesh).isMesh) return;
+        const mesh = obj as THREE.Mesh;
+        if (Array.isArray(mesh.material)) {
+          mesh.material = mesh.material.map((m) => {
+            const lower = (m.name || '').toLowerCase();
+            return lower.includes('window') || lower.includes('glass')
+              ? windowMaterial
+              : m;
+          });
+        } else if (mesh.material) {
+          const lower = (mesh.material.name || '').toLowerCase();
+          if (lower.includes('window') || lower.includes('glass')) {
+            mesh.material = windowMaterial;
+          }
+        }
+      });
+    }, [normalized.scene, windowMaterial]);
+
+    return (
+      <primitive
+        object={normalized.scene}
+        scale={normalized.scale}
+        position={[
+          normalized.centerOffsetX,
+          normalized.yOffset,
+          normalized.centerOffsetZ,
+        ]}
+      />
+    );
+  }
+);
+
+interface GlbVillagePropProps {
+  url: string;
+  targetHeight: number;
+  soupMaterial?: THREE.MeshStandardMaterial;
+  emberMaterial?: THREE.MeshStandardMaterial;
+}
+
+const GlbVillageProp: React.FC<GlbVillagePropProps> = React.memo(
+  ({ url, targetHeight, soupMaterial, emberMaterial }) => {
+    const gltf = useGLTF(url);
+    const normalized = useMemo(
+      () => cloneNormalizedGlb(url, gltf.scene, targetHeight),
+      [url, gltf.scene, targetHeight]
+    );
+
+    useLayoutEffect(() => {
+      if (!soupMaterial && !emberMaterial) return;
+      normalized.scene.traverse((obj) => {
+        if (!(obj as THREE.Mesh).isMesh) return;
+        const mesh = obj as THREE.Mesh;
+        const mapMat = (m: THREE.Material): THREE.Material => {
+          const lower = (m.name || '').toLowerCase();
+          if (soupMaterial && lower === 'soup') return soupMaterial;
+          if (emberMaterial && lower === 'orange') return emberMaterial;
+          return m;
+        };
+        if (Array.isArray(mesh.material)) {
+          mesh.material = mesh.material.map(mapMat);
+        } else if (mesh.material) {
+          mesh.material = mapMat(mesh.material);
+        }
+      });
+    }, [normalized.scene, soupMaterial, emberMaterial]);
+
+    return (
+      <primitive
+        object={normalized.scene}
+        scale={normalized.scale}
+        position={[
+          normalized.centerOffsetX,
+          normalized.yOffset,
+          normalized.centerOffsetZ,
+        ]}
+      />
+    );
+  }
+);
+
 function createSeededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -145,6 +291,7 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
   const hemiLightRef = useRef<THREE.HemisphereLight>(null);
   const ambLightRef = useRef<THREE.AmbientLight>(null);
   const fireLightRef = useRef<THREE.PointLight>(null);
+  const cauldronLightRef = useRef<THREE.PointLight>(null);
 
   const outerFlameRef = useRef<THREE.Mesh>(null);
   const midFlameRef = useRef<THREE.Mesh>(null);
@@ -268,6 +415,22 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
       }
       if (tooCloseToCabin) continue;
 
+      const landmarks: Array<[number, number, number]> = [
+        WELL_POS,
+        CAULDRON_POS,
+        WOLF_KNOLL_POS,
+      ];
+      let tooCloseToLandmark = false;
+      for (let i = 0; i < landmarks.length; i++) {
+        const dx = x - landmarks[i][0];
+        const dz = z - landmarks[i][2];
+        if (dx * dx + dz * dz < 2.9 * 2.9) {
+          tooCloseToLandmark = true;
+          break;
+        }
+      }
+      if (tooCloseToLandmark) continue;
+
       let tooCloseToTree = false;
       for (let i = 0; i < trees.length; i++) {
         const dx = x - trees[i].position[0];
@@ -311,6 +474,22 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
         }
       }
       if (nearCabin) continue;
+
+      const landmarks: Array<[number, number, number]> = [
+        WELL_POS,
+        CAULDRON_POS,
+        WOLF_KNOLL_POS,
+      ];
+      let nearLandmark = false;
+      for (let i = 0; i < landmarks.length; i++) {
+        const dx = x - landmarks[i][0];
+        const dz = z - landmarks[i][2];
+        if (dx * dx + dz * dz < 2.0 * 2.0) {
+          nearLandmark = true;
+          break;
+        }
+      }
+      if (nearLandmark) continue;
 
       tufts.push({
         position: [x, 0, z],
@@ -388,6 +567,32 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
     []
   );
 
+  const cauldronBrewMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#34d399',
+        emissive: '#10b981',
+        emissiveIntensity: isNight ? 1.55 : 0.35,
+        roughness: 0.25,
+        flatShading: true,
+        toneMapped: false,
+      }),
+    []
+  );
+
+  const cauldronEmberMaterial = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: '#fb923c',
+        emissive: '#f97316',
+        emissiveIntensity: isNight ? 1.8 : 0.45,
+        roughness: 0.3,
+        flatShading: true,
+        toneMapped: false,
+      }),
+    []
+  );
+
   const sharedMaterials = useMemo(() => {
     return {
       pineTrunk: new THREE.MeshStandardMaterial({
@@ -419,9 +624,18 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
       starGeometry.dispose();
       Object.values(sharedGeometries).forEach((geo) => geo.dispose());
       windowMaterial.dispose();
+      cauldronBrewMaterial.dispose();
+      cauldronEmberMaterial.dispose();
       Object.values(sharedMaterials).forEach((mat) => mat.dispose());
     };
-  }, [starGeometry, sharedGeometries, windowMaterial, sharedMaterials]);
+  }, [
+    starGeometry,
+    sharedGeometries,
+    windowMaterial,
+    cauldronBrewMaterial,
+    cauldronEmberMaterial,
+    sharedMaterials,
+  ]);
 
   // Populate 4 InstancedMesh instances for the pine forest
   useLayoutEffect(() => {
@@ -693,6 +907,21 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
     windowMaterial.emissiveIntensity =
       THREE.MathUtils.lerp(0.32, 2.25, nf) + hearthPulse * nf;
 
+    const cauldronPulse =
+      (Math.sin(t * 4.4 + 0.9) * 0.16 + Math.cos(t * 7.1) * 0.08) * motionScale;
+    cauldronBrewMaterial.emissiveIntensity =
+      THREE.MathUtils.lerp(0.35, 1.65, nf) + cauldronPulse * nf;
+    cauldronEmberMaterial.emissiveIntensity =
+      THREE.MathUtils.lerp(0.45, 1.9, nf) + cauldronPulse * 0.8 * nf;
+
+    if (cauldronLightRef.current) {
+      const baseCauldron = THREE.MathUtils.lerp(0.25, 1.55, nf);
+      cauldronLightRef.current.intensity = Math.max(
+        0.1,
+        baseCauldron + cauldronPulse * 0.45 * nf
+      );
+    }
+
     if (moonGroupRef.current && moonMatRef.current && moonHaloMatRef.current) {
       const moonAlpha = THREE.MathUtils.smoothstep(nf, 0.12, 0.95);
       moonGroupRef.current.visible = moonAlpha > 0.01;
@@ -775,60 +1004,97 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
         frustumCulled={false}
       />
 
-      {/* Central Campfire */}
+      {/* Central Campfire (GLB Bonfire base with instant procedural fallback + animated flames & embers) */}
       <group position={[0, 0, 0]} name="central-campfire">
-        {/* Ring of 10 low-poly stones */}
-        {campfireStones.map((stone, idx) => (
-          <mesh
-            key={`stone-${idx}`}
-            geometry={sharedGeometries.stone}
-            position={stone.position}
-            rotation={stone.rotation}
-            scale={stone.scale}
-            castShadow
-            receiveShadow
-          >
-            <meshStandardMaterial
-              color={idx % 2 === 0 ? '#666b73' : '#52575e'}
-              roughness={0.92}
-              metalness={0.04}
-              flatShading
-            />
-          </mesh>
-        ))}
+        <ModelErrorBoundary
+          fallback={
+            <group>
+              {/* Ring of 10 low-poly stones */}
+              {campfireStones.map((stone, idx) => (
+                <mesh
+                  key={`stone-${idx}`}
+                  geometry={sharedGeometries.stone}
+                  position={stone.position}
+                  rotation={stone.rotation}
+                  scale={stone.scale}
+                  castShadow
+                  receiveShadow
+                >
+                  <meshStandardMaterial
+                    color={idx % 2 === 0 ? '#666b73' : '#52575e'}
+                    roughness={0.92}
+                    metalness={0.04}
+                    flatShading
+                  />
+                </mesh>
+              ))}
 
-        {/* Ash bed */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-          <circleGeometry args={[0.92, 12]} />
-          <meshStandardMaterial
-            color="#261f1e"
-            roughness={1}
-            flatShading
-          />
-        </mesh>
+              {/* Ash bed */}
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+                <circleGeometry args={[0.92, 12]} />
+                <meshStandardMaterial
+                  color="#261f1e"
+                  roughness={1}
+                  flatShading
+                />
+              </mesh>
 
-        {/* 4 Crossed charred wooden logs */}
-        {[
-          { rot: [0.24, 0.15, Math.PI / 2 - 0.22], pos: [0, 0.14, 0.08] },
-          { rot: [-0.22, 1.72, Math.PI / 2 - 0.18], pos: [0.06, 0.16, -0.04] },
-          { rot: [0.18, 0.92, Math.PI / 2 + 0.24], pos: [-0.07, 0.15, -0.05] },
-          { rot: [-0.25, 2.52, Math.PI / 2 + 0.2], pos: [0.02, 0.18, 0.05] },
-        ].map((log, idx) => (
-          <mesh
-            key={`log-${idx}`}
-            geometry={sharedGeometries.log}
-            position={log.pos as [number, number, number]}
-            rotation={log.rot as [number, number, number]}
-            castShadow
-            receiveShadow
+              {/* 4 Crossed charred wooden logs */}
+              {[
+                { rot: [0.24, 0.15, Math.PI / 2 - 0.22], pos: [0, 0.14, 0.08] },
+                { rot: [-0.22, 1.72, Math.PI / 2 - 0.18], pos: [0.06, 0.16, -0.04] },
+                { rot: [0.18, 0.92, Math.PI / 2 + 0.24], pos: [-0.07, 0.15, -0.05] },
+                { rot: [-0.25, 2.52, Math.PI / 2 + 0.2], pos: [0.02, 0.18, 0.05] },
+              ].map((log, idx) => (
+                <mesh
+                  key={`log-${idx}`}
+                  geometry={sharedGeometries.log}
+                  position={log.pos as [number, number, number]}
+                  rotation={log.rot as [number, number, number]}
+                  castShadow
+                  receiveShadow
+                >
+                  <meshStandardMaterial
+                    color={idx % 2 === 0 ? '#3a2419' : '#2d1c14'}
+                    roughness={0.94}
+                    flatShading
+                  />
+                </mesh>
+              ))}
+            </group>
+          }
+        >
+          <React.Suspense
+            fallback={
+              <group>
+                {campfireStones.map((stone, idx) => (
+                  <mesh
+                    key={`stone-fb-${idx}`}
+                    geometry={sharedGeometries.stone}
+                    position={stone.position}
+                    rotation={stone.rotation}
+                    scale={stone.scale}
+                    castShadow
+                    receiveShadow
+                  >
+                    <meshStandardMaterial
+                      color={idx % 2 === 0 ? '#666b73' : '#52575e'}
+                      roughness={0.92}
+                      metalness={0.04}
+                      flatShading
+                    />
+                  </mesh>
+                ))}
+                <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+                  <circleGeometry args={[0.92, 12]} />
+                  <meshStandardMaterial color="#261f1e" roughness={1} flatShading />
+                </mesh>
+              </group>
+            }
           >
-            <meshStandardMaterial
-              color={idx % 2 === 0 ? '#3a2419' : '#2d1c14'}
-              roughness={0.94}
-              flatShading
-            />
-          </mesh>
-        ))}
+            <GlbBonfireBase />
+          </React.Suspense>
+        </ModelErrorBoundary>
 
         {/* 3 Nested animated low-poly flame meshes */}
         <mesh ref={outerFlameRef} position={[0, 0.62, 0]}>
@@ -926,157 +1192,274 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
         />
       </group>
 
-      {/* 4 Village Cabins with Shared Window Material & Porch Lanterns */}
+      {/* 4 Village Houses (GLB house_1/house_2 with glowing windows + procedural cabin fallback) */}
       <group name="village-cabins">
-        {cabins.map((cabin, idx) => (
+        {cabins.map((cabin, idx) => {
+          const houseUrl = idx % 2 === 0 ? MODEL_PATHS.house_1 : MODEL_PATHS.house_2;
+          const proceduralCabin = (
+            <group>
+              {/* Cabin walls */}
+              <mesh position={[0, 1.15, 0]} castShadow receiveShadow>
+                <boxGeometry args={[3.1, 2.3, 2.7]} />
+                <meshStandardMaterial
+                  color={cabin.wallColor}
+                  roughness={0.92}
+                  flatShading
+                />
+              </mesh>
+
+              {/* Foundation plinth */}
+              <mesh position={[0, 0.14, 0]} receiveShadow>
+                <boxGeometry args={[3.3, 0.28, 2.9]} />
+                <meshStandardMaterial
+                  color="#474b52"
+                  roughness={0.95}
+                  flatShading
+                />
+              </mesh>
+
+              {/* Pitched low-poly roof */}
+              <mesh
+                position={[0, 3.05, 0]}
+                rotation={[0, Math.PI / 4, 0]}
+                castShadow
+                receiveShadow
+              >
+                <coneGeometry args={[2.65, 1.8, 4]} />
+                <meshStandardMaterial
+                  color={cabin.roofColor}
+                  roughness={0.88}
+                  flatShading
+                />
+              </mesh>
+
+              {/* Small stone chimney */}
+              <mesh position={[0.92, 3.25, -0.52]} castShadow>
+                <boxGeometry args={[0.48, 1.25, 0.48]} />
+                <meshStandardMaterial
+                  color="#57534e"
+                  roughness={0.94}
+                  flatShading
+                />
+              </mesh>
+
+              {/* Front wooden door */}
+              <mesh position={[0, 0.85, 1.37]}>
+                <boxGeometry args={[0.72, 1.4, 0.08]} />
+                <meshStandardMaterial
+                  color="#382216"
+                  roughness={0.9}
+                  flatShading
+                />
+              </mesh>
+
+              {/* Front left emissive window */}
+              <mesh position={[-0.92, 1.28, 1.36]}>
+                <boxGeometry args={[0.56, 0.56, 0.08]} />
+                <meshStandardMaterial
+                  color="#2c1b12"
+                  roughness={0.9}
+                  flatShading
+                />
+              </mesh>
+              <mesh position={[-0.92, 1.28, 1.39]} material={windowMaterial}>
+                <planeGeometry args={[0.44, 0.44]} />
+              </mesh>
+
+              {/* Front right emissive window */}
+              <mesh position={[0.92, 1.28, 1.36]}>
+                <boxGeometry args={[0.56, 0.56, 0.08]} />
+                <meshStandardMaterial
+                  color="#2c1b12"
+                  roughness={0.9}
+                  flatShading
+                />
+              </mesh>
+              <mesh position={[0.92, 1.28, 1.39]} material={windowMaterial}>
+                <planeGeometry args={[0.44, 0.44]} />
+              </mesh>
+
+              {/* Side emissive windows */}
+              <mesh position={[1.56, 1.28, 0]} rotation={[0, Math.PI / 2, 0]}>
+                <boxGeometry args={[0.62, 0.56, 0.08]} />
+                <meshStandardMaterial
+                  color="#2c1b12"
+                  roughness={0.9}
+                  flatShading
+                />
+              </mesh>
+              <mesh
+                position={[1.59, 1.28, 0]}
+                rotation={[0, Math.PI / 2, 0]}
+                material={windowMaterial}
+              >
+                <planeGeometry args={[0.5, 0.44]} />
+              </mesh>
+
+              <mesh position={[-1.56, 1.28, 0]} rotation={[0, -Math.PI / 2, 0]}>
+                <boxGeometry args={[0.62, 0.56, 0.08]} />
+                <meshStandardMaterial
+                  color="#2c1b12"
+                  roughness={0.9}
+                  flatShading
+                />
+              </mesh>
+              <mesh
+                position={[-1.59, 1.28, 0]}
+                rotation={[0, -Math.PI / 2, 0]}
+                material={windowMaterial}
+              >
+                <planeGeometry args={[0.5, 0.44]} />
+              </mesh>
+            </group>
+          );
+
+          return (
+            <group
+              key={`cabin-${idx}`}
+              position={cabin.position}
+              rotation={[0, cabin.rotationY, 0]}
+              scale={cabin.scale}
+            >
+              <ModelErrorBoundary fallback={proceduralCabin}>
+                <React.Suspense fallback={proceduralCabin}>
+                  <GlbVillageHouse
+                    url={houseUrl}
+                    windowMaterial={windowMaterial}
+                  />
+                </React.Suspense>
+              </ModelErrorBoundary>
+
+              {/* Porch Lantern beside front of house */}
+              <group position={[1.45, 0.95, 2.52]}>
+                <mesh
+                  position={[0, -0.45, 0]}
+                  geometry={sharedGeometries.lanternPost}
+                  material={sharedMaterials.lanternIron}
+                  castShadow
+                />
+                <mesh
+                  position={[0, 0.02, -0.14]}
+                  geometry={sharedGeometries.lanternArm}
+                  material={sharedMaterials.lanternIron}
+                />
+                <mesh
+                  position={[0, -0.02, 0.02]}
+                  rotation={[0, Math.PI / 4, 0]}
+                  geometry={sharedGeometries.lanternCap}
+                  material={sharedMaterials.lanternIron}
+                />
+                <mesh
+                  position={[0, -0.14, 0.02]}
+                  geometry={sharedGeometries.lanternGlass}
+                  material={windowMaterial}
+                />
+              </group>
+            </group>
+          );
+        })}
+      </group>
+
+      {/* Village Landmarks: Stone Well & Witch's Bubbling Cauldron */}
+      <group name="village-landmarks">
+        <group position={WELL_POS} rotation={[0, 0.65, 0]}>
+          <ModelErrorBoundary fallback={null}>
+            <React.Suspense fallback={null}>
+              <GlbVillageProp url={MODEL_PATHS.well} targetHeight={2.4} />
+            </React.Suspense>
+          </ModelErrorBoundary>
+        </group>
+
+        <group position={CAULDRON_POS} rotation={[0, -0.55, 0]}>
+          <ModelErrorBoundary fallback={null}>
+            <React.Suspense fallback={null}>
+              <GlbVillageProp
+                url={MODEL_PATHS.cauldron}
+                targetHeight={1.15}
+                soupMaterial={cauldronBrewMaterial}
+                emberMaterial={cauldronEmberMaterial}
+              />
+            </React.Suspense>
+          </ModelErrorBoundary>
+          <pointLight
+            ref={cauldronLightRef}
+            position={[0, 1.35, 0]}
+            color="#34d399"
+            intensity={isNight ? 1.55 : 0.25}
+            distance={6.8}
+            decay={1.6}
+          />
+        </group>
+      </group>
+
+      {/* Atmospheric Prowling Silhouette Wolf on Rocky Knoll during Blood Moon / Full Moon */}
+      {isNight &&
+        (activeEventTheme === 'BLOOD_MOON' ||
+          activeEventTheme === 'FULL_MOON') && (
           <group
-            key={`cabin-${idx}`}
-            position={cabin.position}
-            rotation={[0, cabin.rotationY, 0]}
-            scale={cabin.scale}
+            name="event-prowling-wolf"
+            position={WOLF_KNOLL_POS}
+            rotation={[0, WOLF_KNOLL_ROT_Y, 0]}
           >
-            {/* Cabin walls */}
-            <mesh position={[0, 1.15, 0]} castShadow receiveShadow>
-              <boxGeometry args={[3.1, 2.3, 2.7]} />
+            {/* Rocky knoll perch */}
+            <mesh
+              geometry={sharedGeometries.stone}
+              position={[0, 0.22, 0]}
+              scale={[1.45, 0.42, 1.35]}
+              castShadow
+              receiveShadow
+            >
               <meshStandardMaterial
-                color={cabin.wallColor}
-                roughness={0.92}
+                color="#334155"
+                roughness={0.94}
                 flatShading
               />
             </mesh>
-
-            {/* Foundation plinth */}
-            <mesh position={[0, 0.14, 0]} receiveShadow>
-              <boxGeometry args={[3.3, 0.28, 2.9]} />
+            <mesh
+              geometry={sharedGeometries.stone}
+              position={[-0.78, 0.14, 0.35]}
+              rotation={[0.2, 0.7, 0.1]}
+              scale={[0.72, 0.28, 0.65]}
+              receiveShadow
+            >
               <meshStandardMaterial
-                color="#474b52"
+                color="#1e293b"
+                roughness={0.96}
+                flatShading
+              />
+            </mesh>
+            <mesh
+              geometry={sharedGeometries.stone}
+              position={[0.72, 0.16, -0.32]}
+              rotation={[0.1, 1.4, -0.15]}
+              scale={[0.8, 0.3, 0.7]}
+              receiveShadow
+            >
+              <meshStandardMaterial
+                color="#3f4756"
                 roughness={0.95}
                 flatShading
               />
             </mesh>
 
-            {/* Pitched low-poly roof */}
-            <mesh
-              position={[0, 3.05, 0]}
-              rotation={[0, Math.PI / 4, 0]}
-              castShadow
-              receiveShadow
-            >
-              <coneGeometry args={[2.65, 1.8, 4]} />
-              <meshStandardMaterial
-                color={cabin.roofColor}
-                roughness={0.88}
-                flatShading
-              />
-            </mesh>
-
-            {/* Small stone chimney */}
-            <mesh position={[0.92, 3.25, -0.52]} castShadow>
-              <boxGeometry args={[0.48, 1.25, 0.48]} />
-              <meshStandardMaterial
-                color="#57534e"
-                roughness={0.94}
-                flatShading
-              />
-            </mesh>
-
-            {/* Front wooden door */}
-            <mesh position={[0, 0.85, 1.37]}>
-              <boxGeometry args={[0.72, 1.4, 0.08]} />
-              <meshStandardMaterial
-                color="#382216"
-                roughness={0.9}
-                flatShading
-              />
-            </mesh>
-
-            {/* Porch Lantern beside front door */}
-            <group position={[0.62, 0.95, 1.68]}>
-              <mesh
-                position={[0, -0.45, 0]}
-                geometry={sharedGeometries.lanternPost}
-                material={sharedMaterials.lanternIron}
-                castShadow
-              />
-              <mesh
-                position={[0, 0.02, -0.14]}
-                geometry={sharedGeometries.lanternArm}
-                material={sharedMaterials.lanternIron}
-              />
-              <mesh
-                position={[0, -0.02, 0.02]}
-                rotation={[0, Math.PI / 4, 0]}
-                geometry={sharedGeometries.lanternCap}
-                material={sharedMaterials.lanternIron}
-              />
-              <mesh
-                position={[0, -0.14, 0.02]}
-                geometry={sharedGeometries.lanternGlass}
-                material={windowMaterial}
-              />
-            </group>
-
-            {/* Front left emissive window */}
-            <mesh position={[-0.92, 1.28, 1.36]}>
-              <boxGeometry args={[0.56, 0.56, 0.08]} />
-              <meshStandardMaterial
-                color="#2c1b12"
-                roughness={0.9}
-                flatShading
-              />
-            </mesh>
-            <mesh position={[-0.92, 1.28, 1.39]} material={windowMaterial}>
-              <planeGeometry args={[0.44, 0.44]} />
-            </mesh>
-
-            {/* Front right emissive window */}
-            <mesh position={[0.92, 1.28, 1.36]}>
-              <boxGeometry args={[0.56, 0.56, 0.08]} />
-              <meshStandardMaterial
-                color="#2c1b12"
-                roughness={0.9}
-                flatShading
-              />
-            </mesh>
-            <mesh position={[0.92, 1.28, 1.39]} material={windowMaterial}>
-              <planeGeometry args={[0.44, 0.44]} />
-            </mesh>
-
-            {/* Side emissive windows */}
-            <mesh position={[1.56, 1.28, 0]} rotation={[0, Math.PI / 2, 0]}>
-              <boxGeometry args={[0.62, 0.56, 0.08]} />
-              <meshStandardMaterial
-                color="#2c1b12"
-                roughness={0.9}
-                flatShading
-              />
-            </mesh>
-            <mesh
-              position={[1.59, 1.28, 0]}
-              rotation={[0, Math.PI / 2, 0]}
-              material={windowMaterial}
-            >
-              <planeGeometry args={[0.5, 0.44]} />
-            </mesh>
-
-            <mesh position={[-1.56, 1.28, 0]} rotation={[0, -Math.PI / 2, 0]}>
-              <boxGeometry args={[0.62, 0.56, 0.08]} />
-              <meshStandardMaterial
-                color="#2c1b12"
-                roughness={0.9}
-                flatShading
-              />
-            </mesh>
-            <mesh
-              position={[-1.59, 1.28, 0]}
-              rotation={[0, -Math.PI / 2, 0]}
-              material={windowMaterial}
-            >
-              <planeGeometry args={[0.5, 0.44]} />
-            </mesh>
+            <ModelErrorBoundary fallback={null}>
+              <React.Suspense fallback={null}>
+                <WerewolfModel3D
+                  roleOverride={
+                    activeEventTheme === 'BLOOD_MOON'
+                      ? 'ALPHA_WOLF'
+                      : 'WHITE_WOLF'
+                  }
+                  isBloodMoon={activeEventTheme === 'BLOOD_MOON'}
+                  reducedMotion={reducedMotion}
+                  seatPhase={4.2}
+                  scale={1.12}
+                  position={[0, 0.5, 0]}
+                />
+              </React.Suspense>
+            </ModelErrorBoundary>
           </group>
-        ))}
-      </group>
+        )}
 
       {/* Low-Poly Moon */}
       <group ref={moonGroupRef} position={[-18, 22, -26]} visible={isNight}>

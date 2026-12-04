@@ -9,7 +9,10 @@ import {
 } from './services/socket';
 import { webrtcService } from './services/webrtcService';
 import { soundService } from './services/soundService';
+import { emoteMusicService, type EmoteMusicSnapshot } from './services/emoteMusicService';
 import type {
+  AuraEmoteId,
+  AuraPoseId,
   CampfireSceneProps,
   ChatMessage,
   DetectiveResult,
@@ -67,6 +70,9 @@ export function App() {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [voiceSnapshot, setVoiceSnapshot] = useState<VoiceAudioSnapshot>(() =>
     webrtcService.getSnapshot()
+  );
+  const [emoteMusicSnapshot, setEmoteMusicSnapshot] = useState<EmoteMusicSnapshot>(() =>
+    emoteMusicService.getSnapshot()
   );
   const [gameVolume, setGameVolume] = useState<number>(() => soundService.getVolume());
   const [chatOpen, setChatOpen] = useState<boolean>(false);
@@ -147,6 +153,7 @@ export function App() {
     setChatOpen(false);
     setChatUnreadCount(0);
     clearSessionCredentials();
+    emoteMusicService.stop();
     webrtcService.leaveVoice();
     webrtcService.updateRoomContext(null, '');
     syncUrlRoomCode(null);
@@ -157,6 +164,7 @@ export function App() {
     const unlock = () => {
       void soundService.unlock();
       void webrtcService.unlockAudio();
+      void emoteMusicService.unlock();
     };
     window.addEventListener('pointerdown', unlock, { once: true, passive: true });
     window.addEventListener('keydown', unlock, { once: true, passive: true });
@@ -170,6 +178,27 @@ export function App() {
   useEffect(() => {
     return webrtcService.subscribe(setVoiceSnapshot);
   }, []);
+
+  // Subscribe to emote music playback snapshot and dispose on unmount
+  useEffect(() => {
+    const unsubscribe = emoteMusicService.subscribe(setEmoteMusicSnapshot);
+    return () => {
+      unsubscribe();
+      emoteMusicService.dispose();
+    };
+  }, []);
+
+  // Duck emote music during night sleep or active unmuted voice chat
+  const me = room && myPlayerId ? room.players.find((p) => p.id === myPlayerId) ?? null : null;
+  const isSleeping = Boolean(
+    room && room.phase.startsWith('NIGHT_') && me?.isAlive && !privateState?.nightPrompt?.active
+  );
+
+  useEffect(() => {
+    emoteMusicService.setDucked(
+      isSleeping || (voiceSnapshot.voiceActive && !voiceSnapshot.muted)
+    );
+  }, [isSleeping, voiceSnapshot.voiceActive, voiceSnapshot.muted]);
 
   // Keep WebRTC service synced with room & player context
   useEffect(() => {
@@ -232,6 +261,13 @@ export function App() {
         previousPhaseRef.current !== nextRoom.phase
       ) {
         setSelectedTargetIds([]);
+        if (previousPhaseRef.current === 'GAME_OVER' && nextRoom.phase === 'LOBBY') {
+          emoteMusicService.stop();
+          const currentMe = nextRoom.players.find((p) => p.id === myPlayerIdRef.current);
+          if (currentMe?.appearance?.auraEmote && currentMe.appearance.auraEmote !== 'none') {
+            socket.emit('room:set_aura_state', { auraEmote: 'none' });
+          }
+        }
         if (nextRoom.phase === 'LOBBY') {
           setMessages([]);
           setSeerFlashResult(null);
@@ -468,6 +504,22 @@ export function App() {
     (appearance: PlayerAppearance) => {
       getSocket().emit('room:update_appearance', { appearance }, (res?: SessionJoinAck) => {
         handleAckError(res, 'Không thể cập nhật ngoại hình');
+      });
+    },
+    [handleAckError]
+  );
+
+  const handleSelectEmote = useCallback((emoteId: AuraEmoteId) => {
+    void emoteMusicService.playForEmote(emoteId);
+  }, []);
+
+  const handleSetAuraState = useCallback(
+    (state: { auraPose?: AuraPoseId; auraEmote?: AuraEmoteId }) => {
+      if (state.auraEmote !== undefined) {
+        void emoteMusicService.playForEmote(state.auraEmote);
+      }
+      getSocket().emit('room:set_aura_state', state, (res?: SessionJoinAck) => {
+        handleAckError(res, 'Không thể cập nhật trạng thái Aura');
       });
     },
     [handleAckError]
@@ -802,6 +854,8 @@ export function App() {
           initialRoomCode={initialRoomCode}
           voiceSnapshot={voiceSnapshot}
           gameVolume={gameVolume}
+          emoteMusicSnapshot={emoteMusicSnapshot}
+          onSelectEmote={handleSelectEmote}
           onCreateRoom={handleCreateRoom}
           onJoinRoom={handleJoinRoom}
           onLeaveRoom={handleLeaveRoom}
@@ -843,9 +897,11 @@ export function App() {
             detectiveFlashResult={detectiveFlashResult}
             voiceSnapshot={voiceSnapshot}
             gameVolume={gameVolume}
+            emoteMusicSnapshot={emoteMusicSnapshot}
             chatOpen={chatOpen}
             chatUnreadCount={chatUnreadCount}
             onToggleChat={() => setChatOpen((prev) => !prev)}
+            onSetAuraState={handleSetAuraState}
             onSelectTarget={handleSelectPlayer}
             onSubmitCupidLink={handleSubmitCupidLink}
             onSubmitBodyguard={handleSubmitBodyguard}
