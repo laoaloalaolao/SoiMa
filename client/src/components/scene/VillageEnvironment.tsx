@@ -961,6 +961,12 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
         shadow-camera-near={1}
         shadow-camera-far={72}
       />
+      {/* Subtle cool rim light to separate dark hair/outfits around the campfire */}
+      <directionalLight
+        position={[-16, 14, -18]}
+        intensity={0.42}
+        color="#bae6fd"
+      />
       <hemisphereLight
         ref={hemiLightRef}
         args={['#ffb997', '#3b2a22', 0.7]}

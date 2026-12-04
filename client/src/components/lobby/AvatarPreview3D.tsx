@@ -466,24 +466,38 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
             </>
           ) : (
             <>
-              <ambientLight intensity={0.54} color="#cbd5e1" />
-              <hemisphereLight args={['#93c5fd', '#291c12', 0.42]} />
-              <pointLight
-                position={[1.8, 1.45, 2.5]}
-                intensity={3.4}
-                distance={10}
-                decay={1.5}
-                color="#fb923c"
-              />
+              {/* 3-Point Anime Studio Lighting (Key + Cool Fill + Back Rim) */}
+              <ambientLight intensity={0.62} color="#e2e8f0" />
+              <hemisphereLight args={['#dbeafe', '#291c12', 0.48]} />
+              {/* Warm Key Light */}
               <directionalLight
-                position={[2.0, 3.6, 2.8]}
-                intensity={1.05}
-                color="#fdba74"
+                position={[2.2, 3.8, 3.2]}
+                intensity={1.35}
+                color="#fff1e6"
                 castShadow
                 shadow-mapSize-width={512}
                 shadow-mapSize-height={512}
               />
-              <directionalLight position={[-2.6, 3.2, -2.5]} intensity={1.3} color="#60a5fa" />
+              {/* Soft Front-Left Fill */}
+              <pointLight
+                position={[-2.2, 1.5, 2.4]}
+                intensity={1.85}
+                distance={9}
+                decay={1.5}
+                color="#bae6fd"
+              />
+              {/* Bright Back-Rim to separate dark hair & black outfits */}
+              <directionalLight
+                position={[-2.4, 3.0, -3.2]}
+                intensity={1.85}
+                color="#e0f2fe"
+              />
+              {/* Warm Lower Accent Rim */}
+              <directionalLight
+                position={[2.2, 1.2, -2.6]}
+                intensity={0.75}
+                color="#fde68a"
+              />
             </>
           )}
 
