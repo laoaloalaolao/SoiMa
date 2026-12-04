@@ -1,0 +1,26 @@
+{
+  "name": "MaSoi3D.Editor",
+  "rootNamespace": "MaSoi3D.Editor",
+  "references": [
+    "MaSoi3D.Core",
+    "MaSoi3D.Networking",
+    "MaSoi3D.Voice",
+    "MaSoi3D.Scene3D",
+    "MaSoi3D.UI",
+    "Unity.Netcode.Runtime",
+    "Unity.Networking.Transport",
+    "Unity.TextMeshPro",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

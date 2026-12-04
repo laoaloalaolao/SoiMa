@@ -1,0 +1,23 @@
+{
+  "name": "MaSoi3D.UI",
+  "rootNamespace": "MaSoi3D.UI",
+  "references": [
+    "MaSoi3D.Core",
+    "MaSoi3D.Networking",
+    "MaSoi3D.Voice",
+    "MaSoi3D.Scene3D",
+    "Unity.TextMeshPro",
+    "Unity.InputSystem",
+    "Unity.Services.Vivox",
+    "Unity.Netcode.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

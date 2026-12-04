@@ -1,0 +1,855 @@
+import crypto from 'node:crypto';
+import type {
+  AutoStyle,
+  EventFrequency,
+  PlayerAppearance,
+  PlayerState,
+  PresetId,
+  PublicPlayer,
+  PublicRoomState,
+  RoleId,
+  RolePinState,
+  RoomSettings,
+  RoomStateInternal,
+  RuleModifiers,
+  SetupMode,
+  TieVoteBehavior,
+} from './types.js';
+import {
+  ALL_ROLE_IDS,
+  BOT_NAMES,
+  DEFAULT_RULE_MODIFIERS,
+  DEFAULT_SETTINGS,
+  HAT_COLORS,
+  HAT_STYLES,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  SHIRT_COLORS,
+  createDefaultRolePins,
+  createEmptyRoleCounts,
+} from './constants.js';
+import { areVillagerPowersDisabled, getPlayerVoteWeight } from './roles.js';
+import {
+  balanceRoles,
+  evaluateSetup,
+  getPresetConfig,
+  importSetupConfig,
+} from './balancer.js';
+
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const ROOM_CODE_LENGTH = 5;
+
+export interface CreateRoomParams {
+  socketId: string;
+  playerName: string;
+  appearance?: Partial<PlayerAppearance>;
+}
+
+export interface JoinRoomParams {
+  roomCode: string;
+  socketId: string;
+  playerName: string;
+  appearance?: Partial<PlayerAppearance>;
+}
+
+export interface RejoinRoomParams {
+  roomCode: string;
+  playerId: string;
+  sessionToken: string;
+  socketId: string;
+}
+
+export interface RemovePlayerResult {
+  room: RoomStateInternal | null;
+  player: PlayerState | null;
+  roomCode: string | null;
+  roomDeleted: boolean;
+  newHostId: string | null;
+}
+
+export class RoomManager {
+  public rooms = new Map<string, RoomStateInternal>();
+  public socketToRoom = new Map<string, string>();
+
+  public generateRoomCode(): string {
+    let code = '';
+    do {
+      code = '';
+      for (let i = 0; i < ROOM_CODE_LENGTH; i += 1) {
+        const index = crypto.randomInt(ROOM_CODE_ALPHABET.length);
+        code += ROOM_CODE_ALPHABET[index];
+      }
+    } while (this.rooms.has(code));
+
+    return code;
+  }
+
+  public sanitizeAppearance(appearance?: Partial<PlayerAppearance>): PlayerAppearance {
+    const shirtColors = SHIRT_COLORS as readonly string[];
+    const hatStyles = HAT_STYLES as readonly string[];
+    const hatColors = HAT_COLORS as readonly string[];
+
+    const shirtColor =
+      appearance?.shirtColor && shirtColors.includes(appearance.shirtColor)
+        ? appearance.shirtColor
+        : SHIRT_COLORS[crypto.randomInt(SHIRT_COLORS.length)];
+
+    const hatStyle =
+      appearance?.hatStyle && hatStyles.includes(appearance.hatStyle)
+        ? appearance.hatStyle
+        : HAT_STYLES[crypto.randomInt(HAT_STYLES.length)];
+
+    const hatColor =
+      appearance?.hatColor && hatColors.includes(appearance.hatColor)
+        ? appearance.hatColor
+        : HAT_COLORS[crypto.randomInt(HAT_COLORS.length)];
+
+    return {
+      shirtColor,
+      hatStyle,
+      hatColor,
+    };
+  }
+
+  public rebalanceIfAuto(room: RoomStateInternal, avoidPrevious = false): void {
+    if (room.phase !== 'LOBBY' || room.settings.setupMode !== 'AUTO') {
+      return;
+    }
+
+    const targetCount = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, room.players.length));
+    const result = balanceRoles({
+      playerCount: targetCount,
+      mode: 'AUTO',
+      style: room.settings.autoStyle,
+      previousSignature: avoidPrevious ? room.lastDeckSignature : null,
+    });
+
+    room.settings.roleCounts = {
+      ...createEmptyRoleCounts(),
+      ...result.roleCounts,
+    };
+    room.lastDeckSignature = result.signature;
+  }
+
+  public createRoom({
+    socketId,
+    playerName,
+    appearance,
+  }: CreateRoomParams): { room: RoomStateInternal; player: PlayerState } {
+    if (this.socketToRoom.has(socketId)) {
+      this.removePlayer(socketId);
+    }
+
+    const roomCode = this.generateRoomCode();
+    const player = this.createPlayerState({
+      socketId,
+      name: this.sanitizePlayerName(playerName, 'Chủ phòng'),
+      isHost: true,
+      isBot: false,
+      seatIndex: 0,
+      appearance,
+    });
+
+    const room: RoomStateInternal = {
+      roomCode,
+      hostId: player.id,
+      phase: 'LOBBY',
+      dayNumber: 0,
+      phaseEndsAt: null,
+      phaseDurationSec: 0,
+      players: [player],
+      settings: this.cloneDefaultSettings(),
+      lovers: null,
+      silencedPlayerId: null,
+      wolfDoubleBiteNight: null,
+      villagerPowersDisabledFromNight: null,
+      tannerWinnerId: null,
+      revealedMayorId: null,
+      dousedPlayerIds: [],
+      charmedPlayerIds: [],
+      activeEvent: null,
+      forcedEvent: null,
+      pendingHunter: null,
+      activeHunterShotEffect: null,
+      morningAnnouncement: null,
+      voteResult: null,
+      skipDiscussionVotes: new Set(),
+      dayVotes: new Map(),
+      nightState: null,
+      winner: null,
+      chatHistory: [],
+      lastDeckSignature: null,
+      voicePeerIds: new Set(),
+      timer: null,
+      botTimers: [],
+    };
+
+    this.rebalanceIfAuto(room);
+
+    this.rooms.set(roomCode, room);
+    this.socketToRoom.set(socketId, roomCode);
+
+    return { room, player };
+  }
+
+  public joinRoom({
+    roomCode,
+    socketId,
+    playerName,
+    appearance,
+  }: JoinRoomParams): { room: RoomStateInternal; player: PlayerState } {
+    const normalizedCode = roomCode.trim().toUpperCase();
+    const room = this.rooms.get(normalizedCode);
+
+    if (!room) {
+      throw new Error('Không tìm thấy phòng với mã này.');
+    }
+
+    if (room.phase !== 'LOBBY') {
+      throw new Error('Phòng đã bắt đầu trò chơi.');
+    }
+
+    const existingInRoom = room.players.find((p) => p.socketId === socketId);
+    if (existingInRoom) {
+      return { room, player: existingInRoom };
+    }
+
+    if (room.players.length >= MAX_PLAYERS) {
+      throw new Error(`Phòng đã đầy (tối đa ${MAX_PLAYERS} người chơi).`);
+    }
+
+    if (this.socketToRoom.has(socketId)) {
+      this.removePlayer(socketId);
+    }
+
+    const baseName = this.sanitizePlayerName(playerName, 'Người chơi');
+    const uniqueName = this.deduplicateName(room, baseName);
+
+    const player = this.createPlayerState({
+      socketId,
+      name: uniqueName,
+      isHost: false,
+      isBot: false,
+      seatIndex: room.players.length,
+      appearance,
+    });
+
+    room.players.push(player);
+    this.socketToRoom.set(socketId, room.roomCode);
+
+    this.rebalanceIfAuto(room);
+
+    return { room, player };
+  }
+
+  public rejoinRoom({
+    roomCode,
+    playerId,
+    sessionToken,
+    socketId,
+  }: RejoinRoomParams): {
+    room: RoomStateInternal;
+    player: PlayerState;
+    prevRoomResult: RemovePlayerResult | null;
+  } {
+    const normalizedCode = roomCode.trim().toUpperCase();
+    const room = this.rooms.get(normalizedCode);
+
+    if (!room) {
+      throw new Error('Phòng không tồn tại hoặc đã đóng.');
+    }
+
+    const player = room.players.find((p) => p.id === playerId && !p.isBot);
+    if (!player || !sessionToken || player.sessionToken !== sessionToken) {
+      throw new Error('Phiên kết nối lại không hợp lệ.');
+    }
+
+    let prevRoomResult: RemovePlayerResult | null = null;
+    const prevRoomCode = this.socketToRoom.get(socketId);
+    if (prevRoomCode && prevRoomCode !== room.roomCode) {
+      prevRoomResult = this.removePlayer(socketId);
+    }
+
+    if (player.socketId && player.socketId !== socketId) {
+      this.socketToRoom.delete(player.socketId);
+    }
+
+    player.socketId = socketId;
+    player.isConnected = true;
+    this.socketToRoom.set(socketId, room.roomCode);
+
+    return { room, player, prevRoomResult };
+  }
+
+  public removePlayer(socketId: string): RemovePlayerResult {
+    const roomCode = this.socketToRoom.get(socketId) ?? null;
+    this.socketToRoom.delete(socketId);
+
+    if (!roomCode) {
+      return { room: null, player: null, roomCode: null, roomDeleted: false, newHostId: null };
+    }
+
+    const room = this.rooms.get(roomCode);
+    if (!room) {
+      return { room: null, player: null, roomCode, roomDeleted: false, newHostId: null };
+    }
+
+    const playerIndex = room.players.findIndex((p) => p.socketId === socketId);
+    if (playerIndex === -1) {
+      return { room, player: null, roomCode: room.roomCode, roomDeleted: false, newHostId: null };
+    }
+
+    const player = room.players[playerIndex];
+    room.voicePeerIds.delete(player.id);
+
+    if (room.phase === 'LOBBY') {
+      room.players.splice(playerIndex, 1);
+      this.reindexSeats(room);
+    } else {
+      player.isConnected = false;
+      player.socketId = null;
+    }
+
+    const connectedHumans = room.players.filter((p) => !p.isBot && p.isConnected);
+    if (connectedHumans.length === 0) {
+      if (room.timer) {
+        clearTimeout(room.timer);
+        room.timer = null;
+      }
+      for (const t of room.botTimers) {
+        clearTimeout(t);
+      }
+      room.botTimers = [];
+      room.voicePeerIds.clear();
+      for (const p of room.players) {
+        if (p.socketId) {
+          this.socketToRoom.delete(p.socketId);
+        }
+      }
+      this.rooms.delete(room.roomCode);
+      return { room: null, player, roomCode: room.roomCode, roomDeleted: true, newHostId: null };
+    }
+
+    let newHostId: string | null = null;
+    if (room.hostId === player.id) {
+      for (const p of room.players) {
+        p.isHost = false;
+      }
+      const nextHost = connectedHumans[0];
+      nextHost.isHost = true;
+      room.hostId = nextHost.id;
+      newHostId = nextHost.id;
+    }
+
+    if (room.phase === 'LOBBY') {
+      this.rebalanceIfAuto(room);
+    }
+
+    return { room, player, roomCode: room.roomCode, roomDeleted: false, newHostId };
+  }
+
+  public updateAppearance(
+    roomCode: string,
+    playerId: string,
+    appearance: Partial<PlayerAppearance>,
+  ): RoomStateInternal {
+    const room = this.requireRoom(roomCode);
+    const player = room.players.find((p) => p.id === playerId);
+
+    if (!player) {
+      throw new Error('Không tìm thấy người chơi trong phòng.');
+    }
+
+    player.appearance = this.sanitizeAppearance({
+      ...player.appearance,
+      ...appearance,
+    });
+
+    return room;
+  }
+
+  public updateSettings(
+    roomCode: string,
+    hostId: string,
+    partialSettings: Omit<Partial<RoomSettings>, 'rules' | 'roleCounts' | 'rolePins'> & {
+      rules?: Partial<RuleModifiers>;
+      roleCounts?: Partial<Record<RoleId, number>>;
+      rolePins?: Partial<Record<RoleId, RolePinState>>;
+    },
+  ): RoomStateInternal {
+    const room = this.requireHostInLobby(roomCode, hostId);
+
+    if (
+      partialSettings.setupMode !== undefined &&
+      this.isValidSetupMode(partialSettings.setupMode)
+    ) {
+      room.settings.setupMode = partialSettings.setupMode;
+    }
+
+    if (
+      partialSettings.autoStyle !== undefined &&
+      this.isValidAutoStyle(partialSettings.autoStyle)
+    ) {
+      room.settings.autoStyle = partialSettings.autoStyle;
+    }
+
+    if (partialSettings.roleCounts && typeof partialSettings.roleCounts === 'object') {
+      const nextRoleCounts: Record<RoleId, number> = {
+        ...createEmptyRoleCounts(),
+        ...room.settings.roleCounts,
+      };
+
+      for (const roleId of ALL_ROLE_IDS) {
+        const rawValue = partialSettings.roleCounts[roleId];
+        if (rawValue !== undefined) {
+          const parsed = Math.floor(Number(rawValue));
+          nextRoleCounts[roleId] =
+            Number.isFinite(parsed) && parsed >= 0 ? Math.min(parsed, MAX_PLAYERS) : 0;
+        }
+      }
+
+      room.settings.roleCounts = nextRoleCounts;
+    }
+
+    if (partialSettings.rolePins && typeof partialSettings.rolePins === 'object') {
+      const nextRolePins: Record<RoleId, RolePinState> = {
+        ...createDefaultRolePins(),
+        ...room.settings.rolePins,
+      };
+
+      for (const roleId of ALL_ROLE_IDS) {
+        const rawPin = partialSettings.rolePins[roleId];
+        if (this.isValidRolePin(rawPin)) {
+          nextRolePins[roleId] = rawPin;
+        }
+      }
+
+      room.settings.rolePins = nextRolePins;
+    }
+
+    if (partialSettings.rules && typeof partialSettings.rules === 'object') {
+      const nextRules: RuleModifiers = {
+        ...DEFAULT_RULE_MODIFIERS,
+        ...room.settings.rules,
+      };
+
+      for (const key of Object.keys(DEFAULT_RULE_MODIFIERS) as Array<keyof RuleModifiers>) {
+        const rawRule = partialSettings.rules[key];
+        if (typeof rawRule === 'boolean') {
+          nextRules[key] = rawRule;
+        }
+      }
+
+      room.settings.rules = nextRules;
+    }
+
+    if (partialSettings.discussionTimeSec !== undefined) {
+      room.settings.discussionTimeSec = this.clampInt(
+        partialSettings.discussionTimeSec,
+        30,
+        300,
+        room.settings.discussionTimeSec,
+      );
+    }
+
+    if (partialSettings.nightActionTimeSec !== undefined) {
+      room.settings.nightActionTimeSec = this.clampInt(
+        partialSettings.nightActionTimeSec,
+        10,
+        90,
+        room.settings.nightActionTimeSec,
+      );
+    }
+
+    if (partialSettings.votingTimeSec !== undefined) {
+      room.settings.votingTimeSec = this.clampInt(
+        partialSettings.votingTimeSec,
+        15,
+        120,
+        room.settings.votingTimeSec,
+      );
+    }
+
+    if (typeof partialSettings.revealRoleOnDeath === 'boolean') {
+      room.settings.revealRoleOnDeath = partialSettings.revealRoleOnDeath;
+    }
+
+    if (
+      partialSettings.tieVoteBehavior !== undefined &&
+      this.isValidTieVoteBehavior(partialSettings.tieVoteBehavior)
+    ) {
+      room.settings.tieVoteBehavior = partialSettings.tieVoteBehavior;
+    }
+
+    if (
+      partialSettings.eventFrequency !== undefined &&
+      this.isValidEventFrequency(partialSettings.eventFrequency)
+    ) {
+      room.settings.eventFrequency = partialSettings.eventFrequency;
+    }
+
+    if (
+      room.settings.setupMode === 'AUTO' &&
+      (partialSettings.setupMode === 'AUTO' || partialSettings.autoStyle !== undefined)
+    ) {
+      this.rebalanceIfAuto(room);
+    }
+
+    return room;
+  }
+
+  public applyPreset(
+    roomCode: string,
+    hostId: string,
+    presetId: PresetId,
+  ): RoomStateInternal {
+    const room = this.requireHostInLobby(roomCode, hostId);
+    const targetCount = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, room.players.length));
+    const preset = getPresetConfig(presetId, targetCount);
+
+    room.settings.setupMode = 'AUTO';
+    room.settings.autoStyle = preset.autoStyle;
+    room.settings.roleCounts = {
+      ...createEmptyRoleCounts(),
+      ...preset.roleCounts,
+    };
+
+    if (preset.rules) {
+      room.settings.rules = {
+        ...DEFAULT_RULE_MODIFIERS,
+        ...room.settings.rules,
+        ...preset.rules,
+      };
+    }
+
+    room.lastDeckSignature = null;
+
+    return room;
+  }
+
+  public rerollRoles(roomCode: string, hostId: string): RoomStateInternal {
+    const room = this.requireHostInLobby(roomCode, hostId);
+    const targetCount = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, room.players.length));
+    const mode: 'AUTO' | 'HYBRID' =
+      room.settings.setupMode === 'HYBRID' ? 'HYBRID' : 'AUTO';
+
+    const result = balanceRoles({
+      playerCount: targetCount,
+      mode,
+      style: room.settings.autoStyle,
+      rolePins: mode === 'HYBRID' ? room.settings.rolePins : undefined,
+      previousSignature: room.lastDeckSignature,
+    });
+
+    room.settings.roleCounts = {
+      ...createEmptyRoleCounts(),
+      ...result.roleCounts,
+    };
+    room.lastDeckSignature = result.signature;
+
+    return room;
+  }
+
+  public autoFillHybrid(roomCode: string, hostId: string): RoomStateInternal {
+    const room = this.requireHostInLobby(roomCode, hostId);
+    const targetCount = Math.max(MIN_PLAYERS, Math.min(MAX_PLAYERS, room.players.length));
+
+    room.settings.setupMode = 'HYBRID';
+
+    const result = balanceRoles({
+      playerCount: targetCount,
+      mode: 'HYBRID',
+      style: room.settings.autoStyle,
+      rolePins: room.settings.rolePins,
+    });
+
+    room.settings.roleCounts = {
+      ...createEmptyRoleCounts(),
+      ...result.roleCounts,
+    };
+    room.lastDeckSignature = result.signature;
+
+    return room;
+  }
+
+  public importConfig(
+    roomCode: string,
+    hostId: string,
+    rawConfig: string,
+  ): RoomStateInternal {
+    const room = this.requireHostInLobby(roomCode, hostId);
+    const imported = importSetupConfig(rawConfig);
+    return this.updateSettings(room.roomCode, hostId, imported);
+  }
+
+  public addBot(roomCode: string, hostId: string): RoomStateInternal {
+    const room = this.requireHostInLobby(roomCode, hostId);
+
+    if (room.players.length >= MAX_PLAYERS) {
+      throw new Error(`Phòng đã đạt tối đa ${MAX_PLAYERS} người chơi.`);
+    }
+
+    const usedNames = new Set(room.players.map((p) => p.name.toLowerCase()));
+    const availableBotNames = BOT_NAMES.filter((name) => !usedNames.has(name.toLowerCase()));
+    const baseBotName =
+      availableBotNames.length > 0
+        ? availableBotNames[crypto.randomInt(availableBotNames.length)]
+        : `Bot ${room.players.length + 1}`;
+    const botName = this.deduplicateName(room, baseBotName);
+
+    const bot = this.createPlayerState({
+      socketId: null,
+      name: botName,
+      isHost: false,
+      isBot: true,
+      seatIndex: room.players.length,
+    });
+
+    room.players.push(bot);
+    this.rebalanceIfAuto(room);
+
+    return room;
+  }
+
+  public removeBot(roomCode: string, hostId: string, botId: string): RoomStateInternal {
+    const room = this.requireHostInLobby(roomCode, hostId);
+    const botIndex = room.players.findIndex((p) => p.id === botId && p.isBot);
+
+    if (botIndex === -1) {
+      throw new Error('Không tìm thấy Bot trong phòng.');
+    }
+
+    room.players.splice(botIndex, 1);
+    this.reindexSeats(room);
+    this.rebalanceIfAuto(room);
+
+    return room;
+  }
+
+  public getRoom(roomCode: string): RoomStateInternal | undefined {
+    return this.rooms.get(roomCode.trim().toUpperCase());
+  }
+
+  public getRoomBySocket(socketId: string): RoomStateInternal | undefined {
+    const roomCode = this.socketToRoom.get(socketId);
+    return roomCode ? this.rooms.get(roomCode) : undefined;
+  }
+
+  public getRoomCount(): number {
+    return this.rooms.size;
+  }
+
+  public getPublicRoomState(
+    room: RoomStateInternal,
+    viewerPlayerId?: string,
+  ): PublicRoomState {
+    const evaluationCount =
+      room.players.length >= MIN_PLAYERS ? room.players.length : MIN_PLAYERS;
+    const setupSummary = evaluateSetup(room.settings.roleCounts, evaluationCount);
+
+    const shouldMaskRoleList = Boolean(
+      room.settings.rules.hideExactRoleList &&
+        viewerPlayerId &&
+        viewerPlayerId !== room.hostId &&
+        room.phase !== 'GAME_OVER',
+    );
+
+    const publicSettings: RoomSettings = {
+      ...room.settings,
+      roleCounts: shouldMaskRoleList
+        ? createEmptyRoleCounts()
+        : { ...room.settings.roleCounts },
+      rolePins: shouldMaskRoleList
+        ? ({} as RoomSettings['rolePins'])
+        : { ...room.settings.rolePins },
+      rules: { ...room.settings.rules },
+    };
+
+    const showVotes = room.phase === 'DAY_VOTING' || room.phase === 'VOTE_RESULT';
+    const isAnonymousLiveVoting =
+      room.settings.rules.anonymousVoting && room.phase === 'DAY_VOTING';
+    const voteCounts = new Map<string, number>();
+    if (showVotes && !isAnonymousLiveVoting && room.dayVotes instanceof Map) {
+      for (const [voterId, targetId] of room.dayVotes.entries()) {
+        if (targetId && targetId !== 'SKIP') {
+          const voter = room.players.find((pl) => pl.id === voterId && pl.isAlive);
+          const weight = voter ? getPlayerVoteWeight(room, voter) : 1;
+          voteCounts.set(targetId, (voteCounts.get(targetId) ?? 0) + weight);
+        }
+      }
+    }
+
+    const publicPlayers: PublicPlayer[] = room.players.map((p) => {
+      const hasVoted = showVotes && room.dayVotes instanceof Map ? room.dayVotes.has(p.id) : false;
+      const isMayorRevealed = p.role === 'MAYOR' && room.revealedMayorId === p.id;
+      return {
+        id: p.id,
+        name: p.name,
+        isHost: p.isHost,
+        isBot: p.isBot,
+        isConnected: p.isConnected,
+        isAlive: p.isAlive,
+        isSilenced: p.id === room.silencedPlayerId,
+        seatIndex: p.seatIndex,
+        appearance: { ...p.appearance },
+        revealedRole:
+          room.phase === 'GAME_OVER' ||
+          (!p.isAlive && room.settings.revealRoleOnDeath) ||
+          isMayorRevealed
+            ? p.role
+            : null,
+        isMayorRevealed,
+        hasVoted,
+        votesReceived: showVotes && !isAnonymousLiveVoting ? voteCounts.get(p.id) ?? 0 : 0,
+        votedForId:
+          hasVoted && !isAnonymousLiveVoting ? room.dayVotes.get(p.id) ?? null : null,
+      };
+    });
+
+    return {
+      roomCode: room.roomCode,
+      hostId: room.hostId,
+      phase: room.phase,
+      dayNumber: room.dayNumber,
+      phaseEndsAt: room.phaseEndsAt,
+      phaseDurationSec: room.phaseDurationSec,
+      players: publicPlayers,
+      settings: publicSettings,
+      morningAnnouncement: room.morningAnnouncement,
+      voteResult: room.voteResult,
+      skipDiscussionVotes: Array.from(room.skipDiscussionVotes),
+      winner: room.winner,
+      silencedPlayerId: room.silencedPlayerId,
+      revealedMayorId: room.revealedMayorId,
+      pendingHunterId: room.pendingHunter?.hunterId ?? null,
+      activeHunterShotEffect: room.activeHunterShotEffect,
+      villagerPowersDisabled: areVillagerPowersDisabled(room),
+      activeEvent: room.activeEvent,
+      voicePeerIds: Array.from(room.voicePeerIds),
+      setupSummary,
+    };
+  }
+
+  private createPlayerState(params: {
+    socketId: string | null;
+    name: string;
+    isHost: boolean;
+    isBot: boolean;
+    seatIndex: number;
+    appearance?: Partial<PlayerAppearance>;
+  }): PlayerState {
+    return {
+      id: params.socketId ?? `bot_${crypto.randomUUID().slice(0, 8)}`,
+      socketId: params.socketId,
+      sessionToken: crypto.randomUUID(),
+      name: params.name,
+      isHost: params.isHost,
+      isBot: params.isBot,
+      isConnected: true,
+      isAlive: true,
+      role: null,
+      seatIndex: params.seatIndex,
+      appearance: this.sanitizeAppearance(params.appearance),
+      turnedWerewolf: false,
+      elderLives: 2,
+      hasAlphaCurse: true,
+      lastProtectedId: null,
+      lastSilencedId: null,
+      witchPotions: { hasHeal: true, hasPoison: true },
+      seerHistory: [],
+      wolfSeerHistory: [],
+      mediumHistory: [],
+      detectiveHistory: [],
+      privateNotices: [],
+    };
+  }
+
+  private cloneDefaultSettings(): RoomSettings {
+    return {
+      ...DEFAULT_SETTINGS,
+      roleCounts: {
+        ...createEmptyRoleCounts(),
+        ...DEFAULT_SETTINGS.roleCounts,
+      },
+      rolePins: {
+        ...createDefaultRolePins(),
+        ...DEFAULT_SETTINGS.rolePins,
+      },
+      rules: {
+        ...DEFAULT_RULE_MODIFIERS,
+        ...DEFAULT_SETTINGS.rules,
+      },
+    };
+  }
+
+  private requireRoom(roomCode: string): RoomStateInternal {
+    const room = this.getRoom(roomCode);
+    if (!room) {
+      throw new Error('Phòng không tồn tại.');
+    }
+    return room;
+  }
+
+  private requireHostInLobby(roomCode: string, hostId: string): RoomStateInternal {
+    const room = this.requireRoom(roomCode);
+    if (room.hostId !== hostId) {
+      throw new Error('Chỉ chủ phòng mới có quyền thực hiện thao tác này.');
+    }
+    if (room.phase !== 'LOBBY') {
+      throw new Error('Chỉ có thể thay đổi thiết lập khi đang ở phòng chờ.');
+    }
+    return room;
+  }
+
+  private sanitizePlayerName(rawName: string, fallback: string): string {
+    const trimmed = rawName.trim().replace(/\s+/g, ' ').slice(0, 20);
+    return trimmed.length > 0 ? trimmed : fallback;
+  }
+
+  private deduplicateName(room: RoomStateInternal, baseName: string): string {
+    const existing = new Set(room.players.map((p) => p.name.toLowerCase()));
+    if (!existing.has(baseName.toLowerCase())) {
+      return baseName;
+    }
+
+    let suffix = 2;
+    while (existing.has(`${baseName} (${suffix})`.toLowerCase())) {
+      suffix += 1;
+    }
+    return `${baseName} (${suffix})`;
+  }
+
+  private reindexSeats(room: RoomStateInternal): void {
+    room.players.forEach((player, index) => {
+      player.seatIndex = index;
+    });
+  }
+
+  private isValidSetupMode(value: unknown): value is SetupMode {
+    return value === 'AUTO' || value === 'HYBRID' || value === 'MANUAL';
+  }
+
+  private isValidAutoStyle(value: unknown): value is AutoStyle {
+    return value === 'BASIC' || value === 'TACTICAL' || value === 'CHAOS';
+  }
+
+  private isValidRolePin(value: unknown): value is RolePinState {
+    return value === 'POOL' || value === 'PIN' || value === 'BAN';
+  }
+
+  private isValidTieVoteBehavior(value: unknown): value is TieVoteBehavior {
+    return value === 'NO_LYNCH' || value === 'RANDOM_TIE';
+  }
+
+  private isValidEventFrequency(value: unknown): value is EventFrequency {
+    return value === 'OFF' || value === 'NORMAL' || value === 'HIGH';
+  }
+
+  private clampInt(value: unknown, min: number, max: number, fallback: number): number {
+    const parsed = Math.floor(Number(value));
+    if (!Number.isFinite(parsed)) {
+      return fallback;
+    }
+    return Math.max(min, Math.min(max, parsed));
+  }
+}

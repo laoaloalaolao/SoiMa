@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.env
+.env.local
+.aistudio-worker/
+.playground-*
+*.bak
+.DS_Store
+
+# AI Studio Playground Worker temporary files
+.playground-state.json
+.playground-out/
+.playground-models.json
+.playground-error.log
+tools/
+
+# Graphify output
+graphify-out/
+.graphify_*
+

@@ -1,0 +1,22 @@
+{
+  "name": "MaSoi3D.Voice",
+  "rootNamespace": "MaSoi3D.Voice",
+  "references": [
+    "MaSoi3D.Core",
+    "MaSoi3D.Networking",
+    "Unity.Netcode.Runtime",
+    "Unity.Services.Core",
+    "Unity.Services.Authentication",
+    "Unity.Services.Vivox",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

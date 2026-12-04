@@ -1,0 +1,381 @@
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import { VillageEnvironment } from './VillageEnvironment';
+import { PlayerAvatar3D } from './PlayerAvatar3D';
+import { SceneEffects3D } from './SceneEffects3D';
+import { useDocumentHidden, useReducedMotion } from './sceneAssets';
+import { ROLE_INFO } from '../../config/constants';
+import type { CampfireSceneProps } from '../../types/game';
+
+export type { CampfireSceneProps };
+
+type OrbitControlsRef = React.ComponentRef<typeof OrbitControls>;
+
+const OVERVIEW_CAMERA_POS = new THREE.Vector3(0, 7.2, 13.0);
+const OVERVIEW_TARGET = new THREE.Vector3(0, 1.0, 0);
+const DEFAULT_SLEEP_CAMERA_POS = new THREE.Vector3(0, 2.2, 6.2);
+const SLEEP_TARGET = new THREE.Vector3(0, -1.5, 0);
+const WAKE_TRANSITION_SECONDS = 1.05;
+
+interface CameraRigProps {
+  isSleeping: boolean;
+  mySeatPosition: [number, number, number] | null;
+  reducedMotion: boolean;
+}
+
+const CameraRig: React.FC<CameraRigProps> = React.memo(
+  ({ isSleeping, mySeatPosition, reducedMotion }) => {
+    const { camera } = useThree();
+    const controlsRef = useRef<OrbitControlsRef | null>(null);
+    const prevSleepingRef = useRef<boolean>(isSleeping);
+    const wakeRemainingRef = useRef<number>(0);
+
+    const sleepCameraPos = useMemo(() => {
+      if (!mySeatPosition) {
+        return DEFAULT_SLEEP_CAMERA_POS.clone();
+      }
+      const [sx, , sz] = mySeatPosition;
+      const horizontalDist = Math.hypot(sx, sz);
+      if (horizontalDist < 0.001) {
+        return DEFAULT_SLEEP_CAMERA_POS.clone();
+      }
+      const desiredRadius = Math.max(5.8, horizontalDist * 1.05);
+      return new THREE.Vector3(
+        (sx / horizontalDist) * desiredRadius,
+        2.2,
+        (sz / horizontalDist) * desiredRadius
+      );
+    }, [mySeatPosition]);
+
+    useEffect(() => {
+      if (prevSleepingRef.current && !isSleeping) {
+        wakeRemainingRef.current = reducedMotion ? 0.05 : WAKE_TRANSITION_SECONDS;
+      } else if (isSleeping) {
+        wakeRemainingRef.current = 0;
+      }
+      prevSleepingRef.current = isSleeping;
+    }, [isSleeping, reducedMotion]);
+
+    const handleControlStart = useCallback(() => {
+      wakeRemainingRef.current = 0;
+    }, []);
+
+    useFrame((_, delta) => {
+      if (typeof document !== 'undefined' && document.hidden) {
+        return;
+      }
+      const controls = controlsRef.current;
+      if (!controls) {
+        return;
+      }
+
+      const step = reducedMotion ? 1 : Math.min(1, delta * 3.5);
+
+      if (isSleeping) {
+        camera.position.lerp(sleepCameraPos, step);
+        controls.target.lerp(SLEEP_TARGET, step);
+        controls.update();
+        return;
+      }
+
+      if (wakeRemainingRef.current > 0) {
+        wakeRemainingRef.current = Math.max(0, wakeRemainingRef.current - delta);
+        const wakeStep = reducedMotion ? 1 : Math.min(1, delta * 4.2);
+        camera.position.lerp(OVERVIEW_CAMERA_POS, wakeStep);
+        controls.target.lerp(OVERVIEW_TARGET, wakeStep);
+        controls.update();
+
+        if (
+          camera.position.distanceTo(OVERVIEW_CAMERA_POS) < 0.05 &&
+          controls.target.distanceTo(OVERVIEW_TARGET) < 0.05
+        ) {
+          wakeRemainingRef.current = 0;
+        }
+      }
+    });
+
+    return (
+      <OrbitControls
+        ref={controlsRef}
+        enabled={!isSleeping}
+        enablePan={false}
+        minDistance={6}
+        maxDistance={20}
+        minPolarAngle={0.3}
+        maxPolarAngle={Math.PI / 2 - 0.08}
+        enableDamping={!reducedMotion}
+        dampingFactor={0.08}
+        target={[0, 1.0, 0]}
+        onStart={handleControlStart}
+      />
+    );
+  }
+);
+
+export const CampfireScene: React.FC<CampfireSceneProps> = ({
+  room,
+  privateState,
+  myPlayerId,
+  selectedTargetIds,
+  hunterShotEffect,
+  speakingPeers,
+  onSelectPlayer,
+}) => {
+  const reducedMotion = useReducedMotion();
+  const isPageHidden = useDocumentHidden();
+
+  const isNight = room.phase.startsWith('NIGHT_');
+
+  const me = useMemo(
+    () => room.players.find((player) => player.id === myPlayerId),
+    [room.players, myPlayerId]
+  );
+
+  const isSleeping =
+    isNight && Boolean(me?.isAlive) && !privateState?.nightPrompt?.active;
+
+  const seatedPlayers = useMemo(() => {
+    const sorted = [...room.players].sort((a, b) => a.seatIndex - b.seatIndex);
+    const total = Math.max(sorted.length, 1);
+    const radius = Math.max(4.6, Math.min(8.4, 3.6 + sorted.length * 0.24));
+
+    return sorted.map((player, index) => {
+      const angle = (index / total) * Math.PI * 2;
+      const x = Math.sin(angle) * radius;
+      const z = Math.cos(angle) * radius;
+      const rotationY = Math.atan2(-x, -z);
+      return {
+        player,
+        position: [x, 0, z] as [number, number, number],
+        rotationY,
+      };
+    });
+  }, [room.players]);
+
+  const seatedEffectPositions = useMemo(
+    () =>
+      seatedPlayers.map((s) => ({
+        playerId: s.player.id,
+        position: s.position,
+      })),
+    [seatedPlayers]
+  );
+
+  const mySeatPosition = useMemo(() => {
+    const found = seatedPlayers.find((entry) => entry.player.id === myPlayerId);
+    return found ? found.position : null;
+  }, [seatedPlayers, myPlayerId]);
+
+  const checkTargetable = useCallback(
+    (playerId: string, isAlive: boolean): boolean => {
+      // NIGHT_MEDIUM dead-player targeting (C4)
+      if (room.phase === 'NIGHT_MEDIUM') {
+        if (
+          privateState?.role !== 'MEDIUM' ||
+          !me?.isAlive ||
+          isAlive
+        ) {
+          return false;
+        }
+        const prompt = privateState.nightPrompt;
+        if (!prompt?.active || prompt.submitted) {
+          return false;
+        }
+        const disabledIds = prompt.disabledTargetIds ?? [];
+        if (disabledIds.includes(playerId)) {
+          return false;
+        }
+        if (prompt.deadTargetIds && prompt.deadTargetIds.length > 0) {
+          return prompt.deadTargetIds.includes(playerId);
+        }
+        return true;
+      }
+
+      // All other phases disallow dead targets
+      if (!isAlive) {
+        return false;
+      }
+
+      if (room.phase === 'HUNTER_SHOT') {
+        return Boolean(privateState?.canHunterShoot) && playerId !== myPlayerId;
+      }
+
+      if (room.phase === 'DAY_VOTING') {
+        return Boolean(me?.isAlive);
+      }
+
+      if (isNight) {
+        const prompt = privateState?.nightPrompt;
+        if (!prompt?.active || prompt.submitted) {
+          return false;
+        }
+        const disabledIds = prompt.disabledTargetIds ?? [];
+        return !disabledIds.includes(playerId);
+      }
+
+      return false;
+    },
+    [
+      room.phase,
+      me?.isAlive,
+      isNight,
+      privateState?.role,
+      privateState?.nightPrompt,
+      privateState?.canHunterShoot,
+      myPlayerId,
+    ]
+  );
+
+  const checkWerewolfAlly = useCallback(
+    (playerId: string, revealedRole?: CampfireSceneProps['room']['players'][number]['revealedRole']): boolean => {
+      if (privateState?.isWolfPack) {
+        if (playerId === myPlayerId) {
+          return true;
+        }
+        if ((privateState.werewolfTeammateIds ?? []).includes(playerId)) {
+          return true;
+        }
+      }
+      if (room.phase === 'GAME_OVER' && revealedRole) {
+        return Boolean(ROLE_INFO[revealedRole]?.isWolfPack);
+      }
+      return false;
+    },
+    [privateState?.isWolfPack, privateState?.werewolfTeammateIds, myPlayerId, room.phase]
+  );
+
+  const checkBittenHint = useCallback(
+    (playerId: string): boolean => {
+      if (privateState?.role !== 'WITCH' || !privateState.nightPrompt?.active) {
+        return false;
+      }
+      const bittenList = privateState.nightPrompt.bittenPlayerIds ?? [];
+      return (
+        privateState.nightPrompt.bittenPlayerId === playerId ||
+        bittenList.includes(playerId)
+      );
+    },
+    [privateState?.role, privateState?.nightPrompt]
+  );
+
+  const dousedSet = useMemo(() => {
+    if (privateState?.role !== 'ARSONIST') return new Set<string>();
+    return new Set(privateState.dousedPlayerIds ?? []);
+  }, [privateState?.role, privateState?.dousedPlayerIds]);
+
+  const charmedSet = useMemo(() => {
+    if (privateState?.role !== 'PIPER' && !privateState?.isCharmed) {
+      return new Set<string>();
+    }
+    const ids = new Set(privateState?.charmedPeerIds ?? []);
+    if (privateState?.isCharmed && myPlayerId) {
+      ids.add(myPlayerId);
+    }
+    return ids;
+  }, [privateState?.role, privateState?.isCharmed, privateState?.charmedPeerIds, myPlayerId]);
+
+  const activeEventTheme = room.activeEvent?.visualTheme ?? null;
+
+  return (
+    <div className="relative h-full w-full overflow-hidden select-none">
+      <Canvas
+        frameloop={isPageHidden ? 'never' : 'always'}
+        shadows={{ type: THREE.PCFShadowMap }}
+        dpr={[1, 1.5]}
+        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        camera={{ fov: 50, near: 0.1, far: 120, position: [0, 7.2, 13.0] }}
+      >
+        <VillageEnvironment
+          isNight={isNight}
+          playerCount={room.players.length}
+          activeEventTheme={activeEventTheme}
+          reducedMotion={reducedMotion}
+        />
+
+        {seatedPlayers.map(({ player, position, rotationY }) => {
+          const isTargetable = checkTargetable(player.id, player.isAlive);
+          const isWerewolfAlly = checkWerewolfAlly(player.id, player.revealedRole);
+          const isBittenHint = checkBittenHint(player.id);
+          const isSilenced =
+            !isNight &&
+            (room.silencedPlayerId === player.id || Boolean(player.isSilenced)) &&
+            player.isAlive;
+          const isLover = Boolean(
+            privateState?.loverId &&
+              (player.id === privateState.loverId || player.id === myPlayerId)
+          );
+          const isDousedByMe = dousedSet.has(player.id);
+          const isCharmed = charmedSet.has(player.id);
+          const isRevealedMayor =
+            player.revealedRole === 'MAYOR' ||
+            Boolean(player.isMayorRevealed) ||
+            room.revealedMayorId === player.id;
+          const isSpeaking = Boolean(speakingPeers?.[player.id]);
+
+          return (
+            <PlayerAvatar3D
+              key={player.id}
+              player={player}
+              position={position}
+              rotationY={rotationY}
+              isMe={player.id === myPlayerId}
+              isSelected={selectedTargetIds.includes(player.id)}
+              isTargetable={isTargetable}
+              isWerewolfAlly={isWerewolfAlly}
+              isBittenHint={isBittenHint}
+              isSilenced={isSilenced}
+              isLover={isLover}
+              isDousedByMe={isDousedByMe}
+              isCharmed={isCharmed}
+              isRevealedMayor={isRevealedMayor}
+              isSpeaking={isSpeaking}
+              reducedMotion={reducedMotion}
+              voteCount={player.votesReceived ?? 0}
+              onSelect={onSelectPlayer}
+            />
+          );
+        })}
+
+        <SceneEffects3D
+          seatedPlayers={seatedEffectPositions}
+          myPlayerId={myPlayerId}
+          loverId={privateState?.loverId ?? null}
+          hunterShotEffect={hunterShotEffect}
+          activeEventTheme={activeEventTheme}
+          reducedMotion={reducedMotion}
+        />
+
+        <CameraRig
+          isSleeping={isSleeping}
+          mySeatPosition={mySeatPosition}
+          reducedMotion={reducedMotion}
+        />
+      </Canvas>
+
+      {isSleeping && (
+        <div
+          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center backdrop-blur-md bg-slate-950/65 transition-opacity duration-700"
+          aria-live="polite"
+        >
+          <div className="flex flex-col items-center gap-4 px-6 text-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-indigo-300/25 bg-indigo-950/50 shadow-[0_0_45px_rgba(129,140,248,0.35)]">
+              <svg
+                className="h-10 w-10 text-indigo-200 drop-shadow-[0_0_12px_rgba(199,210,254,0.65)]"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+              </svg>
+            </div>
+            <p className="max-w-md text-lg font-medium tracking-wide text-indigo-100/95 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:text-xl">
+              Màn đêm buông xuống... Bạn đang nhắm mắt ngủ
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

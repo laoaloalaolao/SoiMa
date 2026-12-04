@@ -1,0 +1,424 @@
+export type Role =
+  | 'VILLAGER'
+  | 'BODYGUARD'
+  | 'HUNTER'
+  | 'WITCH'
+  | 'ELDER'
+  | 'SILENCER'
+  | 'SEER'
+  | 'CUPID'
+  | 'CURSED'
+  | 'MAYOR'
+  | 'DETECTIVE'
+  | 'MEDIUM'
+  | 'KNIGHT'
+  | 'WEREWOLF'
+  | 'WOLF_CUB'
+  | 'WOLF_SEER'
+  | 'ALPHA_WOLF'
+  | 'SHADOW_WOLF'
+  | 'WHITE_WOLF'
+  | 'TANNER'
+  | 'SERIAL_KILLER'
+  | 'ARSONIST'
+  | 'PIPER';
+
+export type RoleId = Role;
+
+export type Faction = 'VILLAGER' | 'WEREWOLF' | 'NEUTRAL' | 'LOVERS';
+
+export type GamePhase =
+  | 'LOBBY'
+  | 'ROLE_REVEAL'
+  | 'NIGHT_CUPID'
+  | 'NIGHT_BODYGUARD'
+  | 'NIGHT_SILENCER'
+  | 'NIGHT_WEREWOLF'
+  | 'NIGHT_ALPHA_WOLF'
+  | 'NIGHT_WHITE_WOLF'
+  | 'NIGHT_WITCH'
+  | 'NIGHT_SERIAL_KILLER'
+  | 'NIGHT_ARSONIST'
+  | 'NIGHT_PIPER'
+  | 'NIGHT_MEDIUM'
+  | 'NIGHT_SEER'
+  | 'NIGHT_DETECTIVE'
+  | 'HUNTER_SHOT'
+  | 'MORNING_ANNOUNCEMENT'
+  | 'DAY_DISCUSSION'
+  | 'DAY_VOTING'
+  | 'VOTE_RESULT'
+  | 'GAME_OVER';
+
+export type SetupMode = 'AUTO' | 'HYBRID' | 'MANUAL';
+export type AutoStyle = 'BASIC' | 'TACTICAL' | 'CHAOS';
+export type PresetId = 'BASIC_6' | 'ADVANCED_9' | 'CHAOS_12';
+export type RolePinState = 'POOL' | 'PIN' | 'BAN';
+export type BalanceStatus = 'WOLF_FAVORED' | 'BALANCED' | 'VILLAGER_FAVORED';
+export type TieVoteBehavior = 'NO_LYNCH' | 'RANDOM_TIE';
+export type EventFrequency = 'OFF' | 'NORMAL' | 'HIGH';
+
+export type HatStyle = 'none' | 'beanie' | 'witch' | 'straw' | 'crown' | 'bandana';
+
+export interface PlayerAppearance {
+  shirtColor: string;
+  hatStyle: HatStyle;
+  hatColor: string;
+}
+
+export interface RuleModifiers {
+  bodyguardCanSelfProtect: boolean;
+  witchCanSelfSaveNight1: boolean;
+  witchCanUseBothPotionsSameNight: boolean;
+  serialKillerImmuneToWolf: boolean;
+  hideExactRoleList: boolean;
+  noFirstNightKill: boolean;
+  anonymousVoting: boolean;
+  eventsEnabled: boolean;
+  allowGhostChat: boolean;
+}
+
+export interface RoomSettings {
+  setupMode: SetupMode;
+  autoStyle: AutoStyle;
+  roleCounts: Record<Role, number>;
+  rolePins: Record<Role, RolePinState>;
+  rules: RuleModifiers;
+  discussionTimeSec: number;
+  nightActionTimeSec: number;
+  votingTimeSec: number;
+  revealRoleOnDeath: boolean;
+  tieVoteBehavior: TieVoteBehavior;
+  eventFrequency: EventFrequency;
+}
+
+export interface FactionCounts {
+  VILLAGER: number;
+  WEREWOLF: number;
+  NEUTRAL: number;
+}
+
+export interface SetupEvaluation {
+  totalSlots: number;
+  targetPlayers: number;
+  totalWeight: number;
+  balanceStatus: BalanceStatus;
+  factionCounts: FactionCounts;
+  warnings: string[];
+  isValidToStart: boolean;
+}
+
+export type DeathCause =
+  | 'WOLF_BITE'
+  | 'WITCH_POISON'
+  | 'SERIAL_KILLER'
+  | 'DAY_LYNCH'
+  | 'HUNTER_SHOT'
+  | 'HEARTBREAK'
+  | 'KNIGHT_COUNTER'
+  | 'WHITE_WOLF_BITE'
+  | 'ARSONIST_BURN';
+
+export type GameEventId =
+  | 'BLOOD_MOON'
+  | 'FOGGY_NIGHT'
+  | 'FULL_MOON_HOWL'
+  | 'CURSED_SILENCE'
+  | 'PEACE_DAY'
+  | 'DOUBLE_VOTE_DAY'
+  | 'CAMPFIRE_BLESSING'
+  | 'GHOST_WHISPER'
+  | 'SILENT_DAWN';
+
+export type GameEventVisualTheme =
+  | 'BLOOD_MOON'
+  | 'FOG'
+  | 'FULL_MOON'
+  | 'SILENCE'
+  | 'PEACE'
+  | 'JUDGMENT'
+  | 'BLESSING'
+  | 'GHOST'
+  | 'DAWN';
+
+export interface ActiveGameEvent {
+  id: GameEventId;
+  phaseType: 'NIGHT' | 'DAY';
+  title: string;
+  description: string;
+  visualTheme: GameEventVisualTheme;
+  dayNumber: number;
+}
+
+export interface HunterShotEffect {
+  hunterId: string;
+  targetId: string;
+  triggeredAt: number;
+}
+
+export interface PublicPlayer {
+  id: string;
+  name: string;
+  seatIndex: number;
+  isHost: boolean;
+  isBot: boolean;
+  isAlive: boolean;
+  isConnected: boolean;
+  appearance: PlayerAppearance;
+  revealedRole?: Role | null;
+  hasVoted?: boolean;
+  votesReceived?: number;
+  votedForId?: string | 'SKIP' | null;
+  isSilenced?: boolean;
+  isMayorRevealed: boolean;
+}
+
+export interface MorningAnnouncement {
+  killedIds: string[];
+  killedNames?: string[];
+  message: string;
+}
+
+export interface VoteResult {
+  lynchedId: string | null;
+  lynchedName?: string | null;
+  lynchedRole?: Role | null;
+  isTie: boolean;
+  message: string;
+  tally: Record<string, number>;
+  skipVotes?: number;
+}
+
+export interface WinnerInfo {
+  faction: Faction;
+  reason: string;
+  winnerIds?: string[];
+}
+
+export interface RoomState {
+  roomCode: string;
+  hostId: string;
+  phase: GamePhase;
+  dayNumber: number;
+  phaseEndsAt: number | null;
+  phaseDurationSec: number;
+  settings: RoomSettings;
+  setupSummary: SetupEvaluation;
+  silencedPlayerId: string | null;
+  revealedMayorId?: string | null;
+  pendingHunterId: string | null;
+  activeHunterShotEffect: HunterShotEffect | null;
+  villagerPowersDisabled: boolean;
+  activeEvent?: ActiveGameEvent | null;
+  players: PublicPlayer[];
+  morningAnnouncement?: MorningAnnouncement | null;
+  voteResult?: VoteResult | null;
+  skipDiscussionVotes: string[];
+  voicePeerIds?: string[];
+  winner?: WinnerInfo | null;
+}
+
+export interface NightPrompt {
+  active: boolean;
+  role: Role;
+  submitted: boolean;
+  maxTargets?: number;
+  wolfVotes?: Record<string, string[]>;
+  wolfSeerSubmitted?: boolean;
+  bittenPlayerId?: string | null;
+  bittenPlayerIds?: string[];
+  alphaTargetId?: string | null;
+  disabledTargetIds?: string[];
+  canSelfSave?: boolean;
+  canUseBothPotions?: boolean;
+  noFirstNightKillActive?: boolean;
+  dousedPlayerIds?: string[];
+  charmedPlayerIds?: string[];
+  deadTargetIds?: string[];
+}
+
+export interface SeerResult {
+  dayNumber: number;
+  targetId: string;
+  targetName: string;
+  isWerewolf: boolean;
+}
+
+export interface WolfSeerResult {
+  dayNumber: number;
+  targetId: string;
+  targetName: string;
+  role: Role;
+  roleName: string;
+}
+
+export interface MediumResult {
+  dayNumber: number;
+  targetId: string;
+  targetName: string;
+  role: Role;
+  roleName: string;
+  faction: Faction;
+}
+
+export interface DetectiveResult {
+  dayNumber: number;
+  targetIds: [string, string];
+  targetNames: [string, string];
+  sameFaction: boolean;
+}
+
+export interface PrivatePlayerState {
+  playerId: string;
+  role: Role | null;
+  effectiveFaction: Faction | null;
+  isWolfPack: boolean;
+  turnedWerewolf: boolean;
+  elderLives: number;
+  hasAlphaCurse: boolean;
+  werewolfTeammateIds: string[];
+  loverId: string | null;
+  loverName: string | null;
+  loversMixedFaction: boolean;
+  isSilenced: boolean;
+  villagerPowersDisabled: boolean;
+  lastProtectedId: string | null;
+  lastSilencedId: string | null;
+  witchPotions: {
+    hasHeal: boolean;
+    hasPoison: boolean;
+  };
+  dousedPlayerIds: string[];
+  isCharmed: boolean;
+  charmedPeerIds: string[];
+  charmedPeerNames: string[];
+  seerHistory: SeerResult[];
+  wolfSeerHistory: WolfSeerResult[];
+  mediumHistory: MediumResult[];
+  detectiveHistory: DetectiveResult[];
+  nightPrompt: NightPrompt | null;
+  canHunterShoot: boolean;
+  privateNotices: string[];
+  sessionToken?: string;
+}
+
+export type ChatChannel = 'PUBLIC' | 'WEREWOLF' | 'GHOST' | 'SYSTEM';
+
+export interface ChatMessage {
+  id: string;
+  channel: ChatChannel;
+  senderId: string | null;
+  senderName: string;
+  text: string;
+  timestamp: number;
+  isSystem?: boolean;
+}
+
+export interface SessionJoinAck {
+  ok: boolean;
+  error?: string;
+  message?: string;
+  roomCode?: string;
+  playerId?: string;
+  sessionToken?: string;
+}
+
+export interface RejoinSessionPayload {
+  roomCode: string;
+  playerId: string;
+  sessionToken: string;
+}
+
+export interface WebRtcSignalMessage {
+  fromPlayerId: string;
+  type: 'offer' | 'answer' | 'ice-candidate';
+  payload: unknown;
+}
+
+export interface WebRtcPeerMicStateMessage {
+  playerId: string;
+  muted: boolean;
+}
+
+export interface WebRtcVoicePeersMessage {
+  peerIds: string[];
+}
+
+// ============================================================================
+// Frozen Cross-Milestone Component & Service Contracts (SPEC.md §6.2)
+// ============================================================================
+
+export interface PhaseTimerProps {
+  phaseEndsAt: number | null;
+  phaseDurationSec: number;
+  isNight?: boolean;
+  variant?: 'hud' | 'card' | 'compact';
+}
+
+export interface CampfireSceneProps {
+  room: RoomState;
+  privateState: PrivatePlayerState | null;
+  myPlayerId: string;
+  selectedTargetIds: string[];
+  hunterShotEffect: HunterShotEffect | null;
+  speakingPeers?: Record<string, boolean>;
+  onSelectPlayer: (playerId: string) => void;
+}
+
+export type MicPermissionStatus =
+  | 'idle'
+  | 'prompt'
+  | 'granted'
+  | 'denied'
+  | 'unavailable';
+
+export interface AudioInputDeviceInfo {
+  deviceId: string;
+  label: string;
+}
+
+export interface PeerVoiceSnapshotState {
+  muted: boolean;
+  connected: boolean;
+  speaking: boolean;
+  locallyMuted: boolean;
+}
+
+export interface VoiceAudioSnapshot {
+  voiceActive: boolean;
+  muted: boolean;
+  micStatus: MicPermissionStatus;
+  micLevel: number; // 0..100
+  micGain: number; // 0..2
+  voiceVolume: number; // 0..1
+  selectedDeviceId: string;
+  devices: AudioInputDeviceInfo[];
+  speakingPeers: Record<string, boolean>;
+  peerStates: Record<string, PeerVoiceSnapshotState>;
+}
+
+export interface SoundServiceApi {
+  getVolume(): number;
+  setVolume(v: number): void;
+  unlock(): Promise<void>;
+  playPhaseCue(phase: GamePhase): void;
+  playCardFlip(): void;
+  playVoteCast(): void;
+  playHunterShot(): void;
+  playEventAlert(): void;
+  playToastTone(tone: 'error' | 'info' | 'success'): void;
+}
+
+export interface VoiceAudioControlsProps {
+  room: RoomState;
+  myPlayerId: string;
+  isSilenced?: boolean;
+  voiceSnapshot: VoiceAudioSnapshot;
+  gameVolume: number;
+  onToggleMic: () => void;
+  onSelectDevice: (deviceId: string) => void;
+  onChangeMicGain: (gain: number) => void;
+  onChangeVoiceVolume: (volume: number) => void;
+  onChangeGameVolume: (volume: number) => void;
+  onTogglePeerLocalMute: (playerId: string) => void;
+}

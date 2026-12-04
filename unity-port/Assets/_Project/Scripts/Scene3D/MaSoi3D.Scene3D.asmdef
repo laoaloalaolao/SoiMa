@@ -1,0 +1,21 @@
+{
+  "name": "MaSoi3D.Scene3D",
+  "rootNamespace": "MaSoi3D.Scene3D",
+  "references": [
+    "MaSoi3D.Core",
+    "MaSoi3D.Networking",
+    "MaSoi3D.Voice",
+    "Unity.TextMeshPro",
+    "Unity.InputSystem",
+    "Unity.Netcode.Runtime"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

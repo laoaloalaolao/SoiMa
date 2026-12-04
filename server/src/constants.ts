@@ -1,0 +1,298 @@
+import type {
+  ActiveGameEvent,
+  GameEventId,
+  GamePhase,
+  HatStyle,
+  RoleId,
+  RolePinState,
+  RoomSettings,
+  RuleModifiers,
+} from './types.js';
+
+export const MIN_PLAYERS = 5;
+export const MAX_PLAYERS = 20;
+
+export const ALL_ROLE_IDS: RoleId[] = [
+  'VILLAGER',
+  'BODYGUARD',
+  'HUNTER',
+  'WITCH',
+  'ELDER',
+  'SILENCER',
+  'SEER',
+  'CUPID',
+  'CURSED',
+  'MAYOR',
+  'DETECTIVE',
+  'MEDIUM',
+  'KNIGHT',
+  'WEREWOLF',
+  'WOLF_CUB',
+  'WOLF_SEER',
+  'ALPHA_WOLF',
+  'SHADOW_WOLF',
+  'WHITE_WOLF',
+  'TANNER',
+  'SERIAL_KILLER',
+  'ARSONIST',
+  'PIPER',
+];
+
+export const NIGHT_PHASES: GamePhase[] = [
+  'NIGHT_CUPID',
+  'NIGHT_BODYGUARD',
+  'NIGHT_SILENCER',
+  'NIGHT_WEREWOLF',
+  'NIGHT_ALPHA_WOLF',
+  'NIGHT_WHITE_WOLF',
+  'NIGHT_WITCH',
+  'NIGHT_SERIAL_KILLER',
+  'NIGHT_ARSONIST',
+  'NIGHT_PIPER',
+  'NIGHT_MEDIUM',
+  'NIGHT_SEER',
+  'NIGHT_DETECTIVE',
+];
+
+export const PHASE_FIXED_DURATIONS = {
+  ROLE_REVEAL: 8,
+  MORNING_ANNOUNCEMENT: 6,
+  VOTE_RESULT: 6,
+  HUNTER_SHOT: 15,
+  ALPHA_WOLF: 15,
+  DEAD_ROLE_FAKE_DELAY_MIN: 4,
+  DEAD_ROLE_FAKE_DELAY_MAX: 7,
+} as const;
+
+export const DEFAULT_RULE_MODIFIERS: RuleModifiers = {
+  bodyguardCanSelfProtect: true,
+  witchCanSelfSaveNight1: true,
+  witchCanUseBothPotionsSameNight: false,
+  serialKillerImmuneToWolf: true,
+  hideExactRoleList: false,
+  noFirstNightKill: false,
+  anonymousVoting: false,
+  eventsEnabled: true,
+  allowGhostChat: true,
+};
+
+export function createEmptyRoleCounts(): Record<RoleId, number> {
+  return {
+    VILLAGER: 0,
+    BODYGUARD: 0,
+    HUNTER: 0,
+    WITCH: 0,
+    ELDER: 0,
+    SILENCER: 0,
+    SEER: 0,
+    CUPID: 0,
+    CURSED: 0,
+    MAYOR: 0,
+    DETECTIVE: 0,
+    MEDIUM: 0,
+    KNIGHT: 0,
+    WEREWOLF: 0,
+    WOLF_CUB: 0,
+    WOLF_SEER: 0,
+    ALPHA_WOLF: 0,
+    SHADOW_WOLF: 0,
+    WHITE_WOLF: 0,
+    TANNER: 0,
+    SERIAL_KILLER: 0,
+    ARSONIST: 0,
+    PIPER: 0,
+  };
+}
+
+export function createDefaultRolePins(): Record<RoleId, RolePinState> {
+  return {
+    VILLAGER: 'POOL',
+    BODYGUARD: 'POOL',
+    HUNTER: 'POOL',
+    WITCH: 'POOL',
+    ELDER: 'POOL',
+    SILENCER: 'POOL',
+    SEER: 'POOL',
+    CUPID: 'POOL',
+    CURSED: 'POOL',
+    MAYOR: 'POOL',
+    DETECTIVE: 'POOL',
+    MEDIUM: 'POOL',
+    KNIGHT: 'POOL',
+    WEREWOLF: 'POOL',
+    WOLF_CUB: 'POOL',
+    WOLF_SEER: 'POOL',
+    ALPHA_WOLF: 'POOL',
+    SHADOW_WOLF: 'POOL',
+    WHITE_WOLF: 'POOL',
+    TANNER: 'POOL',
+    SERIAL_KILLER: 'POOL',
+    ARSONIST: 'POOL',
+    PIPER: 'POOL',
+  };
+}
+
+export const DEFAULT_SETTINGS: RoomSettings = {
+  setupMode: 'AUTO',
+  autoStyle: 'BASIC',
+  roleCounts: {
+    ...createEmptyRoleCounts(),
+    WEREWOLF: 1,
+    SEER: 1,
+    BODYGUARD: 1,
+    VILLAGER: 2,
+  },
+  rolePins: createDefaultRolePins(),
+  rules: { ...DEFAULT_RULE_MODIFIERS },
+  discussionTimeSec: 90,
+  nightActionTimeSec: 25,
+  votingTimeSec: 45,
+  revealRoleOnDeath: true,
+  tieVoteBehavior: 'NO_LYNCH',
+  eventFrequency: 'NORMAL',
+};
+
+export interface GameEventMeta {
+  id: GameEventId;
+  phaseType: ActiveGameEvent['phaseType'];
+  title: string;
+  description: string;
+  visualTheme: ActiveGameEvent['visualTheme'];
+}
+
+export const GAME_EVENTS: Record<GameEventId, GameEventMeta> = {
+  BLOOD_MOON: {
+    id: 'BLOOD_MOON',
+    phaseType: 'NIGHT',
+    title: 'Trăng Máu',
+    description: 'Ánh trăng đỏ rực kích thích bầy Sói — đêm nay Ma Sói được chọn cắn tối đa 2 mục tiêu!',
+    visualTheme: 'BLOOD_MOON',
+  },
+  FOGGY_NIGHT: {
+    id: 'FOGGY_NIGHT',
+    phaseType: 'NIGHT',
+    title: 'Đêm Sương Mù',
+    description: 'Màn sương dày đặc che phủ tầm nhìn — Tiên Tri, Sói Tiên Tri và Thám Tử mất khả năng soi đêm nay.',
+    visualTheme: 'FOG',
+  },
+  FULL_MOON_HOWL: {
+    id: 'FULL_MOON_HOWL',
+    phaseType: 'NIGHT',
+    title: 'Trăng Tròn Chiếu Rọi',
+    description: 'Ánh trăng sáng soi rọi ngôi làng — bình minh sẽ tiết lộ danh tính một người không phải Ma Sói.',
+    visualTheme: 'FULL_MOON',
+  },
+  CURSED_SILENCE: {
+    id: 'CURSED_SILENCE',
+    phaseType: 'NIGHT',
+    title: 'Đêm Tĩnh Lặng',
+    description: 'Lời nguyền im lặng bao trùm — Kênh chat Bầy Sói bị khóa hoàn toàn trong đêm nay!',
+    visualTheme: 'SILENCE',
+  },
+  PEACE_DAY: {
+    id: 'PEACE_DAY',
+    phaseType: 'DAY',
+    title: 'Ngày Hòa Bình',
+    description: 'Ngôi làng tạm ngưng đổ máu — hôm nay chỉ thảo luận, không tổ chức bỏ phiếu treo cổ.',
+    visualTheme: 'PEACE',
+  },
+  DOUBLE_VOTE_DAY: {
+    id: 'DOUBLE_VOTE_DAY',
+    phaseType: 'DAY',
+    title: 'Ngày Phán Quyết',
+    description: 'Mọi lá phiếu hôm nay được nhân đôi trọng số và phiếu hòa sẽ chọn ngẫu nhiên!',
+    visualTheme: 'JUDGMENT',
+  },
+  CAMPFIRE_BLESSING: {
+    id: 'CAMPFIRE_BLESSING',
+    phaseType: 'DAY',
+    title: 'Phước Lành Lửa Trại',
+    description: 'Ngọn lửa linh thiêng giải trừ lời nguyền câm lặng và hồi phục bình thuốc cứu cho Phù Thủy.',
+    visualTheme: 'BLESSING',
+  },
+  GHOST_WHISPER: {
+    id: 'GHOST_WHISPER',
+    phaseType: 'DAY',
+    title: 'Tiếng Thì Thầm Cõi Âm',
+    description: 'Hồn ma gửi về manh mối chỉ ra 2 cái tên có ít nhất 1 người không thuộc phe Dân Làng.',
+    visualTheme: 'GHOST',
+  },
+  SILENT_DAWN: {
+    id: 'SILENT_DAWN',
+    phaseType: 'DAY',
+    title: 'Bình Minh Gấp Rút',
+    description: 'Thời gian thảo luận bị rút ngắn một nửa và không thể bỏ qua sớm!',
+    visualTheme: 'DAWN',
+  },
+};
+
+export const NIGHT_EVENT_IDS: GameEventId[] = [
+  'BLOOD_MOON',
+  'FOGGY_NIGHT',
+  'FULL_MOON_HOWL',
+  'CURSED_SILENCE',
+];
+
+export const DAY_EVENT_IDS: GameEventId[] = [
+  'PEACE_DAY',
+  'DOUBLE_VOTE_DAY',
+  'CAMPFIRE_BLESSING',
+  'GHOST_WHISPER',
+  'SILENT_DAWN',
+];
+
+export const SHIRT_COLORS: string[] = [
+  '#e11d48',
+  '#ea580c',
+  '#d97706',
+  '#16a34a',
+  '#0d9488',
+  '#2563eb',
+  '#4f46e5',
+  '#9333ea',
+  '#db2777',
+  '#475569',
+];
+
+export const HAT_STYLES: HatStyle[] = [
+  'none',
+  'beanie',
+  'witch',
+  'straw',
+  'crown',
+  'bandana',
+];
+
+export const HAT_COLORS: string[] = [
+  '#1e293b',
+  '#b91c1c',
+  '#1d4ed8',
+  '#15803d',
+  '#7e22ce',
+  '#b45309',
+  '#f59e0b',
+  '#e2e8f0',
+];
+
+export const BOT_NAMES: string[] = [
+  'Bác Ba Phi',
+  'Chị Dậu',
+  'Cậu Vàng',
+  'Lão Hạc',
+  'Thị Nở',
+  'Chí Phèo',
+  'Cô Tấm',
+  'Thạch Sanh',
+  'Cuội Trăng',
+  'Sơn Tinh',
+  'Thủy Tinh',
+  'Trạng Quỳnh',
+  'Mỵ Châu',
+  'Trọng Thủy',
+  'Thánh Gióng',
+  'Lý Thông',
+  'Bờm Quạt Mo',
+  'Ông Bụt',
+  'Cô Cám',
+  'Chú Cuội',
+];
