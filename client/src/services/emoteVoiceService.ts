@@ -7,12 +7,25 @@ export const EMOTE_VOICE_STORAGE_KEY = 'ms3d_emote_voice_enabled_v1';
 
 export type VoiceEnabledListener = (enabled: boolean) => void;
 
+export interface EmoteVoiceDebugState {
+  activeEmoteId: AuraEmoteId | null;
+  sessionId: number;
+  isPlaying: boolean;
+  decodedDurationSec: number;
+  startedAtMs: number;
+  triggerCount: number;
+  completedCount: number;
+  lastCompletedEmoteId: AuraEmoteId | null;
+  lastError: string | null;
+}
+
 export interface EmoteVoiceServiceApi {
   playSignatureEmote(emoteId: AuraEmoteId): Promise<void>;
   stop(): void;
   isVoiceEnabled(): boolean;
   setVoiceEnabled(enabled: boolean): void;
   subscribe(listener: VoiceEnabledListener): () => void;
+  getPlaybackDebugState(): EmoteVoiceDebugState;
   dispose(): void;
 }
 
@@ -57,15 +70,21 @@ function getAudioContextConstructor(): typeof AudioContext | null {
 }
 
 const SFX_DEFAULT_GAIN = 0.72;
-const SFX_REAL_VOICE_GAIN = 0.42;
-const VOICE_NORMALIZED_GAIN = 0.88;
-const VOICE_MAX_DURATION_SEC = 12.5;
+const SFX_REAL_VOICE_GAIN = 0.26;
+const VOICE_NORMALIZED_GAIN = 1.0;
+const VOICE_MAX_DURATION_SEC = 15.0;
 const VOICE_FADEOUT_SEC = 0.45;
 const VOICE_FADEIN_SEC = 0.012;
-const VOICE_TARGET_PEAK = 0.86;
-const VOICE_TARGET_RMS = 0.22;
-const VOICE_MIN_NORM_GAIN = 0.52;
-const VOICE_MAX_NORM_GAIN = 1.38;
+const VOICE_TARGET_PEAK = 0.90;
+const VOICE_TARGET_RMS = 0.26;
+const VOICE_MIN_NORM_GAIN = 0.58;
+const VOICE_MAX_NORM_GAIN = 1.65;
+const VOICE_CACHE_VERSION = 'v13';
+const SAME_EMOTE_MICRO_DEDUP_MS = 150;
+
+function withCacheBuster(url: string): string {
+  return `${url}${url.includes('?') ? '&' : '?'}v=${VOICE_CACHE_VERSION}`;
+}
 
 /**
  * Emotes backed by verified real anime seiyuu MP3 clips (populated by
@@ -190,8 +209,36 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
   private sfxWindowDone = true;
   private voiceAudioDone = true;
 
+  private activeEmoteId: AuraEmoteId | null = null;
+  private lastTriggerEmoteId: AuraEmoteId | null = null;
+  private lastTriggerAtMs = 0;
+  private decodedDurationSec = 0;
+  private startedAtMs = 0;
+  private triggerCount = 0;
+  private completedCount = 0;
+  private lastCompletedEmoteId: AuraEmoteId | null = null;
+  private lastError: string | null = null;
+
   constructor() {
     this.ensureVolumeSubscription();
+    if (typeof window !== 'undefined') {
+      (window as unknown as { __emoteVoiceDebug?: () => EmoteVoiceDebugState }).__emoteVoiceDebug =
+        () => this.getPlaybackDebugState();
+    }
+  }
+
+  getPlaybackDebugState(): EmoteVoiceDebugState {
+    return {
+      activeEmoteId: this.activeEmoteId,
+      sessionId: this.sessionId,
+      isPlaying: !this.voiceAudioDone,
+      decodedDurationSec: this.decodedDurationSec,
+      startedAtMs: this.startedAtMs,
+      triggerCount: this.triggerCount,
+      completedCount: this.completedCount,
+      lastCompletedEmoteId: this.lastCompletedEmoteId,
+      lastError: this.lastError,
+    };
   }
 
   private ensureVolumeSubscription(): void {
@@ -408,7 +455,7 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
     }
 
     if (unduckMusic) {
-      emoteMusicService.setDucked(false);
+      emoteMusicService.setDucked(false, 'voice_line');
     }
   }
 
@@ -419,7 +466,7 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
       this.clearTimer(this.duckSafetyTimer);
       this.duckMinTimer = null;
       this.duckSafetyTimer = null;
-      emoteMusicService.setDucked(false);
+      emoteMusicService.setDucked(false, 'voice_line');
     }
   }
 
@@ -438,8 +485,11 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
 
     const promise = (async (): Promise<DecodedVoiceClip | null> => {
       try {
-        const res = await fetch(voiceUrl);
-        if (!res.ok) return null;
+        const res = await fetch(withCacheBuster(voiceUrl), { cache: 'no-cache' });
+        if (!res.ok) {
+          this.lastError = `HTTP ${res.status} for ${voiceUrl}`;
+          return null;
+        }
         const arrayBuffer = await res.arrayBuffer();
         if (this.ctx !== ctx || (ctx.state as AudioContextState) === 'closed') return null;
         const buffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
@@ -494,10 +544,8 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
       clipGain.gain.setValueAtTime(targetGain, fadeOutStart);
       clipGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
     } else {
-      const tailFade = Math.min(0.035, Math.max(0.01, playDuration * 0.08));
-      const fadeOutStart = Math.max(startTime + fadeIn, endTime - tailFade);
-      clipGain.gain.setValueAtTime(targetGain, fadeOutStart);
-      clipGain.gain.linearRampToValueAtTime(0.0001, endTime);
+      // Let the full decoded voice buffer play naturally to onended with zero early fade-out
+      clipGain.gain.setValueAtTime(targetGain, startTime + fadeIn);
     }
 
     source.connect(clipGain);
@@ -505,6 +553,8 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
 
     this.activeVoiceSource = source;
     this.activeVoiceGain = clipGain;
+    this.decodedDurationSec = rawDuration;
+    this.startedAtMs = Date.now();
 
     source.onended = () => {
       if (this.activeVoiceSource === source) {
@@ -522,6 +572,8 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
         // Ignore cleanup errors
       }
       if (activeSession !== this.sessionId) return;
+      this.completedCount += 1;
+      this.lastCompletedEmoteId = this.activeEmoteId;
       this.voiceAudioDone = true;
       this.maybeReleaseDuck(activeSession);
     };
@@ -543,7 +595,7 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
     try {
       let audio = this.audioCache.get(emoteId);
       if (!audio) {
-        audio = new Audio(voiceUrl);
+        audio = new Audio(withCacheBuster(voiceUrl));
         audio.preload = 'auto';
         this.audioCache.set(emoteId, audio);
       }
@@ -650,13 +702,31 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
 
   async playSignatureEmote(emoteId: AuraEmoteId): Promise<void> {
     this.ensureVolumeSubscription();
+
+    const nowMs = Date.now();
+    if (
+      this.lastTriggerEmoteId === emoteId &&
+      nowMs - this.lastTriggerAtMs < SAME_EMOTE_MICRO_DEDUP_MS &&
+      !this.voiceAudioDone
+    ) {
+      return;
+    }
+
     this.clearActivePlayback(false);
 
     const spec = CHARACTER_SIGNATURE_META[emoteId];
     if (!spec) {
-      emoteMusicService.setDucked(false);
+      this.activeEmoteId = null;
+      emoteMusicService.setDucked(false, 'voice_line');
       return;
     }
+
+    this.activeEmoteId = emoteId;
+    this.lastTriggerEmoteId = emoteId;
+    this.lastTriggerAtMs = nowMs;
+    this.triggerCount += 1;
+    this.decodedDurationSec = 0;
+    this.lastError = null;
 
     const activeSession = this.sessionId;
     const minDuckMs = SFX_DUCK_MIN_MS[spec.sfxProfile] ?? 1500;
@@ -665,11 +735,11 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
     const canPlayVoice =
       this.voiceEnabled && (typeof fetch === 'function' || typeof Audio !== 'undefined');
 
-    // Dial back synthetic SFX gain to 0.42 when a real anime voice clip will play
+    // Dial back synthetic SFX gain to 0.26 when a real anime voice clip will play
     this.sfxVoiceDucked = canPlayVoice && hasRealAnimeVoice;
     this.sfxWindowDone = false;
     this.voiceAudioDone = !canPlayVoice;
-    emoteMusicService.setDucked(true);
+    emoteMusicService.setDucked(true, 'voice_line');
 
     this.duckMinTimer = setTimeoutFn(() => {
       if (activeSession !== this.sessionId) return;
@@ -683,7 +753,7 @@ export class EmoteVoiceService implements EmoteVoiceServiceApi {
       this.sfxWindowDone = true;
       this.voiceAudioDone = true;
       this.maybeReleaseDuck(activeSession);
-    }, 14500) as unknown as number;
+    }, 16500) as unknown as number;
 
     const ctx = this.ensureContext();
     if (ctx && ctx.state === 'suspended') {

@@ -164,6 +164,7 @@ export function App() {
   const lastSigTriggerRef = useRef<{ emoteId: AuraEmoteId; key: string; at: number } | null>(
     null
   );
+  const localEmoteTriggerRef = useRef<{ emoteId: AuraEmoteId; at: number } | null>(null);
   const myPlayerNameRef = useRef<string>('Bạn');
   const activeCutsceneRef = useRef<AnimeIntroCutsceneMode | null>(activeCutscene);
 
@@ -215,10 +216,15 @@ export function App() {
     if (cutInTimerRef.current !== null) {
       window.clearTimeout(cutInTimerRef.current);
     }
+    const spec = CHARACTER_SIGNATURE_META[emoteId];
+    const clearTtlMs = Math.max(
+      CUT_IN_CLEAR_TTL_MS,
+      Math.min(10000, (spec?.voiceDurationMs ?? CUT_IN_CLEAR_TTL_MS) + 550)
+    );
     cutInTimerRef.current = window.setTimeout(() => {
       setActiveCutIn((prev) => (prev?.triggerId === triggerId ? null : prev));
       cutInTimerRef.current = null;
-    }, CUT_IN_CLEAR_TTL_MS);
+    }, clearTtlMs);
   }, []);
 
   const fireSignatureSpectacle = useCallback(
@@ -481,11 +487,12 @@ export function App() {
           nextEmote !== 'none' &&
           Boolean(CHARACTER_SIGNATURE_META[nextEmote])
         ) {
-          fireSignatureSpectacle(
-            nextEmote,
-            player.name,
-            player.id === myPlayerIdRef.current
-          );
+          const isMe = player.id === myPlayerIdRef.current;
+          const localTrig = localEmoteTriggerRef.current;
+          if (isMe && localTrig && localTrig.emoteId === nextEmote && Date.now() - localTrig.at < 15000) {
+            continue;
+          }
+          fireSignatureSpectacle(nextEmote, player.name, isMe);
         }
       }
     }
@@ -496,7 +503,8 @@ export function App() {
 
   useEffect(() => {
     emoteMusicService.setDucked(
-      isSleeping || (voiceSnapshot.voiceActive && !voiceSnapshot.muted)
+      isSleeping || (voiceSnapshot.voiceActive && !voiceSnapshot.muted),
+      'app'
     );
   }, [isSleeping, voiceSnapshot.voiceActive, voiceSnapshot.muted]);
 
@@ -924,8 +932,10 @@ export function App() {
     (emoteId: AuraEmoteId) => {
       void emoteMusicService.playForEmote(emoteId);
       if (emoteId === 'none') {
+        localEmoteTriggerRef.current = null;
         emoteVoiceService.stop();
       } else if (CHARACTER_SIGNATURE_META[emoteId]) {
+        localEmoteTriggerRef.current = { emoteId, at: Date.now() };
         fireSignatureSpectacle(emoteId, resolveLocalPlayerName(), true);
       }
     },
@@ -941,8 +951,10 @@ export function App() {
       if (state.auraEmote !== undefined) {
         void emoteMusicService.playForEmote(state.auraEmote);
         if (state.auraEmote === 'none') {
+          localEmoteTriggerRef.current = null;
           emoteVoiceService.stop();
         } else if (CHARACTER_SIGNATURE_META[state.auraEmote]) {
+          localEmoteTriggerRef.current = { emoteId: state.auraEmote, at: Date.now() };
           fireSignatureSpectacle(state.auraEmote, resolveLocalPlayerName(), true);
         }
       }

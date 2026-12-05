@@ -1052,13 +1052,14 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
 
     const handleTriggerLightboxEmote = useCallback(
       (emoteId: AuraEmoteId) => {
-        onSelectEmote?.(emoteId);
         applyAppearanceUpdate({
           ...effectiveAppearance,
           auraEmote: emoteId,
         });
         handleModeSelect('human');
-        if (emoteId !== 'none' && CHARACTER_SIGNATURE_META[emoteId]) {
+        if (onSelectEmote) {
+          onSelectEmote(emoteId);
+        } else if (emoteId !== 'none' && CHARACTER_SIGNATURE_META[emoteId]) {
           triggerCutIn(emoteId, displayName);
           void emoteVoiceService.playSignatureEmote(emoteId);
         }

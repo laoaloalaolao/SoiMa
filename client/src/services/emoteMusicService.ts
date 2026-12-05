@@ -19,14 +19,14 @@ export interface EmoteMusicServiceApi {
   getVolume(): number;
   setVolume(v: number): void;
   onVolumeChange(listener: (v: number) => void): () => void;
-  setDucked(ducked: boolean): void;
+  setDucked(ducked: boolean, reason?: string): void;
   dispose(): void;
 }
 
 export type EmoteMusicSnapshotListener = (snapshot: EmoteMusicSnapshot) => void;
 
 const MUSIC_BASE_GAIN = 0.42;
-const DUCK_MULTIPLIER = 0.35;
+const DUCK_MULTIPLIER = 0.20;
 
 /**
  * Verified real audio files for emote background music.
@@ -276,6 +276,7 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
   private activeTrackId: EmoteMusicTrackId | null = null;
   private isPlaying = false;
   private ducked = false;
+  private duckReasons: Set<string> = new Set();
   private volume: number = readStoredEmoteVolume();
 
   private sessionId = 0;
@@ -681,8 +682,14 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
     };
   }
 
-  setDucked(ducked: boolean): void {
-    const next = Boolean(ducked);
+  setDucked(ducked: boolean, reason = 'default'): void {
+    const key = reason || 'default';
+    if (ducked) {
+      this.duckReasons.add(key);
+    } else {
+      this.duckReasons.delete(key);
+    }
+    const next = this.duckReasons.size > 0;
     if (this.ducked === next) return;
     this.ducked = next;
     this.applyGain(false);
@@ -698,6 +705,7 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
     this.activeTrackId = null;
     this.isPlaying = false;
     this.ducked = false;
+    this.duckReasons.clear();
     if (this.ctx && this.ctx.state !== 'closed') {
       void this.ctx.close().catch(() => {});
     }

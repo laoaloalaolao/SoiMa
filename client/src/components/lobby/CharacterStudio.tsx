@@ -630,9 +630,12 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
           });
         }
         onChangePreviewMode('human');
-        onSelectEmote?.(spec.emoteId);
-        triggerCutIn(spec.emoteId, displayName);
-        void emoteVoiceService.playSignatureEmote(spec.emoteId);
+        if (onSelectEmote) {
+          onSelectEmote(spec.emoteId);
+        } else {
+          triggerCutIn(spec.emoteId, displayName);
+          void emoteVoiceService.playSignatureEmote(spec.emoteId);
+        }
       },
       [
         appearance,
@@ -647,7 +650,6 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
     );
 
     const handleTriggerEmote = (option: (typeof AURA_EMOTE_OPTIONS)[number]) => {
-      onSelectEmote?.(option.value);
       if (option.isFormToggle) {
         const nextForm: CharacterFormIndex =
           (appearance.characterForm ?? 0) === 0 ? 1 : 0;
@@ -656,9 +658,12 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
           characterForm: nextForm,
           auraEmote: 'none',
         });
+        onSelectEmote?.(option.value);
       } else {
         onAppearanceChange({ ...appearance, auraEmote: option.value });
-        if (option.value !== 'none' && CHARACTER_SIGNATURE_META[option.value]) {
+        if (onSelectEmote) {
+          onSelectEmote(option.value);
+        } else if (option.value !== 'none' && CHARACTER_SIGNATURE_META[option.value]) {
           triggerCutIn(option.value, displayName);
           void emoteVoiceService.playSignatureEmote(option.value);
         }

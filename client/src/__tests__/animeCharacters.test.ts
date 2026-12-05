@@ -306,6 +306,10 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
       assert.ok(spec.romaji.trim().length > 0, `Empty romaji for ${spec.emoteId}`);
       assert.ok(spec.vietnameseLine.trim().length > 0, `Empty vietnameseLine for ${spec.emoteId}`);
       assert.ok(
+        Number.isFinite(spec.voiceDurationMs) && spec.voiceDurationMs >= 500 && spec.voiceDurationMs <= 12500,
+        `Invalid voiceDurationMs for ${spec.emoteId}: ${spec.voiceDurationMs}`,
+      );
+      assert.ok(
         spec.voiceUrl.startsWith('/audio/voices/') && spec.voiceUrl.endsWith('.mp3'),
         `Unexpected voiceUrl for ${spec.emoteId}: ${spec.voiceUrl}`,
       );
@@ -324,5 +328,22 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
         `Voice MP3 ${spec.emoteId} does not start with valid ID3 or MPEG sync header`,
       );
     }
+  });
+
+  it('isolates voice_line and app ducking reasons so App.tsx never clobbers voice-line ducking', () => {
+    emoteMusicService.setDucked(false, 'voice_line');
+    emoteMusicService.setDucked(false, 'app');
+    assert.equal(emoteMusicService.getSnapshot().ducked, false);
+
+    emoteMusicService.setDucked(true, 'voice_line');
+    assert.equal(emoteMusicService.getSnapshot().ducked, true);
+
+    // App clearing its own duck reason must NOT unduck while voice_line is speaking
+    emoteMusicService.setDucked(false, 'app');
+    assert.equal(emoteMusicService.getSnapshot().ducked, true);
+
+    // Releasing voice_line cleanly unducks when no other reason is active
+    emoteMusicService.setDucked(false, 'voice_line');
+    assert.equal(emoteMusicService.getSnapshot().ducked, false);
   });
 });

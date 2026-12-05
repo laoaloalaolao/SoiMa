@@ -77,9 +77,14 @@ export const AnimeCutInOverlay = React.memo<AnimeCutInOverlayProps>(
     useEffect(() => {
       if (!sourceCutIn) return;
       const currentTriggerId = sourceCutIn.triggerId;
+      const specMeta = CHARACTER_SIGNATURE_META[sourceCutIn.emoteId];
+      const effectiveMs = Math.max(
+        durationMs,
+        Math.min(9800, (specMeta?.voiceDurationMs ?? durationMs) + 450)
+      );
       const timerId = window.setTimeout(() => {
         setDismissedTriggerId(currentTriggerId);
-      }, durationMs);
+      }, effectiveMs);
       return () => {
         window.clearTimeout(timerId);
       };
