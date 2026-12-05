@@ -14,6 +14,7 @@ import type {
   PresetId,
   PublicPlayer,
   PublicRoomState,
+  PublicRoomSummary,
   RoleId,
   RolePinState,
   RoomSettings,
@@ -61,6 +62,8 @@ export interface CreateRoomParams {
   socketId: string;
   playerName: string;
   appearance?: Partial<PlayerAppearance>;
+  isPublic?: boolean;
+  roomName?: string;
 }
 
 export interface JoinRoomParams {
@@ -215,15 +218,18 @@ export class RoomManager {
     socketId,
     playerName,
     appearance,
+    isPublic = false,
+    roomName,
   }: CreateRoomParams): { room: RoomStateInternal; player: PlayerState } {
     if (this.socketToRoom.has(socketId)) {
       this.removePlayer(socketId);
     }
 
     const roomCode = this.generateRoomCode();
+    const sanitizedPlayerName = this.sanitizePlayerName(playerName, 'Chủ phòng');
     const player = this.createPlayerState({
       socketId,
-      name: this.sanitizePlayerName(playerName, 'Chủ phòng'),
+      name: sanitizedPlayerName,
       isHost: true,
       isBot: false,
       seatIndex: 0,
@@ -232,6 +238,9 @@ export class RoomManager {
 
     const room: RoomStateInternal = {
       roomCode,
+      roomName: this.sanitizeRoomName(roomName, sanitizedPlayerName),
+      isPublic: isPublic === true,
+      createdAt: Date.now(),
       hostId: player.id,
       phase: 'LOBBY',
       dayNumber: 0,
@@ -844,6 +853,48 @@ export class RoomManager {
     return this.rooms.size;
   }
 
+  /** Updates a lobby room's public visibility and optional display name (host-only). */
+  public setRoomVisibility(
+    roomCode: string,
+    hostId: string,
+    isPublic: boolean,
+    roomName?: string,
+  ): RoomStateInternal {
+    if (typeof isPublic !== 'boolean') {
+      throw new Error('Trạng thái công khai không hợp lệ.');
+    }
+    const room = this.requireHostInLobby(roomCode, hostId);
+    room.isPublic = isPublic;
+    if (roomName !== undefined) {
+      const host = room.players.find((p) => p.id === room.hostId);
+      room.roomName = this.sanitizeRoomName(roomName, host?.name ?? 'Chủ phòng');
+    }
+    return room;
+  }
+
+  /** Lists all public lobby rooms sorted newest-first, never exposing private rooms. */
+  public listPublicRooms(): PublicRoomSummary[] {
+    const summaries: PublicRoomSummary[] = [];
+    for (const room of this.rooms.values()) {
+      if (room.isPublic !== true || room.phase !== 'LOBBY') {
+        continue;
+      }
+      const host = room.players.find((p) => p.id === room.hostId) ?? room.players[0];
+      summaries.push({
+        code: room.roomCode,
+        roomName: room.roomName,
+        hostName: host?.name ?? 'Chủ phòng',
+        playerCount: room.players.length,
+        maxPlayers: MAX_PLAYERS,
+        phase: room.phase,
+        isPublic: true,
+        createdAt: room.createdAt,
+      });
+    }
+    summaries.sort((a, b) => b.createdAt - a.createdAt);
+    return summaries;
+  }
+
   public getPublicRoomState(
     room: RoomStateInternal,
     viewerPlayerId?: string,
@@ -913,6 +964,8 @@ export class RoomManager {
 
     return {
       roomCode: room.roomCode,
+      roomName: room.roomName,
+      isPublic: room.isPublic,
       hostId: room.hostId,
       phase: room.phase,
       dayNumber: room.dayNumber,
@@ -1009,6 +1062,16 @@ export class RoomManager {
   private sanitizePlayerName(rawName: string, fallback: string): string {
     const trimmed = rawName.trim().replace(/\s+/g, ' ').slice(0, 20);
     return trimmed.length > 0 ? trimmed : fallback;
+  }
+
+  private sanitizeRoomName(rawName: unknown, hostName: string): string {
+    if (typeof rawName === 'string') {
+      const trimmed = rawName.trim().replace(/\s+/g, ' ').slice(0, 40).trim();
+      if (trimmed.length > 0) {
+        return trimmed;
+      }
+    }
+    return `Phòng của ${hostName}`.slice(0, 40);
   }
 
   private deduplicateName(room: RoomStateInternal, baseName: string): string {

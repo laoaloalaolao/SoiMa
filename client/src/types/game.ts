@@ -136,7 +136,7 @@ export type AuraEmoteId =
   | 'kurumi_form_shift'
   | 'rimuru_form_shift'
   | 'nezuko_form_shift'
-  // Character-exclusive emotes (14)
+  // Character-exclusive emotes (15 female/anime)
   | 'kurumi_zafkiel_time'
   | 'rimuru_predator_bounce'
   | 'nezuko_bakketsu_bloom'
@@ -151,7 +151,16 @@ export type AuraEmoteId =
   | 'frieren_zoltraak'
   | 'asuna_starburst_flash'
   | 'hu_tao_spirit_march'
-  | 'astolfo_bunny_hop';
+  | 'astolfo_bunny_hop'
+  // Character-exclusive emotes (8 male aura-farming)
+  | 'jotaro_star_platinum'
+  | 'gojo_infinite_void'
+  | 'sjw_arise_shadow'
+  | 'piccolo_special_beam'
+  | 'uchiha_susanoo'
+  | 'gohan_beast_cannon'
+  | 'batman_dark_knight'
+  | 'aizen_kurohitsugi';
 
 export type EmoteMusicTrackId =
   | 'swagness'
@@ -161,7 +170,7 @@ export type EmoteMusicTrackId =
   | 'kurumi_shift_sfx'
   | 'rimuru_shift_sfx'
   | 'nezuko_shift_sfx'
-  // 14 Character-exclusive music loops
+  // 15 Female/Anime character-exclusive music loops
   | 'kurumi_clockwork_waltz'
   | 'rimuru_slime_groove'
   | 'nezuko_bamboo_shamisen'
@@ -176,7 +185,16 @@ export type EmoteMusicTrackId =
   | 'frieren_mana_lullaby'
   | 'asuna_sword_step'
   | 'hu_tao_ghost_jig'
-  | 'astolfo_bunny_beat';
+  | 'astolfo_bunny_beat'
+  // 8 Male Aura-Farming character-exclusive music loops
+  | 'jotaro_stardust_theme'
+  | 'gojo_hollow_void'
+  | 'sjw_shadow_arise'
+  | 'piccolo_namek_theme'
+  | 'uchiha_susanoo_theme'
+  | 'gohan_beast_surge'
+  | 'batman_gotham_theme'
+  | 'aizen_treachery_theme';
 
 export interface PlayerAppearance {
   shirtColor: string;
@@ -323,6 +341,8 @@ export interface WinnerInfo {
 
 export interface RoomState {
   roomCode: string;
+  roomName: string;
+  isPublic: boolean;
   hostId: string;
   phase: GamePhase;
   dayNumber: number;
@@ -342,6 +362,24 @@ export interface RoomState {
   skipDiscussionVotes: string[];
   voicePeerIds?: string[];
   winner?: WinnerInfo | null;
+}
+
+export type PublicRoomState = RoomState;
+
+export interface PublicRoomSummary {
+  code: string;
+  roomName: string;
+  hostName: string;
+  playerCount: number;
+  maxPlayers: number;
+  phase: GamePhase;
+  isPublic: boolean;
+  createdAt: number;
+}
+
+export interface CreateRoomOptions {
+  isPublic?: boolean;
+  roomName?: string;
 }
 
 export interface NightPrompt {
@@ -489,6 +527,8 @@ export interface CampfireSceneProps {
   hunterShotEffect: HunterShotEffect | null;
   speakingPeers?: Record<string, boolean>;
   onSelectPlayer: (playerId: string) => void;
+  focusedPlayerId?: string | null;
+  onFocusPlayer?: (playerId: string | null) => void;
 }
 
 export type MicPermissionStatus =

@@ -30,10 +30,13 @@ export type GlbModelKey = keyof typeof MODEL_PATHS;
 export interface ModelErrorBoundaryProps {
   fallback: React.ReactNode;
   children: React.ReactNode;
+  /** Changing resetKey clears any latched error state without unmounting children. */
+  resetKey?: string | number;
 }
 
 interface ModelErrorBoundaryState {
   hasError: boolean;
+  lastResetKey?: string | number;
 }
 
 /**
@@ -46,10 +49,20 @@ export class ModelErrorBoundary extends React.Component<
 > {
   constructor(props: ModelErrorBoundaryProps) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, lastResetKey: props.resetKey };
   }
 
-  static getDerivedStateFromError(): ModelErrorBoundaryState {
+  static getDerivedStateFromProps(
+    props: ModelErrorBoundaryProps,
+    state: ModelErrorBoundaryState
+  ): Partial<ModelErrorBoundaryState> | null {
+    if (props.resetKey !== state.lastResetKey) {
+      return { hasError: false, lastResetKey: props.resetKey };
+    }
+    return null;
+  }
+
+  static getDerivedStateFromError(): Partial<ModelErrorBoundaryState> {
     return { hasError: true };
   }
 

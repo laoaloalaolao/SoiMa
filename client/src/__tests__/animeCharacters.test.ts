@@ -2,8 +2,15 @@
 import { afterEach, describe, it } from 'node:test';
 // @ts-ignore Node built-in assert types are not installed in client devDependencies
 import assert from 'node:assert/strict';
+// @ts-ignore Node built-in fs types are not installed in client devDependencies
+import fs from 'node:fs';
+// @ts-ignore Node built-in path types are not installed in client devDependencies
+import path from 'node:path';
+// @ts-ignore Node built-in url types are not installed in client devDependencies
+import { fileURLToPath } from 'node:url';
 import {
   AURA_EMOTE_OPTIONS,
+  CHARACTER_SIGNATURE_META,
   CHARACTER_SKIN_OPTIONS,
   DUAL_FORM_SKINS,
   EMOTE_CHARACTER_BINDINGS,
@@ -12,6 +19,7 @@ import {
   isDualFormSkin,
 } from '../config/constants';
 import {
+  ORIGINAL_AUDIO_URLS,
   SYNTH_PRESETS,
   emoteMusicService,
   mapEmoteToTrack,
@@ -214,6 +222,79 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
     } finally {
       unsubscribe();
       emoteMusicService.stop();
+    }
+  });
+
+  it('defines ORIGINAL_AUDIO_URLS for swagness, heartburn_slowed, and tsundere_beat with existing audio files', () => {
+    const requiredTracks = ['swagness', 'heartburn_slowed', 'tsundere_beat'] as const;
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const publicDir = path.resolve(__dirname, '../../public');
+
+    for (const trackId of requiredTracks) {
+      const url = ORIGINAL_AUDIO_URLS[trackId];
+      assert.ok(url, `Missing ORIGINAL_AUDIO_URLS entry for ${trackId}`);
+      if (!url) throw new Error(`Missing ORIGINAL_AUDIO_URLS entry for ${trackId}`);
+      assert.ok(
+        url.startsWith('/audio/'),
+        `Expected ${trackId} URL to start with /audio/, got ${url}`,
+      );
+
+      const filePath = path.join(publicDir, url.replace(/^\//, ''));
+      assert.ok(
+        fs.existsSync(filePath),
+        `Expected original audio file to exist at ${filePath}`,
+      );
+      const stat = fs.statSync(filePath);
+      assert.ok(
+        stat.size > 0,
+        `Expected original audio file ${filePath} to be non-empty`,
+      );
+    }
+  });
+
+  it('provides valid MP3 voice files and complete subtitles for all 23 anime signature emotes', () => {
+    const __dirname = path.dirname(fileURLToPath(import.meta.url));
+    const publicDir = path.resolve(__dirname, '../../public');
+    const animeSkins = CHARACTER_SKIN_OPTIONS.filter(
+      (skin) => skin.category === 'aura_farming' || skin.category === 'anime_female',
+    );
+    assert.equal(animeSkins.length, 23, `Expected 23 anime skins, got ${animeSkins.length}`);
+
+    const entries = Object.values(CHARACTER_SIGNATURE_META).filter(
+      (spec): spec is NonNullable<typeof spec> => Boolean(spec),
+    );
+    assert.equal(entries.length, 23, `Expected 23 CHARACTER_SIGNATURE_META entries, got ${entries.length}`);
+
+    const coveredSkins = new Set(entries.map((entry) => entry.skinId));
+    for (const skin of animeSkins) {
+      assert.ok(
+        coveredSkins.has(skin.value),
+        `Missing CHARACTER_SIGNATURE_META entry for anime skin ${skin.value}`,
+      );
+    }
+
+    for (const spec of entries) {
+      assert.ok(spec.japaneseLine.trim().length > 0, `Empty japaneseLine for ${spec.emoteId}`);
+      assert.ok(spec.romaji.trim().length > 0, `Empty romaji for ${spec.emoteId}`);
+      assert.ok(spec.vietnameseLine.trim().length > 0, `Empty vietnameseLine for ${spec.emoteId}`);
+      assert.ok(
+        spec.voiceUrl.startsWith('/audio/voices/') && spec.voiceUrl.endsWith('.mp3'),
+        `Unexpected voiceUrl for ${spec.emoteId}: ${spec.voiceUrl}`,
+      );
+
+      const filePath = path.join(publicDir, spec.voiceUrl.replace(/^\//, ''));
+      assert.ok(fs.existsSync(filePath), `Missing voice MP3 file at ${filePath}`);
+      const buf = fs.readFileSync(filePath);
+      assert.ok(
+        buf.length >= 6000,
+        `Voice MP3 ${spec.emoteId} is suspiciously small (${buf.length} bytes)`,
+      );
+      const isId3 = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
+      const isMpegSync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+      assert.ok(
+        isId3 || isMpegSync,
+        `Voice MP3 ${spec.emoteId} does not start with valid ID3 or MPEG sync header`,
+      );
     }
   });
 });

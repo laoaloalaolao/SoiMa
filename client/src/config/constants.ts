@@ -1167,6 +1167,79 @@ export const EMOTE_MUSIC_TRACKS: Record<EmoteMusicTrackId, EmoteMusicTrackMeta> 
     mood: 'Upbeat Idol Paladin Pop Synth',
     accentColor: '#f472b6',
   },
+  // 8 Male Aura-Farming character-exclusive loops
+  jotaro_stardust_theme: {
+    id: 'jotaro_stardust_theme',
+    title: 'Stardust Crusaders: Time Stop',
+    artist: 'JoJo OST Synth',
+    kind: 'loop',
+    bpm: 126,
+    mood: 'Heavy Brass & Bass Groove',
+    accentColor: '#9333ea',
+  },
+  gojo_hollow_void: {
+    id: 'gojo_hollow_void',
+    title: 'Infinite Void: Hollow Purple',
+    artist: 'Jujutsu OST Synth',
+    kind: 'loop',
+    bpm: 134,
+    mood: 'Ethereal Void Synth & Sub-Bass',
+    accentColor: '#a855f7',
+  },
+  sjw_shadow_arise: {
+    id: 'sjw_shadow_arise',
+    title: 'Shadow Monarch: ARISE',
+    artist: 'Solo Leveling Synth',
+    kind: 'loop',
+    bpm: 130,
+    mood: 'Dark Monarch Trap & Brass',
+    accentColor: '#8b5cf6',
+  },
+  piccolo_namek_theme: {
+    id: 'piccolo_namek_theme',
+    title: 'Namekian Makankosappo Surge',
+    artist: 'Z-Warrior OST Synth',
+    kind: 'loop',
+    bpm: 138,
+    mood: 'Heroic Emerald Synth & Taiko',
+    accentColor: '#4ade80',
+  },
+  uchiha_susanoo_theme: {
+    id: 'uchiha_susanoo_theme',
+    title: 'Mangekyou Susanoo Flame',
+    artist: 'Uchiha OST Synth',
+    kind: 'loop',
+    bpm: 140,
+    mood: 'Fierce Shinobi Shamisen & Taiko',
+    accentColor: '#ef4444',
+  },
+  gohan_beast_surge: {
+    id: 'gohan_beast_surge',
+    title: 'Beast Awakening Cannon',
+    artist: 'Beast Ki OST Synth',
+    kind: 'loop',
+    bpm: 152,
+    mood: 'High-Voltage Electro & Brass',
+    accentColor: '#e2e8f0',
+  },
+  batman_gotham_theme: {
+    id: 'batman_gotham_theme',
+    title: 'Gotham Dark Knight March',
+    artist: 'Nocturne OST Synth',
+    kind: 'loop',
+    bpm: 104,
+    mood: 'Brooding Minimal Gothic Pulse',
+    accentColor: '#38bdf8',
+  },
+  aizen_treachery_theme: {
+    id: 'aizen_treachery_theme',
+    title: 'Treachery: Hado #90 Kurohitsugi',
+    artist: 'Hueco Mundo Synth',
+    kind: 'loop',
+    bpm: 120,
+    mood: 'Imperial Waltz & Dark Choir',
+    accentColor: '#fbbf24',
+  },
 };
 
 export type DualFormSkinId = 'kurumi_tokisaki' | 'rimuru_tempest' | 'nezuko_kamado';
@@ -1252,6 +1325,15 @@ export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkin
   asuna_starburst_flash: 'asuna_yuuki',
   hu_tao_spirit_march: 'hu_tao',
   astolfo_bunny_hop: 'astolfo',
+  // 8 Male Aura-Farming bindings
+  jotaro_star_platinum: 'jotaro',
+  gojo_infinite_void: 'gojo',
+  sjw_arise_shadow: 'sung_jin_woo',
+  piccolo_special_beam: 'piccolo',
+  uchiha_susanoo: 'uchiha',
+  gohan_beast_cannon: 'gohan',
+  batman_dark_knight: 'batman',
+  aizen_kurohitsugi: 'aizen',
 };
 
 export const FORM_TOGGLE_EMOTE_TO_SKIN: Partial<Record<AuraEmoteId, CharacterSkinId>> = {
@@ -1541,7 +1623,7 @@ export const CHARACTER_SKIN_OPTIONS: CharacterSkinMetadata[] = [
     accentColor: '#f472b6',
     secondaryColor: '#fde047',
     skinColor: '#fde2c4',
-    shirtColor: '#23212b',
+    shirtColor: '#475569',
   },
 ];
 
@@ -1619,28 +1701,28 @@ export const AURA_EMOTE_OPTIONS: AuraEmoteMetadata[] = [
   {
     value: 'swag_walk',
     label: 'Swagness Aura',
-    description: 'Nhún vai theo nhịp 128 BPM cùng vòng sóng năng lượng vàng hổ phách.',
+    description: 'Đứng hiên ngang khoanh tay trước ngực theo nhịp 128 BPM, áo choàng và vạt áo tung bay giữa vòng sóng vàng hổ phách.',
     trackId: 'swagness',
     accentColor: '#f59e0b',
   },
   {
     value: 'piccolo_flex',
     label: 'Namekian Power Drop',
-    description: 'Bùng nổ luồng ki ngọc lục bảo và hất áo choàng theo nhịp drop.',
+    description: 'Xoay mình khoanh tay lạnh lùng nhìn qua vai rồi bung luồng ki ngọc lục bảo, bão gió hất tung áo choàng Namek.',
     trackId: 'swagness',
     accentColor: '#4ade80',
   },
   {
     value: 'heartburn_float',
     label: 'Heartburn Slowed',
-    description: 'Lơ lửng chậm rãi mơ màng giữa vòng bụi sao tím lam 92 BPM.',
+    description: 'Lơ lửng không trọng lực 92 BPM với đôi tay khoanh điềm tĩnh, áo choàng và vạt áo dập dờn giữa bụi sao tím lam.',
     trackId: 'heartburn_slowed',
     accentColor: '#a855f7',
   },
   {
     value: 'monarch_domain',
     label: 'Shadow Domain',
-    description: 'Mở rộng lãnh địa bóng tối tím đỏ cùng các trụ linh áp dâng trào.',
+    description: 'Khoanh tay ngự trị trên không trung giữa bão linh áp bóng tối tím đỏ, áo choàng cuộn sóng dữ dội đầy uy áp.',
     trackId: 'heartburn_slowed',
     accentColor: '#ec4899',
   },
@@ -1800,4 +1882,411 @@ export const AURA_EMOTE_OPTIONS: AuraEmoteMetadata[] = [
     accentColor: '#f472b6',
     characterSkin: 'astolfo',
   },
+  // 8 Male Aura-Farming Exclusive Emotes
+  {
+    value: 'jotaro_star_platinum',
+    label: 'Star Platinum · Za Warudo',
+    description: 'Chỉ tay dứt khoát triệu hồi Star Platinum và ngưng đọng thời gian trong vòng sóng tím vàng.',
+    trackId: 'jotaro_stardust_theme',
+    accentColor: '#9333ea',
+    characterSkin: 'jotaro',
+  },
+  {
+    value: 'gojo_infinite_void',
+    label: 'Vô Lượng Không Xứ · Hư Thức Tử',
+    description: 'Kết ấn Lãnh Địa Triển Khai dung hợp Xích & Thanh thành Hư Thức Tử xé toạc không gian.',
+    trackId: 'gojo_hollow_void',
+    accentColor: '#a855f7',
+    characterSkin: 'gojo',
+  },
+  {
+    value: 'sjw_arise_shadow',
+    label: 'ARISE · Quân Đoàn Bóng Tối',
+    description: 'Giơ tay triệu hồi Kỵ Sĩ Bóng Tối Igris trỗi dậy từ cổng hắc ám cùng tàn lửa tím xanh.',
+    trackId: 'sjw_shadow_arise',
+    accentColor: '#8b5cf6',
+    characterSkin: 'sung_jin_woo',
+  },
+  {
+    value: 'piccolo_special_beam',
+    label: 'Ma Quán Quang Sát Pháo',
+    description: 'Tụ ki hai ngón tay giữa trán phóng tia xoắn ốc Makankosappo xuyên phá lục bảo.',
+    trackId: 'piccolo_namek_theme',
+    accentColor: '#4ade80',
+    characterSkin: 'piccolo',
+  },
+  {
+    value: 'uchiha_susanoo',
+    label: 'Mangekyō · Susanoo',
+    description: 'Khai mở Mangekyou Sharingan triệu hồi khung xương giáp lửa đỏ Susanoo bao bọc thân thể.',
+    trackId: 'uchiha_susanoo_theme',
+    accentColor: '#ef4444',
+    characterSkin: 'uchiha',
+  },
+  {
+    value: 'gohan_beast_cannon',
+    label: 'Beast · Special Beam Cannon',
+    description: 'Bùng nổ tia sét Beast bạc tím phóng luồng Ma Quán Quang Sát Pháo toàn lực.',
+    trackId: 'gohan_beast_surge',
+    accentColor: '#e2e8f0',
+    characterSkin: 'gohan',
+  },
+  {
+    value: 'batman_dark_knight',
+    label: 'Dark Knight · Gotham Shadow',
+    description: 'Tung áo choàng dơi giữa đàn dơi bóng đêm và chùm đèn Bat-Signal rọi thẳng bầu trời.',
+    trackId: 'batman_gotham_theme',
+    accentColor: '#38bdf8',
+    characterSkin: 'batman',
+  },
+  {
+    value: 'aizen_kurohitsugi',
+    label: 'Phá Đạo 90 · Hắc Quan',
+    description: 'Thả kính lộ uy áp triệu hồi Hắc Quan Kurohitsugi nghiền nát không gian bằng trọng lực tím.',
+    trackId: 'aizen_treachery_theme',
+    accentColor: '#fbbf24',
+    characterSkin: 'aizen',
+  },
 ];
+
+export type SignatureSfxProfile =
+  | 'time_stop'
+  | 'clock_gun'
+  | 'void_purple'
+  | 'shadow_arise'
+  | 'beam_charge'
+  | 'susanoo_flame'
+  | 'beast_lightning'
+  | 'bat_swarm'
+  | 'coffin_shatter'
+  | 'explosion'
+  | 'electro_slash'
+  | 'excalibur_beam'
+  | 'bang_shot'
+  | 'slime_vortex'
+  | 'blood_flame'
+  | 'oni_ice'
+  | 'darling_petal'
+  | 'idol_stage'
+  | 'thorn_slash'
+  | 'zoltraak_beam'
+  | 'rapier_flash'
+  | 'spirit_butterfly'
+  | 'paladin_star';
+
+export type SignatureScreenEffect =
+  | 'time_stop'
+  | 'crimson_flash'
+  | 'void_invert'
+  | 'shadow_vignette'
+  | 'gold_burst'
+  | 'electro_flash'
+  | 'explosion_shake';
+
+export interface SignatureEmoteSpec {
+  emoteId: AuraEmoteId;
+  skinId: CharacterSkinId;
+  title: string;
+  japaneseLine: string;
+  romaji: string;
+  vietnameseLine: string;
+  voiceUrl: string;
+  accentColor: string;
+  secondaryColor: string;
+  sfxProfile: SignatureSfxProfile;
+  screenEffect?: SignatureScreenEffect;
+}
+
+export const CHARACTER_SIGNATURE_META: Partial<Record<AuraEmoteId, SignatureEmoteSpec>> = {
+  jotaro_star_platinum: {
+    emoteId: 'jotaro_star_platinum',
+    skinId: 'jotaro',
+    title: 'Star Platinum: The World',
+    japaneseLine: 'スタープラチナ！ザ・ワールド！',
+    romaji: 'Sutā Purachina! Za Wārudo!',
+    vietnameseLine: 'Star Platinum! Thế Giới!',
+    voiceUrl: '/audio/voices/jotaro_star_platinum.mp3',
+    accentColor: '#9333ea',
+    secondaryColor: '#fbbf24',
+    sfxProfile: 'time_stop',
+    screenEffect: 'time_stop',
+  },
+  kurumi_zafkiel_time: {
+    emoteId: 'kurumi_zafkiel_time',
+    skinId: 'kurumi_tokisaki',
+    title: 'Zafkiel: Emperor of Time',
+    japaneseLine: 'あらあら…おいでなさい、ザフキエル！',
+    romaji: 'Ara ara… Oide nasai, Zafukieru!',
+    vietnameseLine: 'Chà chà… Hãy hiện thân đi, Zafkiel!',
+    voiceUrl: '/audio/voices/kurumi_zafkiel_time.mp3',
+    accentColor: '#dc2626',
+    secondaryColor: '#fbbf24',
+    sfxProfile: 'clock_gun',
+    screenEffect: 'crimson_flash',
+  },
+  gojo_infinite_void: {
+    emoteId: 'gojo_infinite_void',
+    skinId: 'gojo',
+    title: 'Muryōkūsho · Infinite Void',
+    japaneseLine: '領域展開…無量空処。',
+    romaji: 'Ryōiki Tenkai… Muryōkūsho.',
+    vietnameseLine: 'Lãnh Địa Triển Khai… Vô Lượng Không Xứ.',
+    voiceUrl: '/audio/voices/gojo_infinite_void.mp3',
+    accentColor: '#a855f7',
+    secondaryColor: '#38bdf8',
+    sfxProfile: 'void_purple',
+    screenEffect: 'void_invert',
+  },
+  sjw_arise_shadow: {
+    emoteId: 'sjw_arise_shadow',
+    skinId: 'sung_jin_woo',
+    title: 'Shadow Monarch: ARISE',
+    japaneseLine: '起きろ。',
+    romaji: 'Okiro.',
+    vietnameseLine: 'ARISE! Đứng dậy.',
+    voiceUrl: '/audio/voices/sjw_arise_shadow.mp3',
+    accentColor: '#8b5cf6',
+    secondaryColor: '#38bdf8',
+    sfxProfile: 'shadow_arise',
+    screenEffect: 'shadow_vignette',
+  },
+  piccolo_special_beam: {
+    emoteId: 'piccolo_special_beam',
+    skinId: 'piccolo',
+    title: 'Makankōsappō',
+    japaneseLine: 'いいか…魔貫光殺砲！',
+    romaji: 'Ii ka… Makankōsappō!',
+    vietnameseLine: 'Sẵn sàng chưa… Ma Quán Quang Sát Pháo!',
+    voiceUrl: '/audio/voices/piccolo_special_beam.mp3',
+    accentColor: '#4ade80',
+    secondaryColor: '#fbbf24',
+    sfxProfile: 'beam_charge',
+    screenEffect: 'gold_burst',
+  },
+  uchiha_susanoo: {
+    emoteId: 'uchiha_susanoo',
+    skinId: 'uchiha',
+    title: 'Enton: Susanoo Kagutsuchi',
+    japaneseLine: '炎遁・須佐能乎加具土命！',
+    romaji: 'Enton: Susanoo Kagutsuchi!',
+    vietnameseLine: 'Viêm Độn: Susanoo Gia Cụ Thổ Mệnh!',
+    voiceUrl: '/audio/voices/uchiha_susanoo.mp3',
+    accentColor: '#ef4444',
+    secondaryColor: '#f97316',
+    sfxProfile: 'susanoo_flame',
+    screenEffect: 'crimson_flash',
+  },
+  gohan_beast_cannon: {
+    emoteId: 'gohan_beast_cannon',
+    skinId: 'gohan',
+    title: 'Beast Special Beam Cannon',
+    japaneseLine: '魔貫光殺砲！！',
+    romaji: 'Makankōsappō!!',
+    vietnameseLine: 'Ma Quán Quang Sát Pháo!!',
+    voiceUrl: '/audio/voices/gohan_beast_cannon.mp3',
+    accentColor: '#e2e8f0',
+    secondaryColor: '#a855f7',
+    sfxProfile: 'beast_lightning',
+    screenEffect: 'electro_flash',
+  },
+  batman_dark_knight: {
+    emoteId: 'batman_dark_knight',
+    skinId: 'batman',
+    title: 'Vengeance of Gotham',
+    japaneseLine: 'I am vengeance! I am the night! I am Batman!',
+    romaji: 'The Dark Knight — Kevin Conroy',
+    vietnameseLine: 'Ta là báo thù! Ta là màn đêm! Ta là Batman!',
+    voiceUrl: '/audio/voices/batman_dark_knight.mp3',
+    accentColor: '#38bdf8',
+    secondaryColor: '#facc15',
+    sfxProfile: 'bat_swarm',
+    screenEffect: 'shadow_vignette',
+  },
+  aizen_kurohitsugi: {
+    emoteId: 'aizen_kurohitsugi',
+    skinId: 'aizen',
+    title: 'Hadō #90: Kurohitsugi',
+    japaneseLine: '破道の九十…黒棺。',
+    romaji: 'Hadō no Kyūjū… Kurohitsugi.',
+    vietnameseLine: 'Phá Đạo 90… Hắc Quan.',
+    voiceUrl: '/audio/voices/aizen_kurohitsugi.mp3',
+    accentColor: '#fbbf24',
+    secondaryColor: '#7e22ce',
+    sfxProfile: 'coffin_shatter',
+    screenEffect: 'void_invert',
+  },
+  megumin_explosion: {
+    emoteId: 'megumin_explosion',
+    skinId: 'megumin',
+    title: 'Crimson EX-PLOSION!',
+    japaneseLine: 'エクスプロージョン！！',
+    romaji: 'Ekusupurōjon!!',
+    vietnameseLine: 'EX-PLOSION!!',
+    voiceUrl: '/audio/voices/megumin_explosion.mp3',
+    accentColor: '#f97316',
+    secondaryColor: '#dc2626',
+    sfxProfile: 'explosion',
+    screenEffect: 'explosion_shake',
+  },
+  raiden_musou_slash: {
+    emoteId: 'raiden_musou_slash',
+    skinId: 'raiden_shogun',
+    title: 'Musou no Hitotachi',
+    japaneseLine: '稲光、すなわち永遠なり！',
+    romaji: 'Inabikari, sunawachi eien nari!',
+    vietnameseLine: 'Tia chớp, chính là vĩnh hằng!',
+    voiceUrl: '/audio/voices/raiden_musou_slash.mp3',
+    accentColor: '#a855f7',
+    secondaryColor: '#e879f9',
+    sfxProfile: 'electro_slash',
+    screenEffect: 'electro_flash',
+  },
+  saber_excalibur_oath: {
+    emoteId: 'saber_excalibur_oath',
+    skinId: 'saber_artoria',
+    title: 'Excalibur: Sword of Victory',
+    japaneseLine: 'エクス…カリバーー！！',
+    romaji: 'Ekusu… KARIBĀ!!',
+    vietnameseLine: 'EX… CALIBUR!!',
+    voiceUrl: '/audio/voices/saber_excalibur_oath.mp3',
+    accentColor: '#fbbf24',
+    secondaryColor: '#2563eb',
+    sfxProfile: 'excalibur_beam',
+    screenEffect: 'gold_burst',
+  },
+  makima_bang: {
+    emoteId: 'makima_bang',
+    skinId: 'makima',
+    title: 'Control Devil: Obedience',
+    japaneseLine: '口答えする犬はいらない。',
+    romaji: 'Kuchigotae suru inu wa iranai.',
+    vietnameseLine: 'Ta không cần một con chó biết cãi lời.',
+    voiceUrl: '/audio/voices/makima_bang.mp3',
+    accentColor: '#ef4444',
+    secondaryColor: '#fbbf24',
+    sfxProfile: 'bang_shot',
+    screenEffect: 'crimson_flash',
+  },
+  rimuru_predator_bounce: {
+    emoteId: 'rimuru_predator_bounce',
+    skinId: 'rimuru_tempest',
+    title: 'Gluttony: Tempest Surge',
+    japaneseLine: '食い尽くせ！グラトニー！',
+    romaji: 'Kuraitsukuse! Guratonī!',
+    vietnameseLine: 'Nuốt chửng tất cả đi! Gluttony!',
+    voiceUrl: '/audio/voices/rimuru_predator_bounce.mp3',
+    accentColor: '#38bdf8',
+    secondaryColor: '#fbbf24',
+    sfxProfile: 'slime_vortex',
+  },
+  nezuko_bakketsu_bloom: {
+    emoteId: 'nezuko_bakketsu_bloom',
+    skinId: 'nezuko_kamado',
+    title: 'Blood Demon Art: Exploding Blood',
+    japaneseLine: '血鬼術…爆血！',
+    romaji: 'Kekkijutsu… Bakketsu!',
+    vietnameseLine: 'Huyết Quỷ Thuật… Bạo Huyết!',
+    voiceUrl: '/audio/voices/nezuko_bakketsu_bloom.mp3',
+    accentColor: '#fb7185',
+    secondaryColor: '#22c55e',
+    sfxProfile: 'blood_flame',
+    screenEffect: 'crimson_flash',
+  },
+  rem_oni_flail: {
+    emoteId: 'rem_oni_flail',
+    skinId: 'rem',
+    title: 'Oni Maid: Al Huma',
+    japaneseLine: 'レムがまだレムでいられるうちに…アル・ヒューマ！',
+    romaji: 'Remu ga mada Remu de irareru uchi ni… Aru Hyūma!',
+    vietnameseLine: 'Khi Rem vẫn còn là chính Rem… Al Huma!',
+    voiceUrl: '/audio/voices/rem_oni_flail.mp3',
+    accentColor: '#60a5fa',
+    secondaryColor: '#f8fafc',
+    sfxProfile: 'oni_ice',
+  },
+  zero_two_darling_dance: {
+    emoteId: 'zero_two_darling_dance',
+    skinId: 'zero_two',
+    title: 'Darling!',
+    japaneseLine: 'ダーリン！',
+    romaji: 'Dārin!',
+    vietnameseLine: 'Darling!',
+    voiceUrl: '/audio/voices/zero_two_darling_dance.mp3',
+    accentColor: '#f43f5e',
+    secondaryColor: '#fda4af',
+    sfxProfile: 'darling_petal',
+  },
+  miku_leek_idol: {
+    emoteId: 'miku_leek_idol',
+    skinId: 'hatsune_miku',
+    title: 'Hatsune Miku: Stage 01',
+    japaneseLine: 'ミクだよー！',
+    romaji: 'Miku da yō~!',
+    vietnameseLine: 'Miku đây nè~!',
+    voiceUrl: '/audio/voices/miku_leek_idol.mp3',
+    accentColor: '#22d3ee',
+    secondaryColor: '#ec4899',
+    sfxProfile: 'idol_stage',
+  },
+  yor_thorn_dance: {
+    emoteId: 'yor_thorn_dance',
+    skinId: 'yor_forger',
+    title: 'Thorn Princess Waltz',
+    japaneseLine: '失礼。息の根、止めさせていただいてもよろしいでしょうか？',
+    romaji: 'Shitsurei. Iki no ne, tomesasete itadaitemo yoroshii deshō ka?',
+    vietnameseLine: 'Thất lễ. Tôi có thể lấy mạng ngài được không ạ?',
+    voiceUrl: '/audio/voices/yor_thorn_dance.mp3',
+    accentColor: '#e11d48',
+    secondaryColor: '#fbbf24',
+    sfxProfile: 'thorn_slash',
+    screenEffect: 'crimson_flash',
+  },
+  frieren_zoltraak: {
+    emoteId: 'frieren_zoltraak',
+    skinId: 'frieren',
+    title: 'Zoltraak: Thousand-Year Mage',
+    japaneseLine: 'ゾルトラーク。',
+    romaji: 'Zorutorāku.',
+    vietnameseLine: 'Zoltraak.',
+    voiceUrl: '/audio/voices/frieren_zoltraak.mp3',
+    accentColor: '#67e8f9',
+    secondaryColor: '#fbbf24',
+    sfxProfile: 'zoltraak_beam',
+  },
+  asuna_starburst_flash: {
+    emoteId: 'asuna_starburst_flash',
+    skinId: 'asuna_yuuki',
+    title: 'Flash: Mother’s Rosario',
+    japaneseLine: '今の私にできること…はぁぁっ！マザーズ・ロザリオ！',
+    romaji: 'Ima no watashi ni dekiru koto… Haaa! Mazāzu Rozario!',
+    vietnameseLine: 'Điều mà tôi có thể làm lúc này… Haa! Mother’s Rosario!',
+    voiceUrl: '/audio/voices/asuna_starburst_flash.mp3',
+    accentColor: '#f87171',
+    secondaryColor: '#f8fafc',
+    sfxProfile: 'rapier_flash',
+  },
+  hu_tao_spirit_march: {
+    emoteId: 'hu_tao_spirit_march',
+    skinId: 'hu_tao',
+    title: 'Wangsheng Spirit March',
+    japaneseLine: 'いってらっしゃーい！',
+    romaji: 'Itterasshai!',
+    vietnameseLine: 'Thượng lộ bình an nhé!',
+    voiceUrl: '/audio/voices/hu_tao_spirit_march.mp3',
+    accentColor: '#fb923c',
+    secondaryColor: '#ef4444',
+    sfxProfile: 'spirit_butterfly',
+  },
+  astolfo_bunny_hop: {
+    emoteId: 'astolfo_bunny_hop',
+    skinId: 'astolfo',
+    title: 'Yahoo! Paladin Bunny',
+    japaneseLine: 'ヤッホー！',
+    romaji: 'Yahhō!',
+    vietnameseLine: 'Yahoo!',
+    voiceUrl: '/audio/voices/astolfo_bunny_hop.mp3',
+    accentColor: '#f472b6',
+    secondaryColor: '#fde047',
+    sfxProfile: 'paladin_star',
+  },
+};

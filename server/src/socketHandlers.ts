@@ -91,7 +91,17 @@ export function registerSocketHandlers(
     io.to(room.roomCode).emit('room:state', roomManager.getPublicRoomState(room));
   }
 
+  function emitPublicRoomList(): void {
+    if (typeof (io as unknown as { emit?: unknown }).emit === 'function') {
+      io.emit('room:public_list', roomManager.listPublicRooms());
+    }
+  }
+
   function handleLeave(socket: Socket): void {
+    const prevRoom = roomManager.getRoomBySocket(socket.id);
+    const wasPublicLobby = Boolean(
+      prevRoom && prevRoom.isPublic && prevRoom.phase === 'LOBBY'
+    );
     const result = roomManager.removePlayer(socket.id);
     if (!result || !result.roomCode) return;
 
@@ -99,6 +109,9 @@ export function registerSocketHandlers(
 
     if (result.roomDeleted || !result.room) {
       gameEngine.disposeRoomByCode(result.roomCode);
+      if (wasPublicLobby) {
+        emitPublicRoomList();
+      }
       return;
     }
 
@@ -106,6 +119,9 @@ export function registerSocketHandlers(
     io.to(result.room.roomCode).emit('webrtc:voice_peers', {
       peerIds: Array.from(result.room.voicePeerIds),
     });
+    if (wasPublicLobby) {
+      emitPublicRoomList();
+    }
   }
 
   function requireRoomAndPlayer(socketId: string): {
@@ -131,10 +147,15 @@ export function registerSocketHandlers(
             asOptionalString(payload.name) ??
             'Người chơi',
           appearance: asRecord(payload.appearance) as Partial<PlayerAppearance>,
+          isPublic: payload.isPublic === true,
+          roomName: asOptionalString(payload.roomName),
         });
         socket.join(room.roomCode);
         emitRoomState(room);
         socket.emit('chat:history', getVisibleChatHistory(room, player));
+        if (room.isPublic) {
+          emitPublicRoomList();
+        }
         safeAck(cb, {
           ok: true,
           roomCode: room.roomCode,
@@ -168,6 +189,9 @@ export function registerSocketHandlers(
         socket.join(room.roomCode);
         emitRoomState(room);
         socket.emit('chat:history', getVisibleChatHistory(room, player));
+        if (room.isPublic) {
+          emitPublicRoomList();
+        }
         safeAck(cb, {
           ok: true,
           roomCode: room.roomCode,
@@ -182,9 +206,67 @@ export function registerSocketHandlers(
       }
     });
 
+    socket.on('room:list_public', (rawPayload?: unknown, maybeCb?: unknown) => {
+      const cb = typeof rawPayload === 'function' ? rawPayload : maybeCb;
+      try {
+        const rooms = roomManager.listPublicRooms();
+        socket.emit('room:public_list', rooms);
+        safeAck(cb, { ok: true, rooms });
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Không thể tải danh sách phòng công khai.';
+        safeAck(cb, { ok: false, error: message, rooms: [] });
+      }
+    });
+
+    socket.on(
+      'room:update_visibility',
+      (rawPayload?: unknown, cb?: unknown) => {
+        try {
+          const payload = asRecord(rawPayload);
+          if (typeof payload.isPublic !== 'boolean') {
+            throw new Error('Trạng thái công khai không hợp lệ.');
+          }
+          const { room, player } = requireRoomAndPlayer(socket.id);
+          roomManager.setRoomVisibility(
+            room.roomCode,
+            player.id,
+            payload.isPublic,
+            asOptionalString(payload.roomName)
+          );
+          emitRoomState(room);
+          emitPublicRoomList();
+          safeAck(cb, {
+            ok: true,
+            isPublic: room.isPublic,
+            roomName: room.roomName,
+          });
+        } catch (err) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : 'Không thể cập nhật chế độ hiển thị phòng.';
+          socket.emit('error:toast', { message });
+          safeAck(cb, { ok: false, error: message });
+        }
+      }
+    );
+
     socket.on('room:rejoin', (rawPayload?: unknown, cb?: unknown) => {
       try {
         const payload = asRecord(rawPayload);
+        const targetCode = (asOptionalString(payload.roomCode) ?? '')
+          .trim()
+          .toUpperCase();
+        const prevRoom = roomManager.getRoomBySocket(socket.id);
+        const prevWasPublicLobby = Boolean(
+          prevRoom &&
+            prevRoom.roomCode !== targetCode &&
+            prevRoom.isPublic &&
+            prevRoom.phase === 'LOBBY'
+        );
         const { room, player, prevRoomResult } = roomManager.rejoinRoom({
           roomCode: asOptionalString(payload.roomCode) ?? '',
           playerId: asOptionalString(payload.playerId) ?? '',
@@ -201,6 +283,9 @@ export function registerSocketHandlers(
             io.to(prevRoomResult.room.roomCode).emit('webrtc:voice_peers', {
               peerIds: Array.from(prevRoomResult.room.voicePeerIds),
             });
+          }
+          if (prevWasPublicLobby) {
+            emitPublicRoomList();
           }
         }
 
@@ -396,6 +481,9 @@ export function registerSocketHandlers(
         const { room, player } = requireRoomAndPlayer(socket.id);
         roomManager.addBot(room.roomCode, player.id);
         emitRoomState(room);
+        if (room.isPublic) {
+          emitPublicRoomList();
+        }
         safeAck(cb, { ok: true });
       } catch (err) {
         const message =
@@ -415,6 +503,9 @@ export function registerSocketHandlers(
           asOptionalString(payload.botId) ?? ''
         );
         emitRoomState(room);
+        if (room.isPublic) {
+          emitPublicRoomList();
+        }
         safeAck(cb, { ok: true });
       } catch (err) {
         const message =
@@ -428,7 +519,11 @@ export function registerSocketHandlers(
       const cb = typeof rawPayload === 'function' ? rawPayload : maybeCb;
       try {
         const { room, player } = requireRoomAndPlayer(socket.id);
+        const wasPublicLobby = room.isPublic && room.phase === 'LOBBY';
         gameEngine.startGame(room, player.id);
+        if (wasPublicLobby) {
+          emitPublicRoomList();
+        }
         safeAck(cb, { ok: true });
       } catch (err) {
         const message =
@@ -443,6 +538,9 @@ export function registerSocketHandlers(
       try {
         const { room, player } = requireRoomAndPlayer(socket.id);
         gameEngine.playAgain(room, player.id);
+        if (room.isPublic && room.phase === 'LOBBY') {
+          emitPublicRoomList();
+        }
         safeAck(cb, { ok: true });
       } catch (err) {
         const message =

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
+import { Eye, RotateCcw } from 'lucide-react';
 import { VillageEnvironment } from './VillageEnvironment';
 import { PlayerAvatar3D } from './PlayerAvatar3D';
 import { SceneEffects3D } from './SceneEffects3D';
@@ -18,19 +19,35 @@ const OVERVIEW_TARGET = new THREE.Vector3(0, 1.0, 0);
 const DEFAULT_SLEEP_CAMERA_POS = new THREE.Vector3(0, 2.2, 6.2);
 const SLEEP_TARGET = new THREE.Vector3(0, -1.5, 0);
 const WAKE_TRANSITION_SECONDS = 1.05;
+const FOCUS_TRANSITION_SECONDS = 1.15;
+const FOCUS_CAMERA_DISTANCE = 2.45;
+const FOCUS_CAMERA_ANGLE_RAD = 0.28; // Subtle front-3/4 close-up portrait framing
+
+type CameraTransitionMode = 'none' | 'focus' | 'unfocus' | 'wake';
 
 interface CameraRigProps {
   isSleeping: boolean;
   mySeatPosition: [number, number, number] | null;
+  focusedPlayerId?: string | null;
+  focusedSeatPosition: [number, number, number] | null;
+  onFocusPlayer?: (id: string | null) => void;
   reducedMotion: boolean;
 }
 
 const CameraRig: React.FC<CameraRigProps> = React.memo(
-  ({ isSleeping, mySeatPosition, reducedMotion }) => {
+  ({
+    isSleeping,
+    mySeatPosition,
+    focusedPlayerId = null,
+    focusedSeatPosition,
+    reducedMotion,
+  }) => {
     const { camera } = useThree();
     const controlsRef = useRef<OrbitControlsRef | null>(null);
     const prevSleepingRef = useRef<boolean>(isSleeping);
-    const wakeRemainingRef = useRef<number>(0);
+    const prevFocusedIdRef = useRef<string | null>(focusedPlayerId);
+    const transitionModeRef = useRef<CameraTransitionMode>('none');
+    const transitionRemainingRef = useRef<number>(0);
 
     const sleepCameraPos = useMemo(() => {
       if (!mySeatPosition) {
@@ -49,17 +66,77 @@ const CameraRig: React.FC<CameraRigProps> = React.memo(
       );
     }, [mySeatPosition]);
 
+    const focusedCameraView = useMemo(() => {
+      if (!focusedPlayerId || !focusedSeatPosition) {
+        return null;
+      }
+      const [px, , pz] = focusedSeatPosition;
+      const len = Math.hypot(px, pz);
+      const inX = len > 0.001 ? -px / len : 0;
+      const inZ = len > 0.001 ? -pz / len : 1;
+      const sideX = -inZ;
+      const sideZ = inX;
+      const cosA = Math.cos(FOCUS_CAMERA_ANGLE_RAD);
+      const sinA = Math.sin(FOCUS_CAMERA_ANGLE_RAD);
+      const dirX = inX * cosA + sideX * sinA;
+      const dirZ = inZ * cosA + sideZ * sinA;
+
+      return {
+        position: new THREE.Vector3(
+          px + dirX * FOCUS_CAMERA_DISTANCE,
+          1.42,
+          pz + dirZ * FOCUS_CAMERA_DISTANCE
+        ),
+        target: new THREE.Vector3(px, 1.18, pz),
+      };
+    }, [focusedPlayerId, focusedSeatPosition]);
+
     useEffect(() => {
-      if (prevSleepingRef.current && !isSleeping) {
-        wakeRemainingRef.current = reducedMotion ? 0.05 : WAKE_TRANSITION_SECONDS;
-      } else if (isSleeping) {
-        wakeRemainingRef.current = 0;
+      if (isSleeping) {
+        transitionModeRef.current = 'none';
+        transitionRemainingRef.current = 0;
+      } else if (prevSleepingRef.current) {
+        if (focusedPlayerId && focusedSeatPosition) {
+          transitionModeRef.current = 'focus';
+          transitionRemainingRef.current = reducedMotion
+            ? 0.05
+            : FOCUS_TRANSITION_SECONDS;
+        } else {
+          transitionModeRef.current = 'wake';
+          transitionRemainingRef.current = reducedMotion
+            ? 0.05
+            : WAKE_TRANSITION_SECONDS;
+        }
       }
       prevSleepingRef.current = isSleeping;
-    }, [isSleeping, reducedMotion]);
+    }, [isSleeping, focusedPlayerId, focusedSeatPosition, reducedMotion]);
+
+    useEffect(() => {
+      if (isSleeping) {
+        prevFocusedIdRef.current = focusedPlayerId;
+        return;
+      }
+
+      if (focusedPlayerId && focusedSeatPosition) {
+        if (prevFocusedIdRef.current !== focusedPlayerId) {
+          transitionModeRef.current = 'focus';
+          transitionRemainingRef.current = reducedMotion
+            ? 0.05
+            : FOCUS_TRANSITION_SECONDS;
+        }
+      } else if (prevFocusedIdRef.current && !focusedPlayerId) {
+        transitionModeRef.current = 'unfocus';
+        transitionRemainingRef.current = reducedMotion
+          ? 0.05
+          : WAKE_TRANSITION_SECONDS;
+      }
+
+      prevFocusedIdRef.current = focusedPlayerId;
+    }, [focusedPlayerId, focusedSeatPosition, isSleeping, reducedMotion]);
 
     const handleControlStart = useCallback(() => {
-      wakeRemainingRef.current = 0;
+      transitionModeRef.current = 'none';
+      transitionRemainingRef.current = 0;
     }, []);
 
     useFrame((_, delta) => {
@@ -80,8 +157,29 @@ const CameraRig: React.FC<CameraRigProps> = React.memo(
         return;
       }
 
-      if (wakeRemainingRef.current > 0) {
-        wakeRemainingRef.current = Math.max(0, wakeRemainingRef.current - delta);
+      const mode = transitionModeRef.current;
+      if (mode === 'focus' && focusedCameraView && transitionRemainingRef.current > 0) {
+        transitionRemainingRef.current = Math.max(0, transitionRemainingRef.current - delta);
+        const focusStep = reducedMotion ? 1 : Math.min(1, delta * 4.5);
+        camera.position.lerp(focusedCameraView.position, focusStep);
+        controls.target.lerp(focusedCameraView.target, focusStep);
+        controls.update();
+
+        if (
+          camera.position.distanceTo(focusedCameraView.position) < 0.03 &&
+          controls.target.distanceTo(focusedCameraView.target) < 0.03
+        ) {
+          transitionModeRef.current = 'none';
+          transitionRemainingRef.current = 0;
+        }
+        return;
+      }
+
+      if (
+        (mode === 'unfocus' || mode === 'wake') &&
+        transitionRemainingRef.current > 0
+      ) {
+        transitionRemainingRef.current = Math.max(0, transitionRemainingRef.current - delta);
         const wakeStep = reducedMotion ? 1 : Math.min(1, delta * 4.2);
         camera.position.lerp(OVERVIEW_CAMERA_POS, wakeStep);
         controls.target.lerp(OVERVIEW_TARGET, wakeStep);
@@ -91,7 +189,8 @@ const CameraRig: React.FC<CameraRigProps> = React.memo(
           camera.position.distanceTo(OVERVIEW_CAMERA_POS) < 0.05 &&
           controls.target.distanceTo(OVERVIEW_TARGET) < 0.05
         ) {
-          wakeRemainingRef.current = 0;
+          transitionModeRef.current = 'none';
+          transitionRemainingRef.current = 0;
         }
       }
     });
@@ -101,8 +200,8 @@ const CameraRig: React.FC<CameraRigProps> = React.memo(
         ref={controlsRef}
         enabled={!isSleeping}
         enablePan={false}
-        minDistance={6}
-        maxDistance={20}
+        minDistance={2.2}
+        maxDistance={22}
         minPolarAngle={0.3}
         maxPolarAngle={Math.PI / 2 - 0.08}
         enableDamping={!reducedMotion}
@@ -122,6 +221,8 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
   hunterShotEffect,
   speakingPeers,
   onSelectPlayer,
+  focusedPlayerId = null,
+  onFocusPlayer,
 }) => {
   const reducedMotion = useReducedMotion();
   const isPageHidden = useDocumentHidden();
@@ -167,6 +268,22 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
     const found = seatedPlayers.find((entry) => entry.player.id === myPlayerId);
     return found ? found.position : null;
   }, [seatedPlayers, myPlayerId]);
+
+  const focusedEntry = useMemo(() => {
+    if (!focusedPlayerId) return null;
+    return seatedPlayers.find((entry) => entry.player.id === focusedPlayerId) ?? null;
+  }, [seatedPlayers, focusedPlayerId]);
+
+  useEffect(() => {
+    if (!focusedPlayerId || !onFocusPlayer) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onFocusPlayer(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [focusedPlayerId, onFocusPlayer]);
 
   const checkTargetable = useCallback(
     (playerId: string, isAlive: boolean): boolean => {
@@ -369,9 +486,29 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
         <CameraRig
           isSleeping={isSleeping}
           mySeatPosition={mySeatPosition}
+          focusedPlayerId={focusedEntry ? focusedEntry.player.id : null}
+          focusedSeatPosition={focusedEntry ? focusedEntry.position : null}
+          onFocusPlayer={onFocusPlayer}
           reducedMotion={reducedMotion}
         />
       </Canvas>
+
+      {focusedEntry && !isSleeping && (
+        <div className="pointer-events-none absolute inset-x-0 top-[4.5rem] sm:top-[4.75rem] z-[25] flex justify-center px-3">
+          <button
+            type="button"
+            data-testid="scene-exit-focus-pill"
+            onClick={() => onFocusPlayer?.(null)}
+            className="pointer-events-auto inline-flex min-h-[38px] max-w-[92vw] items-center gap-2 rounded-full border border-amber-400/55 bg-[#0c0e1d]/90 px-3.5 py-1.5 text-xs font-bold text-amber-100 shadow-[0_10px_28px_-10px_rgba(6,7,17,0.92),0_0_20px_-6px_rgba(245,158,11,0.45)] backdrop-blur-md transition-[background-color,border-color,transform] duration-150 hover:border-amber-300 hover:bg-[#13162b] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 animate-mystic-fade-in"
+          >
+            <Eye className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+            <span className="truncate">
+              Đang soi cận cảnh: {focusedEntry.player.name} · Quay lại toàn cảnh (Esc)
+            </span>
+            <RotateCcw className="h-3.5 w-3.5 shrink-0 text-violet-300" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {isSleeping && (
         <div

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { X } from 'lucide-react';
 import {
   clearSessionCredentials,
@@ -10,18 +11,22 @@ import {
 import { webrtcService } from './services/webrtcService';
 import { soundService } from './services/soundService';
 import { emoteMusicService, type EmoteMusicSnapshot } from './services/emoteMusicService';
+import { emoteVoiceService } from './services/emoteVoiceService';
+import { CHARACTER_SIGNATURE_META } from './config/constants';
 import type {
   AuraEmoteId,
   AuraPoseId,
   CampfireSceneProps,
   CharacterFormIndex,
   ChatMessage,
+  CreateRoomOptions,
   DetectiveResult,
   HunterShotEffect,
   MediumResult,
   PlayerAppearance,
   PresetId,
   PrivatePlayerState,
+  PublicRoomSummary,
   RoomSettings,
   RoomState,
   SeerResult,
@@ -32,6 +37,19 @@ import type {
   WebRtcVoicePeersMessage,
   WolfSeerResult,
 } from './types/game';
+import {
+  MysticAppProvider,
+  useActionLock,
+  type MysticAppContextValue,
+  type MysticCutInState,
+} from './components/ui/MysticPrimitives';
+import { AnimeCutInOverlay } from './components/ui/AnimeCutInOverlay';
+import {
+  AnimeIntroCutscene,
+  INTRO_SEEN_STORAGE_KEY,
+  type AnimeIntroCutsceneMode,
+} from './components/ui/AnimeIntroCutscene';
+import { NAME_STORAGE_KEY } from './components/lobby/CharacterStudio';
 import { LobbyScreen } from './components/lobby/LobbyScreen';
 import { CampfireScene } from './components/scene/CampfireScene';
 import { GameHUD } from './components/game/GameHUD';
@@ -48,8 +66,36 @@ interface ToastItem {
 const MAX_CHAT_MESSAGES = 200;
 const RESULT_FLASH_TTL_MS = 6500;
 const TOAST_TTL_MS = 4000;
+const PUBLIC_ROOMS_REFRESH_LOCK_MS = 2500;
+const CUT_IN_CLEAR_TTL_MS = 3000;
+const SIGNATURE_DEDUP_MS = 600;
 
-const TypedCampfireScene = CampfireScene as React.ComponentType<CampfireSceneProps>;
+function hasSeenIntroInSession(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.sessionStorage.getItem(INTRO_SEEN_STORAGE_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+const MemoizedCampfireScene = React.memo(
+  CampfireScene as React.ComponentType<CampfireSceneProps>
+);
+
+function normalizePublicRoomsPayload(payload: unknown): PublicRoomSummary[] {
+  if (Array.isArray(payload)) {
+    return payload as PublicRoomSummary[];
+  }
+  if (
+    payload !== null &&
+    typeof payload === 'object' &&
+    Array.isArray((payload as { rooms?: unknown }).rooms)
+  ) {
+    return (payload as { rooms: PublicRoomSummary[] }).rooms;
+  }
+  return [];
+}
 
 export function App() {
   const [initialRoomCode] = useState<string>(() => {
@@ -59,6 +105,7 @@ export function App() {
 
   const [connected, setConnected] = useState<boolean>(() => getSocket().connected);
   const [room, setRoom] = useState<RoomState | null>(null);
+  const [publicRooms, setPublicRooms] = useState<PublicRoomSummary[]>([]);
   const [privateState, setPrivateState] = useState<PrivatePlayerState | null>(null);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
   const [selectedTargetIds, setSelectedTargetIds] = useState<string[]>([]);
@@ -76,8 +123,28 @@ export function App() {
     emoteMusicService.getSnapshot()
   );
   const [gameVolume, setGameVolume] = useState<number>(() => soundService.getVolume());
+  const [emoteMusicVolume, setEmoteMusicVolume] = useState<number>(() =>
+    emoteMusicService.getVolume()
+  );
+  const [activeCutscene, setActiveCutscene] = useState<AnimeIntroCutsceneMode | null>(
+    () => (hasSeenIntroInSession() ? null : 'launch')
+  );
   const [chatOpen, setChatOpen] = useState<boolean>(false);
   const [chatUnreadCount, setChatUnreadCount] = useState<number>(0);
+  const [focusedPlayerId, setFocusedPlayerId] = useState<string | null>(null);
+  const [activeCutIn, setActiveCutIn] = useState<MysticCutInState | null>(null);
+  const [voiceLinesEnabled, setVoiceLinesEnabled] = useState<boolean>(() =>
+    emoteVoiceService.isVoiceEnabled()
+  );
+
+  const {
+    pendingActions,
+    isLocked: isActionPending,
+    lock: lockAction,
+    unlock: unlockAction,
+    unlockAll: unlockAllActions,
+    runLocked,
+  } = useActionLock(8000);
 
   const previousPhaseRef = useRef<RoomState['phase'] | null>(null);
   const previousEventKeyRef = useRef<string | null>(null);
@@ -89,10 +156,115 @@ export function App() {
   const detectiveTimerRef = useRef<number | null>(null);
   const hunterEffectTimerRef = useRef<number | null>(null);
   const toastTimersRef = useRef<Map<string, number>>(new Map());
+  const stableSpeakingPeersRef = useRef<Record<string, boolean>>({});
+  const cutInCounterRef = useRef<number>(0);
+  const cutInTimerRef = useRef<number | null>(null);
+  const prevRoomCodeForEmotesRef = useRef<string | null>(null);
+  const prevPlayerEmotesRef = useRef<Map<string, AuraEmoteId>>(new Map());
+  const lastSigTriggerRef = useRef<{ emoteId: AuraEmoteId; key: string; at: number } | null>(
+    null
+  );
+  const myPlayerNameRef = useRef<string>('Bạn');
+  const activeCutsceneRef = useRef<AnimeIntroCutsceneMode | null>(activeCutscene);
+
+  useEffect(() => {
+    activeCutsceneRef.current = activeCutscene;
+  }, [activeCutscene]);
 
   useEffect(() => {
     myPlayerIdRef.current = myPlayerId;
   }, [myPlayerId]);
+
+  const resolveLocalPlayerName = useCallback((): string => {
+    const inRoomName = myPlayerNameRef.current?.trim();
+    if (inRoomName && inRoomName !== 'Bạn') {
+      return inRoomName;
+    }
+    try {
+      const stored = window.localStorage.getItem(NAME_STORAGE_KEY)?.trim();
+      if (stored) return stored;
+    } catch {
+      // Ignore storage access restrictions
+    }
+    return inRoomName || 'Bạn';
+  }, []);
+
+  const triggerCutIn = useCallback((emoteId: AuraEmoteId, playerName: string) => {
+    if (!emoteId || emoteId === 'none' || !CHARACTER_SIGNATURE_META[emoteId]) {
+      return;
+    }
+    const normalizedName = playerName?.trim() || 'Người chơi';
+    const now = Date.now();
+    const last = lastSigTriggerRef.current;
+    if (last && last.emoteId === emoteId && last.key === normalizedName && now - last.at < SIGNATURE_DEDUP_MS) {
+      return;
+    }
+    lastSigTriggerRef.current = {
+      emoteId,
+      key: normalizedName,
+      at: now,
+    };
+
+    cutInCounterRef.current += 1;
+    const triggerId = now * 100 + (cutInCounterRef.current % 100);
+    setActiveCutIn({
+      emoteId,
+      playerName: normalizedName,
+      triggerId,
+    });
+    if (cutInTimerRef.current !== null) {
+      window.clearTimeout(cutInTimerRef.current);
+    }
+    cutInTimerRef.current = window.setTimeout(() => {
+      setActiveCutIn((prev) => (prev?.triggerId === triggerId ? null : prev));
+      cutInTimerRef.current = null;
+    }, CUT_IN_CLEAR_TTL_MS);
+  }, []);
+
+  const fireSignatureSpectacle = useCallback(
+    (emoteId: AuraEmoteId, playerName: string, isLocalActor = false) => {
+      if (!emoteId || emoteId === 'none' || !CHARACTER_SIGNATURE_META[emoteId]) {
+        return;
+      }
+      const normalizedName = playerName?.trim() || 'Người chơi';
+      const now = Date.now();
+      const last = lastSigTriggerRef.current;
+      if (
+        last &&
+        last.emoteId === emoteId &&
+        now - last.at < SIGNATURE_DEDUP_MS &&
+        (isLocalActor || last.key === normalizedName)
+      ) {
+        return;
+      }
+      void emoteVoiceService.playSignatureEmote(emoteId);
+      triggerCutIn(emoteId, normalizedName);
+    },
+    [triggerCutIn]
+  );
+
+  const handleToggleVoiceLines = useCallback(() => {
+    emoteVoiceService.setVoiceEnabled(!emoteVoiceService.isVoiceEnabled());
+  }, []);
+
+  const handleCompleteCutscene = useCallback(() => {
+    if (activeCutsceneRef.current === 'launch') {
+      try {
+        window.sessionStorage.setItem(INTRO_SEEN_STORAGE_KEY, '1');
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
+    setActiveCutscene(null);
+  }, []);
+
+  const handleReplayIntroCutscene = useCallback(() => {
+    setActiveCutscene('launch');
+  }, []);
+
+  const handleFocusPlayer = useCallback((playerId: string | null) => {
+    setFocusedPlayerId(playerId);
+  }, []);
 
   const dismissToast = useCallback((id: string) => {
     const timer = toastTimersRef.current.get(id);
@@ -127,6 +299,57 @@ export function App() {
     [pushToast]
   );
 
+  const emitLockedAction = useCallback(
+    (
+      actionKey: string,
+      event: string,
+      payload: Record<string, unknown>,
+      fallbackError: string,
+      onAck?: (res?: SessionJoinAck) => void,
+      timeoutMs?: number
+    ): boolean => {
+      if (!lockAction(actionKey, timeoutMs)) {
+        return false;
+      }
+      getSocket().emit(event, payload, (res?: SessionJoinAck) => {
+        unlockAction(actionKey);
+        if (onAck) {
+          onAck(res);
+        } else {
+          handleAckError(res, fallbackError);
+        }
+      });
+      return true;
+    },
+    [handleAckError, lockAction, unlockAction]
+  );
+
+  const requestPublicRooms = useCallback(
+    (withLock: boolean) => {
+      const socket = getSocket();
+      if (!socket.connected) return;
+      if (withLock && !lockAction('refreshPublicRooms', PUBLIC_ROOMS_REFRESH_LOCK_MS)) {
+        return;
+      }
+      socket.emit('room:list_public', {}, (res?: unknown) => {
+        if (
+          Array.isArray(res) ||
+          (res !== null && typeof res === 'object' && 'rooms' in (res as Record<string, unknown>))
+        ) {
+          setPublicRooms(normalizePublicRoomsPayload(res));
+        }
+        if (withLock) {
+          unlockAction('refreshPublicRooms');
+        }
+      });
+    },
+    [lockAction, unlockAction]
+  );
+
+  const handleRefreshPublicRooms = useCallback(() => {
+    requestPublicRooms(true);
+  }, [requestPublicRooms]);
+
   const syncUrlRoomCode = useCallback((code: string | null) => {
     const url = new URL(window.location.href);
     if (code) {
@@ -141,6 +364,7 @@ export function App() {
     previousPhaseRef.current = null;
     previousEventKeyRef.current = null;
     silencedNotifiedRef.current = false;
+    unlockAllActions();
     setRoom(null);
     setPrivateState(null);
     setMyPlayerId(null);
@@ -153,12 +377,21 @@ export function App() {
     setMessages([]);
     setChatOpen(false);
     setChatUnreadCount(0);
+    setFocusedPlayerId(null);
+    setActiveCutIn(null);
+    if (activeCutsceneRef.current === 'match_start') {
+      setActiveCutscene(null);
+    }
+    prevRoomCodeForEmotesRef.current = null;
+    prevPlayerEmotesRef.current.clear();
     clearSessionCredentials();
     emoteMusicService.stop();
+    emoteVoiceService.stop();
     webrtcService.leaveVoice();
     webrtcService.updateRoomContext(null, '');
     syncUrlRoomCode(null);
-  }, [syncUrlRoomCode]);
+    requestPublicRooms(false);
+  }, [requestPublicRooms, syncUrlRoomCode, unlockAllActions]);
 
   // Unlock Web Audio on first user interaction
   useEffect(() => {
@@ -180,12 +413,27 @@ export function App() {
     return webrtcService.subscribe(setVoiceSnapshot);
   }, []);
 
-  // Subscribe to emote music playback snapshot and dispose on unmount
+  // Subscribe to emote music playback snapshot and independent volume updates
   useEffect(() => {
-    const unsubscribe = emoteMusicService.subscribe(setEmoteMusicSnapshot);
+    const unsubscribeSnapshot = emoteMusicService.subscribe(setEmoteMusicSnapshot);
+    const unsubscribeVolume = emoteMusicService.onVolumeChange(setEmoteMusicVolume);
+    return () => {
+      unsubscribeSnapshot();
+      unsubscribeVolume();
+      emoteMusicService.dispose();
+    };
+  }, []);
+
+  // Sync anime voice lines toggle with emoteVoiceService
+  useEffect(() => {
+    const unsubscribe = emoteVoiceService.subscribe(setVoiceLinesEnabled);
     return () => {
       unsubscribe();
-      emoteMusicService.dispose();
+      emoteVoiceService.stop();
+      if (cutInTimerRef.current !== null) {
+        window.clearTimeout(cutInTimerRef.current);
+        cutInTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -194,6 +442,57 @@ export function App() {
   const isSleeping = Boolean(
     room && room.phase.startsWith('NIGHT_') && me?.isAlive && !privateState?.nightPrompt?.active
   );
+
+  useEffect(() => {
+    myPlayerNameRef.current = me?.name?.trim() || 'Bạn';
+  }, [me?.name]);
+
+  // Reset player close-up focus when sleeping, leaving room, returning to lobby, or player leaves
+  useEffect(() => {
+    if (isSleeping || !room || room.phase === 'LOBBY') {
+      setFocusedPlayerId(null);
+      return;
+    }
+    if (focusedPlayerId && !room.players.some((p) => p.id === focusedPlayerId)) {
+      setFocusedPlayerId(null);
+    }
+  }, [isSleeping, room, focusedPlayerId]);
+
+  // Watch room.players auraEmote transitions to fire signature voice + SFX + Cut-In for all players
+  useEffect(() => {
+    if (!room) {
+      prevRoomCodeForEmotesRef.current = null;
+      prevPlayerEmotesRef.current.clear();
+      return;
+    }
+
+    const nextMap = new Map<string, AuraEmoteId>();
+    const isSameRoom = prevRoomCodeForEmotesRef.current === room.roomCode;
+
+    for (const player of room.players) {
+      const nextEmote: AuraEmoteId = player.appearance?.auraEmote ?? 'none';
+      nextMap.set(player.id, nextEmote);
+
+      if (isSameRoom) {
+        const prevEmote = prevPlayerEmotesRef.current.get(player.id);
+        if (
+          prevEmote !== undefined &&
+          prevEmote !== nextEmote &&
+          nextEmote !== 'none' &&
+          Boolean(CHARACTER_SIGNATURE_META[nextEmote])
+        ) {
+          fireSignatureSpectacle(
+            nextEmote,
+            player.name,
+            player.id === myPlayerIdRef.current
+          );
+        }
+      }
+    }
+
+    prevRoomCodeForEmotesRef.current = room.roomCode;
+    prevPlayerEmotesRef.current = nextMap;
+  }, [room, fireSignatureSpectacle]);
 
   useEffect(() => {
     emoteMusicService.setDucked(
@@ -243,9 +542,21 @@ export function App() {
       });
     };
 
+    const fetchPublicRoomsOnConnect = () => {
+      socket.emit('room:list_public', {}, (res?: unknown) => {
+        if (
+          Array.isArray(res) ||
+          (res !== null && typeof res === 'object' && 'rooms' in (res as Record<string, unknown>))
+        ) {
+          setPublicRooms(normalizePublicRoomsPayload(res));
+        }
+      });
+    };
+
     setConnected(socket.connected);
     if (socket.connected) {
       attemptAutoRejoin();
+      fetchPublicRoomsOnConnect();
     } else {
       socket.connect();
     }
@@ -253,8 +564,17 @@ export function App() {
     const onConnect = () => {
       setConnected(true);
       attemptAutoRejoin();
+      fetchPublicRoomsOnConnect();
     };
-    const onDisconnect = () => setConnected(false);
+    const onDisconnect = () => {
+      setConnected(false);
+      unlockAllActions();
+    };
+
+    const onPublicRoomsList = (payload: unknown) => {
+      setPublicRooms(normalizePublicRoomsPayload(payload));
+      unlockAction('refreshPublicRooms');
+    };
 
     const onRoomState = (nextRoom: RoomState) => {
       if (
@@ -262,8 +582,25 @@ export function App() {
         previousPhaseRef.current !== nextRoom.phase
       ) {
         setSelectedTargetIds([]);
+        if (previousPhaseRef.current === 'LOBBY' && nextRoom.phase === 'ROLE_REVEAL') {
+          if (activeCutsceneRef.current === 'launch') {
+            try {
+              window.sessionStorage.setItem(INTRO_SEEN_STORAGE_KEY, '1');
+            } catch {
+              // Ignore storage restrictions
+            }
+          }
+          setActiveCutscene('match_start');
+        } else if (
+          nextRoom.phase !== 'ROLE_REVEAL' &&
+          activeCutsceneRef.current === 'match_start'
+        ) {
+          setActiveCutscene(null);
+        }
         if (previousPhaseRef.current === 'GAME_OVER' && nextRoom.phase === 'LOBBY') {
           emoteMusicService.stop();
+          emoteVoiceService.stop();
+          setActiveCutIn(null);
           const currentMe = nextRoom.players.find((p) => p.id === myPlayerIdRef.current);
           if (currentMe?.appearance?.auraEmote && currentMe.appearance.auraEmote !== 'none') {
             socket.emit('room:set_aura_state', { auraEmote: 'none' });
@@ -278,6 +615,7 @@ export function App() {
           setHunterShotEffect(null);
           setChatOpen(false);
           setChatUnreadCount(0);
+          setFocusedPlayerId(null);
         }
         soundService.playPhaseCue(nextRoom.phase);
       }
@@ -392,6 +730,7 @@ export function App() {
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
+    socket.on('room:public_list', onPublicRoomsList);
     socket.on('room:state', onRoomState);
     socket.on('game:private_state', onPrivateState);
     socket.on('night:seer_result', onSeerResult);
@@ -409,6 +748,7 @@ export function App() {
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      socket.off('room:public_list', onPublicRoomsList);
       socket.off('room:state', onRoomState);
       socket.off('game:private_state', onPrivateState);
       socket.off('night:seer_result', onSeerResult);
@@ -432,14 +772,32 @@ export function App() {
       if (detectiveTimerRef.current !== null) window.clearTimeout(detectiveTimerRef.current);
       if (hunterEffectTimerRef.current !== null) window.clearTimeout(hunterEffectTimerRef.current);
     };
-  }, [pushToast, syncUrlRoomCode]);
+  }, [pushToast, syncUrlRoomCode, unlockAction, unlockAllActions]);
 
   const handleCreateRoom = useCallback(
-    (name: string, appearance: PlayerAppearance) => {
+    (
+      name: string,
+      appearance: PlayerAppearance,
+      isPublic?: boolean,
+      roomName?: string
+    ) => {
       void soundService.unlock();
-      getSocket().emit(
+      const payload: Record<string, unknown> = {
+        playerName: name,
+        appearance,
+      };
+      if (typeof isPublic === 'boolean') {
+        payload.isPublic = isPublic;
+      }
+      if (typeof roomName === 'string' && roomName.trim()) {
+        payload.roomName = roomName.trim();
+      }
+
+      emitLockedAction(
+        'createRoom',
         'room:create',
-        { playerName: name, appearance },
+        payload,
+        'Không thể tạo phòng',
         (res?: SessionJoinAck) => {
           if (!res?.ok) {
             handleAckError(res, 'Không thể tạo phòng');
@@ -460,16 +818,29 @@ export function App() {
         }
       );
     },
-    [handleAckError, syncUrlRoomCode]
+    [emitLockedAction, handleAckError, syncUrlRoomCode]
+  );
+
+  const handleCreateRoomWithOptions = useCallback(
+    (
+      name: string,
+      appearance: PlayerAppearance,
+      options?: CreateRoomOptions
+    ) => {
+      handleCreateRoom(name, appearance, options?.isPublic, options?.roomName);
+    },
+    [handleCreateRoom]
   );
 
   const handleJoinRoom = useCallback(
     (code: string, name: string, appearance: PlayerAppearance) => {
       void soundService.unlock();
       const normalizedCode = code.trim().toUpperCase();
-      getSocket().emit(
+      emitLockedAction(
+        'joinRoom',
         'room:join',
         { roomCode: normalizedCode, playerName: name, appearance },
+        'Không thể tham gia phòng',
         (res?: SessionJoinAck) => {
           if (!res?.ok) {
             handleAckError(res, 'Không thể tham gia phòng');
@@ -491,15 +862,54 @@ export function App() {
         }
       );
     },
-    [handleAckError, syncUrlRoomCode]
+    [emitLockedAction, handleAckError, syncUrlRoomCode]
   );
 
   const handleLeaveRoom = useCallback(() => {
-    getSocket().emit('room:leave', {}, (res?: SessionJoinAck) => {
-      if (res && !res.ok) handleAckError(res, 'Không thể rời phòng');
+    const socket = getSocket();
+    if (!socket.connected) {
       resetLocalSession();
-    });
-  }, [handleAckError, resetLocalSession]);
+      return;
+    }
+    emitLockedAction(
+      'leaveRoom',
+      'room:leave',
+      {},
+      'Không thể rời phòng',
+      (res?: SessionJoinAck) => {
+        if (res && !res.ok) handleAckError(res, 'Không thể rời phòng');
+        resetLocalSession();
+      }
+    );
+  }, [emitLockedAction, handleAckError, resetLocalSession]);
+
+  const handleUpdateVisibility = useCallback(
+    (isPublic: boolean, roomName?: string) => {
+      const payload: Record<string, unknown> = { isPublic };
+      if (roomName !== undefined) {
+        payload.roomName = roomName.trim();
+      }
+      emitLockedAction(
+        'updateVisibility',
+        'room:update_visibility',
+        payload,
+        'Không thể cập nhật chế độ phòng',
+        (res?: SessionJoinAck) => {
+          if (res?.ok) {
+            pushToast(
+              isPublic
+                ? 'Phòng đã chuyển sang Công khai'
+                : 'Phòng đã chuyển sang Riêng tư',
+              'success'
+            );
+          } else {
+            handleAckError(res, 'Không thể cập nhật chế độ phòng');
+          }
+        }
+      );
+    },
+    [emitLockedAction, handleAckError, pushToast]
+  );
 
   const handleUpdateAppearance = useCallback(
     (appearance: PlayerAppearance) => {
@@ -510,9 +920,17 @@ export function App() {
     [handleAckError]
   );
 
-  const handleSelectEmote = useCallback((emoteId: AuraEmoteId) => {
-    void emoteMusicService.playForEmote(emoteId);
-  }, []);
+  const handleSelectEmote = useCallback(
+    (emoteId: AuraEmoteId) => {
+      void emoteMusicService.playForEmote(emoteId);
+      if (emoteId === 'none') {
+        emoteVoiceService.stop();
+      } else if (CHARACTER_SIGNATURE_META[emoteId]) {
+        fireSignatureSpectacle(emoteId, resolveLocalPlayerName(), true);
+      }
+    },
+    [fireSignatureSpectacle, resolveLocalPlayerName]
+  );
 
   const handleSetAuraState = useCallback(
     (state: {
@@ -522,12 +940,17 @@ export function App() {
     }) => {
       if (state.auraEmote !== undefined) {
         void emoteMusicService.playForEmote(state.auraEmote);
+        if (state.auraEmote === 'none') {
+          emoteVoiceService.stop();
+        } else if (CHARACTER_SIGNATURE_META[state.auraEmote]) {
+          fireSignatureSpectacle(state.auraEmote, resolveLocalPlayerName(), true);
+        }
       }
       getSocket().emit('room:set_aura_state', state, (res?: SessionJoinAck) => {
         handleAckError(res, 'Không thể cập nhật trạng thái Aura');
       });
     },
-    [handleAckError]
+    [fireSignatureSpectacle, handleAckError, resolveLocalPlayerName]
   );
 
   const handleUpdateSettings = useCallback(
@@ -541,65 +964,87 @@ export function App() {
 
   const handleApplyPreset = useCallback(
     (presetId: PresetId) => {
-      getSocket().emit('room:apply_preset', { presetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể áp dụng Preset');
-      });
+      emitLockedAction(
+        'applyPreset',
+        'room:apply_preset',
+        { presetId },
+        'Không thể áp dụng Preset'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleRerollRoles = useCallback(() => {
-    getSocket().emit('room:reroll_roles', {}, (res?: SessionJoinAck) => {
-      handleAckError(res, 'Không thể đổi bộ bài');
-    });
-  }, [handleAckError]);
+    emitLockedAction(
+      'rerollRoles',
+      'room:reroll_roles',
+      {},
+      'Không thể đổi bộ bài'
+    );
+  }, [emitLockedAction]);
 
   const handleAutoFillHybrid = useCallback(() => {
-    getSocket().emit('room:autofill_roles', {}, (res?: SessionJoinAck) => {
-      handleAckError(res, 'Không thể tự động điền và cân bằng');
-    });
-  }, [handleAckError]);
+    emitLockedAction(
+      'autoFillHybrid',
+      'room:autofill_roles',
+      {},
+      'Không thể tự động điền và cân bằng'
+    );
+  }, [emitLockedAction]);
 
   const handleImportConfig = useCallback(
     (raw: string) => {
-      getSocket().emit('room:import_config', { raw }, (res?: SessionJoinAck) => {
-        if (res?.ok) {
-          pushToast('Đã nạp cấu hình phòng thành công!', 'success');
-        } else {
-          handleAckError(res, 'Cấu hình không hợp lệ');
+      emitLockedAction(
+        'importConfig',
+        'room:import_config',
+        { raw },
+        'Cấu hình không hợp lệ',
+        (res?: SessionJoinAck) => {
+          if (res?.ok) {
+            pushToast('Đã nạp cấu hình phòng thành công!', 'success');
+          } else {
+            handleAckError(res, 'Cấu hình không hợp lệ');
+          }
         }
-      });
+      );
     },
-    [handleAckError, pushToast]
+    [emitLockedAction, handleAckError, pushToast]
   );
 
   const handleAddBot = useCallback(() => {
-    getSocket().emit('room:add_bot', {}, (res?: SessionJoinAck) => {
-      handleAckError(res, 'Không thể thêm bot');
-    });
-  }, [handleAckError]);
+    emitLockedAction('addBot', 'room:add_bot', {}, 'Không thể thêm bot');
+  }, [emitLockedAction]);
 
   const handleRemoveBot = useCallback(
     (botId: string) => {
-      getSocket().emit('room:remove_bot', { botId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể xóa bot');
-      });
+      emitLockedAction(
+        'removeBot',
+        'room:remove_bot',
+        { botId },
+        'Không thể xóa bot'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleStartGame = useCallback(() => {
     void soundService.unlock();
-    getSocket().emit('game:start', {}, (res?: SessionJoinAck) => {
-      handleAckError(res, 'Không thể bắt đầu ván chơi');
-    });
-  }, [handleAckError]);
+    emitLockedAction(
+      'startGame',
+      'game:start',
+      {},
+      'Không thể bắt đầu ván chơi'
+    );
+  }, [emitLockedAction]);
 
   const handlePlayAgain = useCallback(() => {
-    getSocket().emit('game:play_again', {}, (res?: SessionJoinAck) => {
-      handleAckError(res, 'Không thể bắt đầu ván mới');
-    });
-  }, [handleAckError]);
+    emitLockedAction(
+      'playAgain',
+      'game:play_again',
+      {},
+      'Không thể bắt đầu ván mới'
+    );
+  }, [emitLockedAction]);
 
   const maxSelectCount = privateState?.nightPrompt?.maxTargets ?? 1;
 
@@ -627,171 +1072,222 @@ export function App() {
 
   const handleSubmitCupidLink = useCallback(
     (targetIds: string[]) => {
-      getSocket().emit('night:cupid_link', { targetIds }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể ghép đôi Cupid');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:cupid_link',
+        { targetIds },
+        'Không thể ghép đôi Cupid'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitBodyguard = useCallback(
     (targetId: string) => {
-      getSocket().emit('night:bodyguard_protect', { targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi lựa chọn Bảo Vệ');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:bodyguard_protect',
+        { targetId },
+        'Không thể gửi lựa chọn Bảo Vệ'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitSilencer = useCallback(
     (targetId: string) => {
-      getSocket().emit('night:silencer_mute', { targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi lựa chọn Pháp Sư Câm');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:silencer_mute',
+        { targetId },
+        'Không thể gửi lựa chọn Pháp Sư Câm'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitWerewolfVote = useCallback(
     (targetIds: string[]) => {
-      getSocket().emit('night:werewolf_vote', { targetIds }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi phiếu cắn của Sói');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:werewolf_vote',
+        { targetIds },
+        'Không thể gửi phiếu cắn của Sói'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitWolfSeerInspect = useCallback(
     (targetId: string) => {
-      getSocket().emit('night:wolf_seer_inspect', { targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể soi của Sói Tiên Tri');
-      });
+      emitLockedAction(
+        'wolfSeerAction',
+        'night:wolf_seer_inspect',
+        { targetId },
+        'Không thể soi của Sói Tiên Tri'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitAlphaCurse = useCallback(
     (curse: boolean, targetId: string | null) => {
-      getSocket().emit('night:alpha_curse', { curse, targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi quyết định Sói Nguyền');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:alpha_curse',
+        { curse, targetId },
+        'Không thể gửi quyết định Sói Nguyền'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitWhiteWolfBite = useCallback(
     (targetId: string | null) => {
-      getSocket().emit('night:white_wolf_bite', { targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi lựa chọn Sói Trắng');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:white_wolf_bite',
+        { targetId },
+        'Không thể gửi lựa chọn Sói Trắng'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitWitchAction = useCallback(
     (save: boolean, saveTargetId: string | null, poisonTargetId: string | null) => {
-      getSocket().emit(
+      emitLockedAction(
+        'nightAction',
         'night:witch_action',
         { save, saveTargetId, poisonTargetId },
-        (res?: SessionJoinAck) => {
-          handleAckError(res, 'Không thể gửi hành động Phù Thủy');
-        }
+        'Không thể gửi hành động Phù Thủy'
       );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitSerialKiller = useCallback(
     (targetId: string) => {
-      getSocket().emit('night:serial_killer_kill', { targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi hành động Sát Nhân');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:serial_killer_kill',
+        { targetId },
+        'Không thể gửi hành động Sát Nhân'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitArsonistAction = useCallback(
     (action: 'DOUSE' | 'IGNITE', targetId: string | null) => {
-      getSocket().emit(
+      emitLockedAction(
+        'nightAction',
         'night:arsonist_action',
         { action, targetId },
-        (res?: SessionJoinAck) => {
-          handleAckError(res, 'Không thể gửi hành động Kẻ Phóng Hỏa');
-        }
+        'Không thể gửi hành động Kẻ Phóng Hỏa'
       );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitPiperCharm = useCallback(
     (targetIds: string[]) => {
-      getSocket().emit('night:piper_charm', { targetIds }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi lựa chọn Người Thổi Sáo');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:piper_charm',
+        { targetIds },
+        'Không thể gửi lựa chọn Người Thổi Sáo'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitMediumInspect = useCallback(
     (targetId: string) => {
-      getSocket().emit('night:medium_inspect', { targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi yêu cầu gọi hồn Cô Đồng');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:medium_inspect',
+        { targetId },
+        'Không thể gửi yêu cầu gọi hồn Cô Đồng'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitSeerInspect = useCallback(
     (targetId: string) => {
-      getSocket().emit('night:seer_inspect', { targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi lựa chọn Tiên Tri');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:seer_inspect',
+        { targetId },
+        'Không thể gửi lựa chọn Tiên Tri'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitDetectiveInspect = useCallback(
     (targetIds: string[]) => {
-      getSocket().emit('night:detective_inspect', { targetIds }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi yêu cầu điều tra Thám Tử');
-      });
+      emitLockedAction(
+        'nightAction',
+        'night:detective_inspect',
+        { targetIds },
+        'Không thể gửi yêu cầu điều tra Thám Tử'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSubmitHunterShot = useCallback(
     (targetId: string | null) => {
-      getSocket().emit('action:hunter_shot', { targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể bắn của Thợ Săn');
-      });
+      emitLockedAction(
+        'hunterShot',
+        'action:hunter_shot',
+        { targetId },
+        'Không thể bắn của Thợ Săn'
+      );
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleMayorReveal = useCallback(() => {
-    getSocket().emit('day:mayor_reveal', {}, (res?: SessionJoinAck) => {
-      if (res?.ok) {
-        pushToast('Bạn đã công khai danh tính Thị Trưởng (phiếu x2)!', 'success');
-      } else {
-        handleAckError(res, 'Không thể công khai Thị Trưởng');
+    emitLockedAction(
+      'mayorReveal',
+      'day:mayor_reveal',
+      {},
+      'Không thể công khai Thị Trưởng',
+      (res?: SessionJoinAck) => {
+        if (res?.ok) {
+          pushToast('Bạn đã công khai danh tính Thị Trưởng (phiếu x2)!', 'success');
+        } else {
+          handleAckError(res, 'Không thể công khai Thị Trưởng');
+        }
       }
-    });
-  }, [handleAckError, pushToast]);
+    );
+  }, [emitLockedAction, handleAckError, pushToast]);
 
   const handleSkipDiscussion = useCallback(() => {
-    getSocket().emit('day:skip_discussion', {}, (res?: SessionJoinAck) => {
-      handleAckError(res, 'Không thể bỏ qua thảo luận');
-    });
-  }, [handleAckError]);
+    emitLockedAction(
+      'skipDiscussion',
+      'day:skip_discussion',
+      {},
+      'Không thể bỏ qua thảo luận'
+    );
+  }, [emitLockedAction]);
 
   const handleSubmitDayVote = useCallback(
     (targetId: string | 'SKIP') => {
-      soundService.playVoteCast();
-      getSocket().emit('day:vote', { targetId }, (res?: SessionJoinAck) => {
-        handleAckError(res, 'Không thể gửi phiếu bầu');
-      });
+      const acquired = emitLockedAction(
+        'vote',
+        'day:vote',
+        { targetId },
+        'Không thể gửi phiếu bầu'
+      );
+      if (acquired) {
+        soundService.playVoteCast();
+      }
     },
-    [handleAckError]
+    [emitLockedAction]
   );
 
   const handleSendMessage = useCallback(
@@ -841,6 +1337,11 @@ export function App() {
     setGameVolume(soundService.getVolume());
   }, []);
 
+  const handleChangeEmoteMusicVolume = useCallback((volume: number) => {
+    emoteMusicService.setVolume(volume);
+    setEmoteMusicVolume(emoteMusicService.getVolume());
+  }, []);
+
   const handleTogglePeerLocalMute = useCallback((playerId: string) => {
     webrtcService.togglePeerLocalMute(playerId);
   }, []);
@@ -849,156 +1350,237 @@ export function App() {
     soundService.playCardFlip();
   }, []);
 
+  const handleToggleChat = useCallback(() => {
+    setChatOpen((prev) => !prev);
+  }, []);
+
+  // Value-stabilize speakingPeers so high-frequency micLevel ticks do not re-render CampfireScene
+  const stableSpeakingPeers = useMemo(() => {
+    const next = voiceSnapshot.speakingPeers;
+    const prev = stableSpeakingPeersRef.current;
+    const nextKeys = Object.keys(next);
+    const prevKeys = Object.keys(prev);
+    if (
+      nextKeys.length === prevKeys.length &&
+      nextKeys.every((key) => prev[key] === next[key])
+    ) {
+      return prev;
+    }
+    stableSpeakingPeersRef.current = next;
+    return next;
+  }, [voiceSnapshot.speakingPeers]);
+
+  const werewolfTeammates = useMemo(() => {
+    if (!room || !privateState?.werewolfTeammateIds?.length) return [];
+    const teammateSet = new Set(privateState.werewolfTeammateIds);
+    return room.players.filter((p) => teammateSet.has(p.id));
+  }, [room, privateState?.werewolfTeammateIds]);
+
+  const mysticAppContextValue = useMemo<MysticAppContextValue>(
+    () => ({
+      publicRooms,
+      isRefreshingPublicRooms: Boolean(pendingActions.refreshPublicRooms),
+      onRefreshPublicRooms: handleRefreshPublicRooms,
+      onCreateRoomWithOptions: handleCreateRoomWithOptions,
+      onUpdateVisibility: handleUpdateVisibility,
+      pendingActions,
+      isActionPending,
+      runLocked,
+      activeCutIn,
+      triggerCutIn,
+      voiceLinesEnabled,
+      onToggleVoiceLines: handleToggleVoiceLines,
+      emoteMusicVolume,
+      onChangeEmoteMusicVolume: handleChangeEmoteMusicVolume,
+      onReplayIntroCutscene: handleReplayIntroCutscene,
+    }),
+    [
+      publicRooms,
+      pendingActions,
+      handleRefreshPublicRooms,
+      handleCreateRoomWithOptions,
+      handleUpdateVisibility,
+      isActionPending,
+      runLocked,
+      activeCutIn,
+      triggerCutIn,
+      voiceLinesEnabled,
+      handleToggleVoiceLines,
+      emoteMusicVolume,
+      handleChangeEmoteMusicVolume,
+      handleReplayIntroCutscene,
+    ]
+  );
+
   return (
-    <>
-      {!room || room.phase === 'LOBBY' ? (
-        <LobbyScreen
-          room={room}
-          myPlayerId={myPlayerId}
-          connected={connected}
-          initialRoomCode={initialRoomCode}
-          voiceSnapshot={voiceSnapshot}
-          gameVolume={gameVolume}
-          emoteMusicSnapshot={emoteMusicSnapshot}
-          onSelectEmote={handleSelectEmote}
-          onCreateRoom={handleCreateRoom}
-          onJoinRoom={handleJoinRoom}
-          onLeaveRoom={handleLeaveRoom}
-          onUpdateAppearance={handleUpdateAppearance}
-          onUpdateSettings={handleUpdateSettings}
-          onApplyPreset={handleApplyPreset}
-          onRerollRoles={handleRerollRoles}
-          onAutoFillHybrid={handleAutoFillHybrid}
-          onImportConfig={handleImportConfig}
-          onAddBot={handleAddBot}
-          onRemoveBot={handleRemoveBot}
-          onStartGame={handleStartGame}
-          onToggleMic={handleToggleMic}
-          onSelectDevice={handleSelectDevice}
-          onChangeMicGain={handleChangeMicGain}
-          onChangeVoiceVolume={handleChangeVoiceVolume}
-          onChangeGameVolume={handleChangeGameVolume}
-          onTogglePeerLocalMute={handleTogglePeerLocalMute}
-        />
-      ) : (
-        <div className="relative w-screen h-screen overflow-hidden bg-[#070A14]">
-          <TypedCampfireScene
+    <MotionConfig reducedMotion="user">
+      <MysticAppProvider value={mysticAppContextValue}>
+        {!room || room.phase === 'LOBBY' ? (
+          <LobbyScreen
             room={room}
-            privateState={privateState}
-            myPlayerId={myPlayerId ?? ''}
-            selectedTargetIds={selectedTargetIds}
-            hunterShotEffect={hunterShotEffect}
-            speakingPeers={voiceSnapshot.speakingPeers}
-            onSelectPlayer={handleSelectPlayer}
-          />
-          <GameHUD
-            room={room}
-            privateState={privateState}
-            myPlayerId={myPlayerId ?? ''}
-            selectedTargetIds={selectedTargetIds}
-            seerFlashResult={seerFlashResult}
-            wolfSeerFlashResult={wolfSeerFlashResult}
-            mediumFlashResult={mediumFlashResult}
-            detectiveFlashResult={detectiveFlashResult}
+            myPlayerId={myPlayerId}
+            connected={connected}
+            initialRoomCode={initialRoomCode}
             voiceSnapshot={voiceSnapshot}
             gameVolume={gameVolume}
             emoteMusicSnapshot={emoteMusicSnapshot}
-            chatOpen={chatOpen}
-            chatUnreadCount={chatUnreadCount}
-            onToggleChat={() => setChatOpen((prev) => !prev)}
-            onSetAuraState={handleSetAuraState}
-            onSelectTarget={handleSelectPlayer}
-            onSubmitCupidLink={handleSubmitCupidLink}
-            onSubmitBodyguard={handleSubmitBodyguard}
-            onSubmitSilencer={handleSubmitSilencer}
-            onSubmitWerewolfVote={handleSubmitWerewolfVote}
-            onSubmitWolfSeerInspect={handleSubmitWolfSeerInspect}
-            onSubmitAlphaCurse={handleSubmitAlphaCurse}
-            onSubmitWhiteWolfBite={handleSubmitWhiteWolfBite}
-            onSubmitWitchAction={handleSubmitWitchAction}
-            onSubmitSerialKiller={handleSubmitSerialKiller}
-            onSubmitArsonistAction={handleSubmitArsonistAction}
-            onSubmitPiperCharm={handleSubmitPiperCharm}
-            onSubmitMediumInspect={handleSubmitMediumInspect}
-            onSubmitSeerInspect={handleSubmitSeerInspect}
-            onSubmitDetectiveInspect={handleSubmitDetectiveInspect}
-            onSubmitHunterShot={handleSubmitHunterShot}
-            onMayorReveal={handleMayorReveal}
-            onSkipDiscussion={handleSkipDiscussion}
-            onSubmitDayVote={handleSubmitDayVote}
+            onSelectEmote={handleSelectEmote}
+            onCreateRoom={handleCreateRoom}
+            onJoinRoom={handleJoinRoom}
+            onLeaveRoom={handleLeaveRoom}
+            onUpdateAppearance={handleUpdateAppearance}
+            onUpdateSettings={handleUpdateSettings}
+            onApplyPreset={handleApplyPreset}
+            onRerollRoles={handleRerollRoles}
+            onAutoFillHybrid={handleAutoFillHybrid}
+            onImportConfig={handleImportConfig}
+            onAddBot={handleAddBot}
+            onRemoveBot={handleRemoveBot}
+            onStartGame={handleStartGame}
             onToggleMic={handleToggleMic}
             onSelectDevice={handleSelectDevice}
             onChangeMicGain={handleChangeMicGain}
             onChangeVoiceVolume={handleChangeVoiceVolume}
             onChangeGameVolume={handleChangeGameVolume}
             onTogglePeerLocalMute={handleTogglePeerLocalMute}
-            onLeaveRoom={handleLeaveRoom}
           />
-          <ChatPanel
-            room={room}
-            privateState={privateState}
-            myPlayerId={myPlayerId ?? ''}
-            messages={messages}
-            isOpen={chatOpen}
-            onOpenChange={setChatOpen}
-            onUnreadCountChange={setChatUnreadCount}
-            onSendMessage={handleSendMessage}
-          />
-          {room.phase === 'ROLE_REVEAL' && privateState?.role && (
-            <RoleCardReveal
-              role={privateState.role}
-              privateState={privateState}
-              werewolfTeammates={room.players.filter((p) =>
-                (privateState.werewolfTeammateIds ?? []).includes(p.id)
-              )}
-              phaseEndsAt={room.phaseEndsAt}
-              phaseDurationSec={room.phaseDurationSec}
-              onCardFlip={handleCardFlipSound}
-            />
-          )}
-          {room.phase === 'GAME_OVER' && (
-            <GameOverModal
+        ) : (
+          <div className="relative w-screen h-screen overflow-hidden bg-[#060711]">
+            <MemoizedCampfireScene
               room={room}
               privateState={privateState}
               myPlayerId={myPlayerId ?? ''}
-              onPlayAgain={handlePlayAgain}
-              onLeaveRoom={handleLeaveRoom}
+              selectedTargetIds={selectedTargetIds}
+              hunterShotEffect={hunterShotEffect}
+              speakingPeers={stableSpeakingPeers}
+              onSelectPlayer={handleSelectPlayer}
+              focusedPlayerId={focusedPlayerId}
+              onFocusPlayer={handleFocusPlayer}
             />
-          )}
-        </div>
-      )}
+            <GameHUD
+              room={room}
+              privateState={privateState}
+              myPlayerId={myPlayerId ?? ''}
+              selectedTargetIds={selectedTargetIds}
+              seerFlashResult={seerFlashResult}
+              wolfSeerFlashResult={wolfSeerFlashResult}
+              mediumFlashResult={mediumFlashResult}
+              detectiveFlashResult={detectiveFlashResult}
+              voiceSnapshot={voiceSnapshot}
+              gameVolume={gameVolume}
+              emoteMusicSnapshot={emoteMusicSnapshot}
+              chatOpen={chatOpen}
+              chatUnreadCount={chatUnreadCount}
+              onToggleChat={handleToggleChat}
+              onSetAuraState={handleSetAuraState}
+              onSelectTarget={handleSelectPlayer}
+              onSubmitCupidLink={handleSubmitCupidLink}
+              onSubmitBodyguard={handleSubmitBodyguard}
+              onSubmitSilencer={handleSubmitSilencer}
+              onSubmitWerewolfVote={handleSubmitWerewolfVote}
+              onSubmitWolfSeerInspect={handleSubmitWolfSeerInspect}
+              onSubmitAlphaCurse={handleSubmitAlphaCurse}
+              onSubmitWhiteWolfBite={handleSubmitWhiteWolfBite}
+              onSubmitWitchAction={handleSubmitWitchAction}
+              onSubmitSerialKiller={handleSubmitSerialKiller}
+              onSubmitArsonistAction={handleSubmitArsonistAction}
+              onSubmitPiperCharm={handleSubmitPiperCharm}
+              onSubmitMediumInspect={handleSubmitMediumInspect}
+              onSubmitSeerInspect={handleSubmitSeerInspect}
+              onSubmitDetectiveInspect={handleSubmitDetectiveInspect}
+              onSubmitHunterShot={handleSubmitHunterShot}
+              onMayorReveal={handleMayorReveal}
+              onSkipDiscussion={handleSkipDiscussion}
+              onSubmitDayVote={handleSubmitDayVote}
+              onToggleMic={handleToggleMic}
+              onSelectDevice={handleSelectDevice}
+              onChangeMicGain={handleChangeMicGain}
+              onChangeVoiceVolume={handleChangeVoiceVolume}
+              onChangeGameVolume={handleChangeGameVolume}
+              onTogglePeerLocalMute={handleTogglePeerLocalMute}
+              onLeaveRoom={handleLeaveRoom}
+              focusedPlayerId={focusedPlayerId}
+              onFocusPlayer={handleFocusPlayer}
+            />
+            <ChatPanel
+              room={room}
+              privateState={privateState}
+              myPlayerId={myPlayerId ?? ''}
+              messages={messages}
+              isOpen={chatOpen}
+              onOpenChange={setChatOpen}
+              onUnreadCountChange={setChatUnreadCount}
+              onSendMessage={handleSendMessage}
+            />
+            {room.phase === 'ROLE_REVEAL' &&
+              privateState?.role &&
+              activeCutscene !== 'match_start' && (
+                <RoleCardReveal
+                  role={privateState.role}
+                  privateState={privateState}
+                  werewolfTeammates={werewolfTeammates}
+                  phaseEndsAt={room.phaseEndsAt}
+                  phaseDurationSec={room.phaseDurationSec}
+                  onCardFlip={handleCardFlipSound}
+                />
+              )}
+            {room.phase === 'GAME_OVER' && (
+              <GameOverModal
+                room={room}
+                privateState={privateState}
+                myPlayerId={myPlayerId ?? ''}
+                onPlayAgain={handlePlayAgain}
+                onLeaveRoom={handleLeaveRoom}
+              />
+            )}
+          </div>
+        )}
 
-      {toasts.length > 0 && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-full max-w-md px-4 pointer-events-none">
-          {toasts.map((toast) => {
-            const toneClass =
-              toast.tone === 'success'
-                ? 'bg-emerald-950/[0.92] border-emerald-500/60 text-emerald-100'
-                : toast.tone === 'info'
-                  ? 'bg-slate-900/[0.92] border-amber-400/50 text-amber-100'
-                  : 'bg-rose-950/[0.92] border-rose-500/60 text-rose-100';
+        {/* Root Anime Cut-In Overlay (z-[55], pointer-events-none) */}
+        <AnimeCutInOverlay />
 
-            return (
-              <div
-                key={toast.id}
-                role="alert"
-                className={`pointer-events-auto flex items-center justify-between gap-3 w-full px-4 py-2.5 rounded-xl border backdrop-blur-md shadow-2xl text-sm font-medium ${toneClass}`}
-              >
-                <span className="leading-snug">{toast.message}</span>
-                <button
-                  type="button"
-                  onClick={() => dismissToast(toast.id)}
-                  aria-label="Đóng thông báo"
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-200 transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+        {/* Theatrical Launch & Match-Start Anime Cutscene (z-[58]) */}
+        {activeCutscene && (
+          <AnimeIntroCutscene
+            key={activeCutscene}
+            mode={activeCutscene}
+            playerCount={room?.players.length}
+            onComplete={handleCompleteCutscene}
+          />
+        )}
+
+        {toasts.length > 0 && (
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 w-full max-w-md px-4 pointer-events-none">
+            {toasts.map((toast) => {
+              const toneClass =
+                toast.tone === 'success'
+                  ? 'bg-[#0c1b18]/[0.92] border-emerald-500/55 text-emerald-100'
+                  : toast.tone === 'info'
+                    ? 'bg-[#13162b]/[0.92] border-violet-400/55 text-violet-100'
+                    : 'bg-[#1f0d16]/[0.92] border-rose-500/55 text-rose-100';
+
+              return (
+                <div
+                  key={toast.id}
+                  role="alert"
+                  className={`pointer-events-auto animate-mystic-fade-in flex items-center justify-between gap-3 w-full px-4 py-2.5 rounded-xl border backdrop-blur-md shadow-2xl text-sm font-medium ${toneClass}`}
                 >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </>
+                  <span className="leading-snug">{toast.message}</span>
+                  <button
+                    type="button"
+                    onClick={() => dismissToast(toast.id)}
+                    aria-label="Đóng thông báo"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-200 transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </MysticAppProvider>
+    </MotionConfig>
   );
 }
 

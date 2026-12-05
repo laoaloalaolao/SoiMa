@@ -271,7 +271,12 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     auraPose === 'monarch_arise' ||
     auraPose === 'infinity_hover';
   const isElevatedEmote =
-    auraEmote === 'heartburn_float' || auraEmote === 'frieren_zoltraak';
+    auraEmote === 'heartburn_float' ||
+    auraEmote === 'monarch_domain' ||
+    auraEmote === 'frieren_zoltraak' ||
+    auraEmote === 'gojo_infinite_void' ||
+    auraEmote === 'sjw_arise_shadow' ||
+    auraEmote === 'aizen_kurohitsugi';
   const isTallSkin =
     characterSkin === 'piccolo' ||
     characterSkin === 'gohan' ||
@@ -303,14 +308,18 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
     nameplateY += 0.15;
   }
 
-  const isStandingForward =
+  const isSeatedKayKit =
+    !showWerewolfForm &&
     !isGhost &&
-    (showWerewolfForm ||
-      Boolean(glbCharacterModel && characterSkin === 'none') ||
-      auraPose !== 'none' ||
-      auraEmote !== 'none' ||
-      isSlimeForm);
-  const ringZ = isStandingForward ? 0.28 : 0.12;
+    characterSkin === 'none' &&
+    (glbCharacterModel === 'rogue' ||
+      glbCharacterModel === 'mage' ||
+      glbCharacterModel === 'barbarian') &&
+    auraPose === 'none' &&
+    auraEmote === 'none';
+
+  const ringZ = showWerewolfForm ? 0.28 : isSeatedKayKit ? 0.12 : 0.02;
+  const logBenchZ = isSeatedKayKit ? 0 : -0.82;
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
@@ -377,8 +386,8 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
         </group>
       </group>
 
-      {/* Wooden Log Seat */}
-      <group position={[0, 0.28, 0]}>
+      {/* Wooden Log Bench: under seated KayKit rigs (z=0), or behind standing VRM/werewolf avatars (z=-0.82) for zero shin/cape clipping */}
+      <group position={[0, 0.28, logBenchZ]}>
         <mesh
           rotation={[0, 0, Math.PI / 2]}
           geometry={g.seatLog}
@@ -500,8 +509,8 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
             )}
           </>
         ) : glbCharacterModel && characterSkin === 'none' ? (
-          <ModelErrorBoundary fallback={classicFallback}>
-            <React.Suspense fallback={classicFallback}>
+          <ModelErrorBoundary resetKey={glbCharacterModel} fallback={classicFallback}>
+            <React.Suspense fallback={null}>
               <ModelAvatar3D
                 modelId={glbCharacterModel}
                 shirtColor={player.appearance.shirtColor}

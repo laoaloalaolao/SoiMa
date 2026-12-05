@@ -1,4 +1,4 @@
-﻿import React, { useMemo, useRef } from 'react';
+﻿import React, { Suspense, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type {
@@ -12,6 +12,14 @@ import {
   SceneAssets,
   useSharedColorMaterial,
 } from './sceneAssets';
+import { ModelErrorBoundary } from './glbModels';
+import {
+  getBlenderAnimeModelPath,
+  shouldPreferStandaloneBlenderModel,
+} from './blenderAnimeModels';
+import { BlenderAvatar3D } from './BlenderAvatar3D';
+import { getVrmAnimeModelPath } from './vrmAnimeModels';
+import { VrmAvatar3D } from './VrmAvatar3D';
 import { ProceduralCharacter3D } from './threeRig/ProceduralCharacter3D';
 
 export interface HatMeshProps {
@@ -349,8 +357,11 @@ export const AccessoryMesh: React.FC<AccessoryMeshProps> = React.memo(
       }
 
       if (capeRef.current) {
-        capeRef.current.rotation.x =
-          0.12 + Math.sin(t * 1.85 + seatPhase) * 0.055 * motion;
+        const w1 = Math.sin(t * 2.4 + seatPhase);
+        const w2 = Math.sin(t * 4.1 + seatPhase * 1.3);
+        capeRef.current.rotation.x = 0.24 + (w1 * 0.14 + w2 * 0.045) * motion;
+        capeRef.current.rotation.z = Math.cos(t * 1.9 + seatPhase) * 0.065 * motion;
+        capeRef.current.scale.z = 1 + (w1 * 0.06 + 0.04) * motion;
       }
 
       if (auraOuterRef.current) {
@@ -516,5 +527,47 @@ export interface ClassicCharacterRigProps {
 }
 
 export const ClassicCharacterRig: React.FC<ClassicCharacterRigProps> = React.memo(
-  (props) => <ProceduralCharacter3D {...props} />
+  (props) => {
+    const characterSkin = props.appearance.characterSkin || 'none';
+    const characterForm: CharacterFormIndex =
+      props.characterForm ?? props.appearance.characterForm ?? 0;
+    const vrmUrl = getVrmAnimeModelPath(characterSkin, characterForm);
+    const blenderUrl = getBlenderAnimeModelPath(characterSkin, characterForm);
+    const preferStandaloneBlender = shouldPreferStandaloneBlenderModel(
+      characterSkin,
+      characterForm
+    );
+
+    const proceduralFallback = <ProceduralCharacter3D {...props} />;
+
+    if (preferStandaloneBlender && blenderUrl) {
+      return (
+        <ModelErrorBoundary resetKey={blenderUrl} fallback={proceduralFallback}>
+          <Suspense fallback={null}>
+            <BlenderAvatar3D {...props} modelUrl={blenderUrl} />
+          </Suspense>
+        </ModelErrorBoundary>
+      );
+    }
+
+    if (!vrmUrl || !blenderUrl) {
+      return proceduralFallback;
+    }
+
+    const blenderFallback = (
+      <ModelErrorBoundary key={blenderUrl} fallback={proceduralFallback}>
+        <Suspense fallback={proceduralFallback}>
+          <BlenderAvatar3D {...props} modelUrl={blenderUrl} />
+        </Suspense>
+      </ModelErrorBoundary>
+    );
+
+    return (
+      <ModelErrorBoundary resetKey={vrmUrl} fallback={blenderFallback}>
+        <Suspense fallback={null}>
+          <VrmAvatar3D {...props} vrmUrl={vrmUrl} fallback={blenderFallback} />
+        </Suspense>
+      </ModelErrorBoundary>
+    );
+  }
 );

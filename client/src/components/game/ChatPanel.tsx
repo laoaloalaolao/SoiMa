@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Flame, Ghost, Lock, MessageSquare, Send, X } from 'lucide-react';
+import { Flame, Ghost, Heart, Lock, MessageSquare, Send } from 'lucide-react';
 import type { ChatMessage, PrivatePlayerState, RoomState } from '../../types/game';
+import { MysticBadge, MysticButton, MysticDrawer } from '../ui/MysticPrimitives';
 
 export interface ChatPanelProps {
   room: RoomState;
@@ -24,7 +25,7 @@ const formatTime = (timestamp?: number): string => {
   });
 };
 
-export const ChatPanel: React.FC<ChatPanelProps> = ({
+export const ChatPanel: React.FC<ChatPanelProps> = React.memo(function ChatPanel({
   room,
   privateState,
   myPlayerId,
@@ -33,7 +34,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onOpenChange,
   onUnreadCountChange,
   onSendMessage,
-}) => {
+}) {
   const [internalOpen, setInternalOpen] = useState(false);
   const isOpen = controlledOpen !== undefined ? controlledOpen : internalOpen;
 
@@ -86,18 +87,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   useEffect(() => {
     onUnreadCountChange?.(totalUnread);
   }, [totalUnread, onUnreadCountChange]);
-
-  // Close with Escape
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, setOpen]);
 
   // Auto-switch tabs on death or NIGHT_WEREWOLF start, and reset invalid tabs
   useEffect(() => {
@@ -259,189 +248,52 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
     setInputText('');
   };
 
-  // Collapsed state: desktop-only docked trigger (mobile trigger lives inside GameHUD top-right cluster)
-  if (!isOpen) {
-    return (
-      <div className="hidden sm:block fixed bottom-4 right-4 z-30">
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Mở khung trò chuyện"
-          className="relative min-h-[44px] flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-950/90 px-4 py-2.5 text-sm font-semibold text-slate-100 shadow-2xl backdrop-blur-xl transition hover:border-amber-400/60 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-        >
-          <MessageSquare className="h-5 w-5 text-amber-400" aria-hidden="true" />
-          <span>Trò chuyện</span>
-          {totalUnread > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-rose-500 px-1.5 font-mono text-[11px] font-bold text-white shadow-md ring-2 ring-slate-950">
-              {totalUnread > 99 ? '99+' : totalUnread}
-            </span>
-          )}
-        </button>
-      </div>
-    );
-  }
+  const drawerSubtitle = useMemo(() => {
+    if (privateState?.loverName) {
+      return `Cặp đôi: ${privateState.loverName}`;
+    }
+    if (activeChannel === 'WEREWOLF') {
+      return 'Kênh bí mật của Bầy Sói';
+    }
+    if (activeChannel === 'GHOST') {
+      return 'Cõi linh hồn sau cái chết';
+    }
+    return isNight ? 'Làng đang chìm vào giấc ngủ' : 'Thảo luận công khai';
+  }, [privateState?.loverName, activeChannel, isNight]);
 
   return (
-    <div
-      role="dialog"
-      aria-label="Kênh trò chuyện"
-      className="fixed inset-x-2 bottom-2 z-40 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:z-30"
-    >
-      <div className="flex h-[62dvh] w-full flex-col overflow-hidden rounded-2xl border border-slate-700/70 bg-slate-950/[0.92] shadow-2xl backdrop-blur-xl sm:h-96 sm:w-96">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-800/80 bg-slate-900/75 px-3.5 py-2.5">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="h-4 w-4 text-amber-400" aria-hidden="true" />
-            <h3 className="text-sm font-semibold tracking-wide text-slate-100">
-              Kênh Trò Chuyện
-            </h3>
-          </div>
+    <>
+      {/* Collapsed state: desktop-only docked trigger (mobile trigger lives in GameHUD) */}
+      {!isOpen && (
+        <div className="hidden sm:block fixed bottom-4 right-4 z-40">
           <button
             type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Thu gọn khung chat"
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            onClick={() => setOpen(true)}
+            aria-label="Mở khung trò chuyện"
+            className="relative min-h-[44px] flex items-center gap-2 rounded-full mystic-glass mystic-border-glow px-4 py-2.5 text-sm font-semibold text-[#f1f5f9] backdrop-blur-md transition-[transform,border-color,background-color] duration-150 hover:border-amber-400/65 hover:bg-[#13162b]/95 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Channel Tabs with per-channel unread counts */}
-        <div className="flex items-center gap-1 border-b border-slate-800/80 bg-slate-950/60 px-2 py-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveChannel('PUBLIC')}
-            className={`min-h-[44px] flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-              activeChannel === 'PUBLIC'
-                ? 'bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/50'
-                : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
-            }`}
-          >
-            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Làng</span>
-            {unreadByChannel.PUBLIC > 0 && (
-              <span className="rounded-full bg-rose-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                {unreadByChannel.PUBLIC}
+            <MessageSquare className="h-5 w-5 text-amber-300" aria-hidden="true" />
+            <span>Trò chuyện</span>
+            {totalUnread > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-rose-600 px-1.5 font-mono-code text-[11px] font-bold text-white shadow-md ring-2 ring-[#060711]">
+                {totalUnread > 99 ? '99+' : totalUnread}
               </span>
             )}
           </button>
-
-          {isWolfPack && (
-            <button
-              type="button"
-              onClick={() => setActiveChannel('WEREWOLF')}
-              className={`min-h-[44px] flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                activeChannel === 'WEREWOLF'
-                  ? 'bg-red-950/90 text-red-200 ring-1 ring-red-500/60'
-                  : 'text-slate-300 hover:bg-red-950/45 hover:text-red-200'
-              }`}
-            >
-              {isCursedSilence ? (
-                <Lock className="h-3.5 w-3.5 text-indigo-300" aria-hidden="true" />
-              ) : (
-                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              <span>Bầy Sói</span>
-              {unreadByChannel.WEREWOLF > 0 && (
-                <span className="rounded-full bg-rose-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                  {unreadByChannel.WEREWOLF}
-                </span>
-              )}
-            </button>
-          )}
-
-          {isDead && allowGhostChat && (
-            <button
-              type="button"
-              onClick={() => setActiveChannel('GHOST')}
-              className={`min-h-[44px] flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                activeChannel === 'GHOST'
-                  ? 'bg-cyan-950/75 text-cyan-100 ring-1 ring-cyan-400/50'
-                  : 'text-slate-300 hover:bg-cyan-950/40 hover:text-cyan-100'
-              }`}
-            >
-              <Ghost className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Hồn Ma</span>
-              {unreadByChannel.GHOST > 0 && (
-                <span className="rounded-full bg-cyan-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-950">
-                  {unreadByChannel.GHOST}
-                </span>
-              )}
-            </button>
-          )}
         </div>
+      )}
 
-        {/* Message List */}
-        <div className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
-          {filteredMessages.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-center text-xs italic text-slate-400">
-              Chưa có tin nhắn nào trong kênh này.
-            </div>
-          ) : (
-            filteredMessages.map((msg) => {
-              if (msg.channel === 'SYSTEM') {
-                return (
-                  <div key={msg.id} className="flex justify-center px-1 py-0.5">
-                    <span className="rounded-xl border border-amber-500/25 bg-slate-900/85 px-3 py-1.5 text-center text-[11px] leading-snug text-amber-100 shadow-sm">
-                      {msg.text}
-                    </span>
-                  </div>
-                );
-              }
-
-              const isMe = Boolean(msg.senderId && msg.senderId === myPlayerId);
-              const timeLabel = formatTime(msg.timestamp);
-
-              let bubbleClasses = 'border-slate-700/70 bg-slate-800/85 text-slate-100';
-              let senderClasses = 'text-amber-300';
-
-              if (msg.channel === 'WEREWOLF') {
-                bubbleClasses = isMe
-                  ? 'border-red-500/50 bg-red-900/65 text-red-50'
-                  : 'border-red-500/35 bg-red-950/75 text-red-100';
-                senderClasses = 'text-red-300';
-              } else if (msg.channel === 'GHOST') {
-                bubbleClasses = isMe
-                  ? 'border-cyan-400/45 bg-cyan-900/50 text-cyan-50'
-                  : 'border-cyan-400/30 bg-cyan-950/50 text-cyan-100';
-                senderClasses = 'text-cyan-300';
-              } else if (isMe) {
-                bubbleClasses = 'border-amber-400/40 bg-amber-500/20 text-amber-50';
-                senderClasses = 'text-amber-200';
-              }
-
-              return (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                >
-                  <div
-                    className={`mb-0.5 flex items-center gap-1.5 px-1 text-[10px] ${
-                      isMe ? 'flex-row-reverse' : 'flex-row'
-                    }`}
-                  >
-                    <span className={`font-semibold ${senderClasses}`}>
-                      {isMe ? 'Bạn' : msg.senderName || 'Ẩn danh'}
-                    </span>
-                    {timeLabel && <span className="text-slate-400">{timeLabel}</span>}
-                  </div>
-                  <div
-                    className={`max-w-[85%] break-words rounded-2xl border px-3 py-1.5 text-xs leading-relaxed shadow-sm ${
-                      isMe ? 'rounded-tr-sm' : 'rounded-tl-sm'
-                    } ${bubbleClasses}`}
-                  >
-                    {msg.text}
-                  </div>
-                </div>
-              );
-            })
-          )}
-          <div ref={messagesEndRef} />
-        </div>
-
-        {/* Input Form / Lock Hint */}
-        <div className="border-t border-slate-800/80 bg-slate-900/75 p-2.5 pb-safe sm:pb-2.5">
-          {canSend ? (
+      {/* Slide-over Mystical Eclipse Chat Drawer (z-40) */}
+      <MysticDrawer
+        open={isOpen}
+        onClose={() => setOpen(false)}
+        side="right"
+        title="Kênh Trò Chuyện"
+        subtitle={drawerSubtitle}
+        icon={<MessageSquare className="h-4 w-4" />}
+        className="w-full max-w-[92vw] sm:w-[360px] sm:max-w-[360px]"
+        footer={
+          canSend ? (
             <form onSubmit={handleSubmit} className="flex items-center gap-2">
               <input
                 type="text"
@@ -456,27 +308,187 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                       ? 'Thì thầm cùng các Hồn Ma...'
                       : 'Nhập tin nhắn cho Làng...'
                 }
-                className="min-h-[44px] flex-1 rounded-xl border border-slate-700/80 bg-slate-950/85 px-3 py-2 text-xs text-slate-100 placeholder-slate-400 outline-none transition-colors focus:border-amber-400/60"
+                className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-violet-500/30 bg-[#060711]/85 px-3 py-2 text-xs text-[#f1f5f9] placeholder-[#94a3b8] outline-none transition-colors focus:border-amber-400/70 focus-visible:ring-2 focus-visible:ring-amber-400"
               />
-              <button
+              <MysticButton
                 type="submit"
+                variant="primary"
+                size="sm"
                 disabled={!inputText.trim()}
                 aria-label="Gửi tin nhắn"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                icon={<Send className="h-3.5 w-3.5" />}
+                className="min-h-[40px] shrink-0 px-3"
               >
-                <Send className="h-4 w-4" aria-hidden="true" />
-              </button>
+                Gửi
+              </MysticButton>
             </form>
           ) : (
-            <div className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-950/75 px-3 py-2 text-xs text-slate-300">
-              <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <div className="flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-violet-500/20 bg-[#060711]/75 px-3 py-2 text-xs text-[#cbd5e1]">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-amber-300/80" aria-hidden="true" />
               <span className="truncate">{lockHint}</span>
             </div>
+          )
+        }
+      >
+        <div className="flex min-h-full flex-col">
+          {/* Sticky Channel Tabs */}
+          <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-3 flex items-center gap-1 border-b border-violet-500/20 bg-[#0c0e1d]/95 px-3 py-2 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => setActiveChannel('PUBLIC')}
+              className={`min-h-[40px] flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                activeChannel === 'PUBLIC'
+                  ? 'bg-gradient-to-r from-amber-500/25 to-violet-500/20 text-amber-200 border border-amber-400/50 shadow-sm'
+                  : 'text-[#cbd5e1] border border-transparent hover:bg-violet-500/15 hover:text-white'
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">Làng</span>
+              {unreadByChannel.PUBLIC > 0 && (
+                <span className="rounded-full bg-rose-600 px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-white leading-none">
+                  {unreadByChannel.PUBLIC}
+                </span>
+              )}
+            </button>
+
+            {isWolfPack && (
+              <button
+                type="button"
+                onClick={() => setActiveChannel('WEREWOLF')}
+                className={`min-h-[40px] flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                  activeChannel === 'WEREWOLF'
+                    ? 'bg-rose-950/90 text-rose-200 border border-rose-500/60 shadow-sm'
+                    : 'text-[#cbd5e1] border border-transparent hover:bg-rose-950/45 hover:text-rose-200'
+                }`}
+              >
+                {isCursedSilence ? (
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-violet-300" aria-hidden="true" />
+                ) : (
+                  <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span className="truncate">Bầy Sói</span>
+                {unreadByChannel.WEREWOLF > 0 && (
+                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-white leading-none">
+                    {unreadByChannel.WEREWOLF}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {isDead && allowGhostChat && (
+              <button
+                type="button"
+                onClick={() => setActiveChannel('GHOST')}
+                className={`min-h-[40px] flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+                  activeChannel === 'GHOST'
+                    ? 'bg-violet-900/75 text-violet-100 border border-violet-400/55 shadow-sm'
+                    : 'text-[#cbd5e1] border border-transparent hover:bg-violet-900/35 hover:text-violet-100'
+                }`}
+              >
+                <Ghost className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">Hồn Ma</span>
+                {unreadByChannel.GHOST > 0 && (
+                  <span className="rounded-full bg-violet-400 px-1.5 py-0.5 font-mono-code text-[10px] font-bold text-[#060711] leading-none">
+                    {unreadByChannel.GHOST}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+
+          {/* Lovers Context Pill (when applicable) */}
+          {privateState?.loverName && (
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-rose-400/30 bg-rose-950/35 px-3 py-1.5 text-[11px] text-rose-100">
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Heart className="h-3.5 w-3.5 shrink-0 text-rose-400" aria-hidden="true" />
+                <span className="truncate">
+                  Định mệnh gắn kết với <strong>{privateState.loverName}</strong>
+                </span>
+              </span>
+              <MysticBadge variant="crimson" size="xs">
+                Cặp Đôi
+              </MysticBadge>
+            </div>
           )}
+
+          {/* Message Feed */}
+          <div className="flex-1 space-y-2.5">
+            {filteredMessages.length === 0 ? (
+              <div className="flex min-h-[220px] items-center justify-center text-center text-xs italic text-[#94a3b8]">
+                Chưa có tin nhắn nào trong kênh này.
+              </div>
+            ) : (
+              filteredMessages.map((msg) => {
+                if (msg.channel === 'SYSTEM') {
+                  return (
+                    <div key={msg.id} className="flex justify-center px-1 py-0.5">
+                      <span className="rounded-xl border border-amber-400/30 bg-[#13162b]/90 px-3 py-1.5 text-center text-[11px] leading-snug text-amber-100 shadow-sm">
+                        {msg.text}
+                      </span>
+                    </div>
+                  );
+                }
+
+                const isMe = Boolean(msg.senderId && msg.senderId === myPlayerId);
+                const timeLabel = formatTime(msg.timestamp);
+
+                let bubbleClasses =
+                  'border-violet-500/25 bg-[#13162b]/90 text-[#f1f5f9]';
+                let badgeVariant: 'gold' | 'crimson' | 'amethyst' | 'slate' = isMe
+                  ? 'gold'
+                  : 'amethyst';
+
+                if (msg.channel === 'WEREWOLF') {
+                  bubbleClasses = isMe
+                    ? 'border-rose-400/55 bg-rose-900/60 text-rose-50'
+                    : 'border-rose-500/35 bg-rose-950/75 text-rose-100';
+                  badgeVariant = 'crimson';
+                } else if (msg.channel === 'GHOST') {
+                  bubbleClasses = isMe
+                    ? 'border-violet-400/50 bg-violet-900/55 text-violet-50'
+                    : 'border-violet-400/30 bg-violet-950/60 text-violet-100';
+                  badgeVariant = 'amethyst';
+                } else if (isMe) {
+                  bubbleClasses =
+                    'border-amber-400/45 bg-amber-500/15 text-amber-50';
+                }
+
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
+                  >
+                    <div
+                      className={`mb-1 flex items-center gap-1.5 px-0.5 text-[10px] ${
+                        isMe ? 'flex-row-reverse' : 'flex-row'
+                      }`}
+                    >
+                      <MysticBadge variant={badgeVariant} size="xs">
+                        {isMe ? 'Bạn' : msg.senderName || 'Ẩn danh'}
+                      </MysticBadge>
+                      {timeLabel && (
+                        <span className="font-mono-code text-[10px] text-[#94a3b8]">
+                          {timeLabel}
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className={`max-w-[86%] break-words rounded-2xl border px-3 py-2 text-xs leading-relaxed shadow-sm ${
+                        isMe ? 'rounded-tr-sm' : 'rounded-tl-sm'
+                      } ${bubbleClasses}`}
+                    >
+                      {msg.text}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+            <div ref={messagesEndRef} />
+          </div>
         </div>
-      </div>
-    </div>
+      </MysticDrawer>
+    </>
   );
-};
+});
 
 export default ChatPanel;

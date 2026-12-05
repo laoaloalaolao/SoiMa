@@ -9,8 +9,8 @@ let sharedToonGradient: THREE.DataTexture | null = null;
 export function getToonGradientMap(): THREE.DataTexture {
   if (sharedToonGradient) return sharedToonGradient;
   const data = new Uint8Array([
-    118, 118, 118, 255, // Crisp anime shadow band
-    202, 202, 202, 255, // Clean midtone band
+    128, 128, 128, 255, // Crisp anime shadow band
+    198, 198, 198, 255, // Clean midtone band
     255, 255, 255, 255, // Luminous highlight band
   ]);
   const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
@@ -29,8 +29,8 @@ export function getToonGradientMap(): THREE.DataTexture {
 export function applyFresnelRim<T extends THREE.MeshToonMaterial | THREE.MeshStandardMaterial>(
   material: T,
   rimColorHex: string,
-  rimStrength = 0.24,
-  rimPower = 2.6
+  rimStrength = 0.2,
+  rimPower = 3.2
 ): T {
   const rimCol = new THREE.Color(rimColorHex);
   const key = `fresnel_rim_${rimColorHex}_${rimStrength.toFixed(2)}_${rimPower.toFixed(1)}`;
@@ -78,7 +78,7 @@ export function createAnimeToonMat(opts: AnimeToonMatOpts): THREE.MeshToonMateri
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
   });
-  return applyFresnelRim(mat, opts.rimColor ?? '#fff1f2', opts.rimStrength ?? 0.22, 2.5);
+  return applyFresnelRim(mat, opts.rimColor ?? '#fff1f2', opts.rimStrength ?? 0.2, 3.2);
 }
 
 export interface HeroicPbrMatOpts {
@@ -105,7 +105,7 @@ export function createHeroicPbrMat(opts: HeroicPbrMatOpts): THREE.MeshStandardMa
     emissiveIntensity: opts.emissiveIntensity ?? 0,
     side: opts.side ?? THREE.FrontSide,
   });
-  return applyFresnelRim(mat, opts.rimColor ?? '#bae6fd', opts.rimStrength ?? 0.3, 2.7);
+  return applyFresnelRim(mat, opts.rimColor ?? '#bae6fd', opts.rimStrength ?? 0.22, 3.2);
 }
 
 export function createInkOutlineMat(color = '#140c18'): THREE.MeshBasicMaterial {

@@ -3,16 +3,102 @@
 @tailwind utilities;
 
 :root {
-  --campfire-canvas: #070a14;
-  --campfire-surface: rgba(15, 23, 42, 0.84);
-  --campfire-border: rgba(148, 163, 184, 0.18);
-  --campfire-text: #f8fafc;
-  --campfire-text-muted: #cbd5e1;
-  --campfire-amber: #f59e0b;
-  --campfire-crimson: #ef4444;
-  --campfire-moonlight: #818cf8;
+  /* Nguyệt Thực Huyền Bí (Mystical Eclipse) Design System */
+  --bg-void: #060711;
+  --bg-surface: #0c0e1d;
+  --bg-elevated: #13162b;
+
+  --accent-amethyst: #8b5cf6;
+  --accent-amethyst-light: #a78bfa;
+  --accent-gold: #f59e0b;
+  --accent-gold-light: #fbbf24;
+  --accent-crimson: #e11d48;
+  --accent-emerald: #10b981;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --mystic-glass-bg: rgba(12, 14, 29, 0.78);
+  --mystic-glass-strong-bg: rgba(12, 14, 29, 0.92);
+  --mystic-border: rgba(139, 92, 246, 0.24);
+  --mystic-border-strong: rgba(167, 139, 250, 0.34);
+  --mystic-border-gold: rgba(245, 158, 11, 0.38);
+
+  /* Backward-compatible legacy campfire aliases */
+  --campfire-canvas: var(--bg-void);
+  --campfire-surface: var(--mystic-glass-bg);
+  --campfire-border: var(--mystic-border);
+  --campfire-text: var(--text-primary);
+  --campfire-text-muted: var(--text-secondary);
+  --campfire-amber: var(--accent-gold);
+  --campfire-crimson: var(--accent-crimson);
+  --campfire-moonlight: var(--accent-amethyst-light);
+
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* GPU-only keyframes (transform + opacity strictly; never animate blur/layout) */
+@keyframes mysticFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes mysticScaleIn {
+  from {
+    opacity: 0;
+    transform: scale3d(0.96, 0.96, 1);
+  }
+  to {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes mysticPulseOpacity {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes mysticFoilBorderPulse {
+  0%,
+  100% {
+    opacity: 0.52;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+@keyframes zaWarudoRipplePulse {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.06, 0.06, 1);
+  }
+  38% {
+    opacity: 0.92;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.18, 1.18, 1);
+  }
+  72% {
+    opacity: 0.55;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.75, 1.75, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(2.2, 2.2, 1);
+  }
 }
 
 @layer utilities {
@@ -29,11 +115,192 @@
   .rotate-y-180 {
     transform: rotateY(180deg);
   }
+
+  /* Typography helpers */
+  .font-mystic {
+    font-family: 'Playfair Display', 'Be Vietnam Pro', Georgia, serif;
+    letter-spacing: 0.015em;
+  }
+  .font-mono-code {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  /* Performance-guarded translucent glass surfaces (capped at blur(12px) over WebGL) */
+  .mystic-glass {
+    background-color: var(--mystic-glass-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--mystic-border);
+  }
+  .mystic-glass-strong {
+    background-color: var(--mystic-glass-strong-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--mystic-border-strong);
+  }
+  .mystic-border-glow {
+    border: 1px solid rgba(139, 92, 246, 0.38);
+    box-shadow:
+      0 0 0 1px rgba(245, 158, 11, 0.14),
+      0 12px 32px -12px rgba(6, 7, 17, 0.9),
+      0 0 24px -8px rgba(139, 92, 246, 0.36);
+  }
+  .mystic-border-gold-glow {
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    box-shadow:
+      0 0 0 1px rgba(251, 191, 36, 0.16),
+      0 12px 32px -12px rgba(6, 7, 17, 0.9),
+      0 0 24px -8px rgba(245, 158, 11, 0.32);
+  }
+  .mystic-bg-eclipse {
+    background-color: var(--bg-void);
+    background-image:
+      radial-gradient(ellipse 65% 45% at 50% 0%, rgba(139, 92, 246, 0.16), transparent 65%),
+      radial-gradient(ellipse 45% 35% at 85% 90%, rgba(245, 158, 11, 0.1), transparent 60%),
+      radial-gradient(ellipse 40% 35% at 15% 85%, rgba(225, 29, 72, 0.08), transparent 60%);
+  }
+
+  /* Legacy alias capped at blur(12px) */
   .campfire-glass {
     background-color: var(--campfire-surface);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
+
+  /* GPU-only entrance/pulse animations */
+  .animate-mystic-fade-in {
+    animation: mysticFadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-mystic-scale-in {
+    animation: mysticScaleIn 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .animate-mystic-pulse {
+    animation: mysticPulseOpacity 2.2s ease-in-out infinite;
+  }
+
+  /* ==========================================================================
+   * Huyết Nguyệt Ma Pháp — AAA Dark Fantasy Anime RPG GPU-Only Utilities
+   * Strictly transform + opacity animations; glass blur capped at blur(12px).
+   * ========================================================================== */
+
+  .mystic-card-foil {
+    border: 1px solid rgba(245, 158, 11, 0.32);
+    box-shadow:
+      0 0 0 1px rgba(139, 92, 246, 0.2),
+      0 16px 38px -14px rgba(6, 7, 17, 0.92),
+      0 0 28px -10px rgba(139, 92, 246, 0.38),
+      0 0 20px -10px rgba(245, 158, 11, 0.26),
+      inset 0 1px 0 0 rgba(251, 191, 36, 0.22);
+  }
+
+  .mystic-card-foil::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      128deg,
+      rgba(251, 191, 36, 0.58) 0%,
+      rgba(167, 139, 250, 0.48) 38%,
+      rgba(225, 29, 72, 0.36) 70%,
+      rgba(251, 191, 36, 0.52) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0.72;
+    will-change: opacity;
+    animation: mysticFoilBorderPulse 3.8s ease-in-out infinite;
+  }
+
+  .mystic-btn-sheen {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+
+  .mystic-btn-sheen::after {
+    content: '';
+    position: absolute;
+    top: -25%;
+    bottom: -25%;
+    left: -35%;
+    width: 38%;
+    pointer-events: none;
+    z-index: 1;
+    background: linear-gradient(
+      105deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.08) 28%,
+      rgba(255, 251, 235, 0.44) 50%,
+      rgba(196, 181, 253, 0.16) 72%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    transform: translate3d(-160%, 0, 0) skewX(-22deg);
+    opacity: 0;
+    will-change: transform, opacity;
+    transition:
+      transform 540ms cubic-bezier(0.16, 1, 0.3, 1),
+      opacity 220ms ease-out;
+  }
+
+  .mystic-btn-sheen:hover:not(:disabled)::after,
+  .mystic-btn-sheen:focus-visible:not(:disabled)::after {
+    transform: translate3d(420%, 0, 0) skewX(-22deg);
+    opacity: 1;
+  }
+
+  .za-warudo-ripple {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 110vmax;
+    height: 110vmax;
+    border-radius: 9999px;
+    pointer-events: none;
+    mix-blend-mode: difference;
+    background: radial-gradient(
+      circle,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(237, 233, 254, 0.72) 44%,
+      rgba(168, 85, 247, 0.96) 56%,
+      rgba(251, 191, 36, 0.85) 63%,
+      rgba(34, 211, 238, 0.45) 68%,
+      rgba(0, 0, 0, 0) 74%
+    );
+    will-change: transform, opacity;
+    animation: zaWarudoRipplePulse 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .anime-speedlines {
+    background-image:
+      repeating-linear-gradient(
+        -16deg,
+        rgba(255, 255, 255, 0) 0px,
+        rgba(255, 255, 255, 0) 8px,
+        rgba(255, 255, 255, 0.085) 8px,
+        rgba(255, 255, 255, 0.085) 9.5px,
+        rgba(255, 255, 255, 0) 9.5px,
+        rgba(255, 255, 255, 0) 21px,
+        rgba(251, 191, 36, 0.095) 21px,
+        rgba(251, 191, 36, 0.095) 22.5px,
+        rgba(255, 255, 255, 0) 22.5px,
+        rgba(255, 255, 255, 0) 37px,
+        rgba(167, 139, 250, 0.08) 37px,
+        rgba(167, 139, 250, 0.08) 39px
+      ),
+      linear-gradient(
+        102deg,
+        rgba(6, 7, 17, 0.95) 0%,
+        rgba(19, 22, 43, 0.9) 46%,
+        rgba(12, 14, 29, 0.94) 100%
+      );
+  }
+
   .pb-safe {
     padding-bottom: max(0.75rem, var(--safe-bottom));
   }
@@ -43,39 +310,65 @@
 }
 
 html,
+body {
+  overflow-x: hidden;
+}
+
+html,
 body,
 #root {
   width: 100%;
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: var(--campfire-canvas);
-  color: var(--campfire-text);
-  font-family: 'Be Vietnam Pro', 'Noto Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-void);
+  color: var(--text-primary);
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
 }
 
 *:focus-visible {
-  outline: 2px solid #fbbf24;
+  outline: 2px solid var(--accent-gold-light);
   outline-offset: 2px;
 }
 
-/* Custom sleek dark scrollbar */
+/* Smooth custom scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 92, 246, 0.36) rgba(12, 14, 29, 0.45);
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.4);
+  background: rgba(12, 14, 29, 0.45);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(139, 92, 246, 0.36);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.6);
+  background: rgba(167, 139, 250, 0.62);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .za-warudo-ripple {
+    animation: none !important;
+    opacity: 0 !important;
+    display: none !important;
+  }
+
+  .mystic-card-foil::before {
+    animation: none !important;
+    opacity: 0.72 !important;
+  }
+
+  .mystic-btn-sheen::after {
+    transition: none !important;
+    display: none !important;
+  }
+
   *,
   *::before,
   *::after {

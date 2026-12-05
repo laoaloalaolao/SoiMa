@@ -431,7 +431,7 @@ export const AURA_EMOTES: AuraEmoteId[] = [
   'kurumi_form_shift',
   'rimuru_form_shift',
   'nezuko_form_shift',
-  // Character-exclusive emotes (14)
+  // Character-exclusive emotes (15 female/anime)
   'kurumi_zafkiel_time',
   'rimuru_predator_bounce',
   'nezuko_bakketsu_bloom',
@@ -447,6 +447,15 @@ export const AURA_EMOTES: AuraEmoteId[] = [
   'asuna_starburst_flash',
   'hu_tao_spirit_march',
   'astolfo_bunny_hop',
+  // Character-exclusive emotes (8 male aura-farming)
+  'jotaro_star_platinum',
+  'gojo_infinite_void',
+  'sjw_arise_shadow',
+  'piccolo_special_beam',
+  'uchiha_susanoo',
+  'gohan_beast_cannon',
+  'batman_dark_knight',
+  'aizen_kurohitsugi',
 ];
 
 export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkinId>> = {
@@ -454,7 +463,7 @@ export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkin
   kurumi_form_shift: 'kurumi_tokisaki',
   rimuru_form_shift: 'rimuru_tempest',
   nezuko_form_shift: 'nezuko_kamado',
-  // Character-exclusive emotes (14)
+  // Character-exclusive emotes (15 female/anime)
   kurumi_zafkiel_time: 'kurumi_tokisaki',
   rimuru_predator_bounce: 'rimuru_tempest',
   nezuko_bakketsu_bloom: 'nezuko_kamado',
@@ -470,6 +479,15 @@ export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkin
   asuna_starburst_flash: 'asuna_yuuki',
   hu_tao_spirit_march: 'hu_tao',
   astolfo_bunny_hop: 'astolfo',
+  // Character-exclusive emotes (8 male aura-farming)
+  jotaro_star_platinum: 'jotaro',
+  gojo_infinite_void: 'gojo',
+  sjw_arise_shadow: 'sung_jin_woo',
+  piccolo_special_beam: 'piccolo',
+  uchiha_susanoo: 'uchiha',
+  gohan_beast_cannon: 'gohan',
+  batman_dark_knight: 'batman',
+  aizen_kurohitsugi: 'aizen',
 };
 
 export const FORM_TOGGLE_EMOTE_TO_SKIN: Partial<Record<AuraEmoteId, CharacterSkinId>> = {

@@ -35,16 +35,22 @@ export const PhaseTimer: React.FC<PhaseTimerProps> = React.memo(
     if (variant === 'card') {
       return (
         <div
-          className={`px-4 py-2 rounded-full border shadow-lg transition-colors ${
+          className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 backdrop-blur-md shadow-[0_8px_24px_-10px_rgba(6,7,17,0.9)] transition-colors ${
             isUrgent
-              ? 'border-red-500/70 bg-red-950/80 text-red-100 animate-pulse motion-reduce:animate-none'
-              : 'border-slate-700/70 bg-slate-900/85 text-slate-200'
+              ? 'border-rose-500/70 bg-rose-950/85 text-rose-100 animate-mystic-pulse motion-reduce:animate-none'
+              : 'border-violet-500/35 bg-[#0c0e1d]/90 text-[#f1f5f9]'
           }`}
           aria-live="off"
         >
-          <p className="text-sm font-medium tracking-wide">
+          <Clock
+            className={`h-3.5 w-3.5 shrink-0 ${
+              isUrgent ? 'text-rose-400' : 'text-amber-400'
+            }`}
+            aria-hidden="true"
+          />
+          <p className="text-xs sm:text-sm font-medium tracking-wide">
             Bắt đầu đêm đầu tiên sau{' '}
-            <span className="font-mono font-bold text-amber-400 tabular-nums">
+            <span className="font-mono-code font-bold text-amber-300 tabular-nums">
               {remainingSec}s
             </span>
             ...
@@ -56,20 +62,22 @@ export const PhaseTimer: React.FC<PhaseTimerProps> = React.memo(
     if (variant === 'compact') {
       return (
         <div
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold shadow-md backdrop-blur-xl transition-colors ${
+          className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-bold backdrop-blur-md transition-colors ${
             isUrgent
-              ? 'border-red-500/80 bg-red-950/85 text-red-100 animate-pulse motion-reduce:animate-none'
-              : 'border-white/15 bg-slate-950/80 text-slate-100'
+              ? 'border-rose-500/75 bg-rose-950/85 text-rose-100 shadow-[0_0_16px_-4px_rgba(225,29,72,0.55)] animate-mystic-pulse motion-reduce:animate-none'
+              : isNight
+                ? 'border-violet-400/35 bg-[#0c0e1d]/85 text-[#f1f5f9]'
+                : 'border-amber-400/35 bg-[#0c0e1d]/85 text-[#f1f5f9]'
           }`}
           aria-label={`Còn ${remainingSec} giây`}
         >
           <Clock
             className={`h-3.5 w-3.5 shrink-0 ${
-              isUrgent ? 'text-red-400' : isNight ? 'text-indigo-300' : 'text-amber-400'
+              isUrgent ? 'text-rose-400' : isNight ? 'text-violet-300' : 'text-amber-400'
             }`}
             aria-hidden="true"
           />
-          <span className="font-mono tabular-nums tracking-wider">
+          <span className="font-mono-code tabular-nums tracking-wider">
             {formatCountdown(remainingSec)}
           </span>
         </div>
@@ -78,32 +86,34 @@ export const PhaseTimer: React.FC<PhaseTimerProps> = React.memo(
 
     return (
       <div
-        className={`pointer-events-auto flex min-w-[180px] flex-col gap-1.5 rounded-2xl border px-4 py-2 shadow-xl backdrop-blur-xl transition-colors ${
+        className={`pointer-events-auto inline-flex min-w-[116px] sm:min-w-[132px] flex-col gap-1 rounded-xl border px-3 py-1.5 backdrop-blur-md transition-colors ${
           isUrgent
-            ? 'animate-pulse motion-reduce:animate-none border-red-500/80 bg-red-950/85 text-red-100 shadow-red-600/30'
-            : 'border-white/15 bg-slate-950/80 text-slate-100'
+            ? 'border-rose-500/80 bg-rose-950/85 text-rose-100 shadow-[0_0_20px_-6px_rgba(225,29,72,0.6)] animate-mystic-pulse motion-reduce:animate-none'
+            : isNight
+              ? 'border-violet-400/35 bg-[#13162b]/85 text-[#f1f5f9]'
+              : 'border-amber-400/35 bg-[#13162b]/85 text-[#f1f5f9]'
         }`}
         aria-label={`Thời gian còn lại ${remainingSec} giây`}
       >
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex items-center justify-center gap-1.5">
           <Clock
-            className={`h-4 w-4 shrink-0 ${
-              isUrgent ? 'text-red-400' : isNight ? 'text-indigo-300' : 'text-amber-400'
+            className={`h-3.5 w-3.5 shrink-0 ${
+              isUrgent ? 'text-rose-400' : isNight ? 'text-violet-300' : 'text-amber-400'
             }`}
             aria-hidden="true"
           />
-          <span className="font-mono text-lg font-extrabold tracking-wider tabular-nums">
+          <span className="font-mono-code text-sm sm:text-base font-bold tracking-wider tabular-nums leading-none">
             {formatCountdown(remainingSec)}
           </span>
         </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+        <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
           <div
-            className={`h-full rounded-full transition-all duration-200 ${
+            className={`h-full rounded-full transition-[width] duration-200 ease-linear ${
               isUrgent
-                ? 'bg-gradient-to-r from-red-500 to-orange-400'
+                ? 'bg-gradient-to-r from-rose-500 to-amber-400'
                 : isNight
-                  ? 'bg-gradient-to-r from-indigo-500 to-sky-400'
-                  : 'bg-gradient-to-r from-amber-500 to-yellow-400'
+                  ? 'bg-gradient-to-r from-violet-500 to-purple-300'
+                  : 'bg-gradient-to-r from-amber-500 to-yellow-300'
             }`}
             style={{ width: `${progressPct}%` }}
           />

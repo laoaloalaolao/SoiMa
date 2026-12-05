@@ -1,5 +1,7 @@
 import type { AuraEmoteId, EmoteMusicTrackId } from '../types/game';
-import { soundService } from './soundService';
+
+export const EMOTE_MUSIC_VOLUME_STORAGE_KEY = 'ms3d_emote_music_volume_v1';
+export const DEFAULT_EMOTE_MUSIC_VOLUME = 0.7;
 
 export interface EmoteMusicSnapshot {
   activeEmoteId: AuraEmoteId;
@@ -14,7 +16,9 @@ export interface EmoteMusicServiceApi {
   unlock(): Promise<void>;
   playForEmote(emoteId: AuraEmoteId): Promise<void>;
   stop(): void;
+  getVolume(): number;
   setVolume(v: number): void;
+  onVolumeChange(listener: (v: number) => void): () => void;
   setDucked(ducked: boolean): void;
   dispose(): void;
 }
@@ -26,6 +30,12 @@ const DUCK_MULTIPLIER = 0.35;
 const SCHEDULER_INTERVAL_MS = 50;
 const LOOKAHEAD_SEC = 0.15;
 const TOTAL_LOOP_STEPS = 64; // 4 bars * 16th notes
+
+export const ORIGINAL_AUDIO_URLS: Partial<Record<EmoteMusicTrackId, string>> = {
+  swagness: '/audio/swagness.m4a',
+  heartburn_slowed: '/audio/heartburn_slowed.m4a',
+  tsundere_beat: '/audio/tsundere_beat.m4a',
+};
 
 const SWAGNESS_BPM = 128;
 const SWAGNESS_STEP_SEC = 60 / SWAGNESS_BPM / 4;
@@ -451,6 +461,176 @@ export const SYNTH_PRESETS: Record<PresetTrackId, SynthPreset> = {
     wetMix: 0.28,
     delaySec: 0.15,
   },
+
+  // 8 Male Aura-Farming Character-Exclusive Music Loops
+  jotaro_stardust_theme: {
+    mode: 'loop',
+    bpm: 126,
+    drumPattern: 'four_floor',
+    timbre: 'brass',
+    bassRoots: [41.2, 49.0, 55.0, 61.74], // E1, G1, A1, B1
+    chords: [
+      [164.81, 196.0, 246.94],  // Em
+      [196.0, 246.94, 293.66],  // G
+      [220.0, 261.63, 329.63],  // Am
+      [246.94, 311.13, 369.99], // B
+    ],
+    leadSteps: {
+      0: 329.63, 3: 392.0, 6: 493.88, 10: 440.0, 14: 392.0,
+      16: 392.0, 19: 493.88, 22: 587.33, 26: 523.25, 30: 493.88,
+      32: 440.0, 35: 523.25, 38: 659.25, 42: 587.33, 46: 523.25,
+      48: 493.88, 51: 622.25, 54: 739.99, 58: 659.25, 62: 587.33,
+    },
+    wetMix: 0.3,
+    delaySec: 0.238,
+  },
+  gojo_hollow_void: {
+    mode: 'loop',
+    bpm: 134,
+    drumPattern: 'trap',
+    timbre: 'sub_pulse',
+    bassRoots: [69.3, 55.0, 61.74, 51.91], // C#2, A1, B1, G#1
+    chords: [
+      [277.18, 329.63, 415.3],  // C#m
+      [220.0, 277.18, 329.63],  // A
+      [246.94, 311.13, 369.99], // B
+      [207.65, 246.94, 311.13], // G#m
+    ],
+    leadSteps: {
+      0: 554.37, 4: 830.61, 8: 659.25, 12: 987.77,
+      16: 440.0, 20: 659.25, 24: 880.0, 28: 830.61,
+      32: 493.88, 36: 739.99, 40: 987.77, 44: 830.61,
+      48: 415.3, 52: 622.25, 56: 830.61, 60: 1108.73,
+    },
+    wetMix: 0.45,
+    delaySec: 0.224,
+  },
+  sjw_shadow_arise: {
+    mode: 'loop',
+    bpm: 130,
+    drumPattern: 'trap',
+    timbre: 'brass',
+    bassRoots: [43.65, 58.27, 51.91, 49.0], // F1, Bb1, Ab1, G1
+    chords: [
+      [174.61, 207.65, 261.63], // Fm
+      [233.08, 277.18, 349.23], // Bbm
+      [207.65, 261.63, 311.13], // Ab
+      [196.0, 246.94, 293.66],  // G
+    ],
+    leadSteps: {
+      0: 349.23, 6: 415.3, 12: 523.25,
+      16: 466.16, 22: 554.37, 28: 698.46,
+      32: 415.3, 38: 523.25, 44: 622.25,
+      48: 392.0, 54: 493.88, 60: 587.33, 62: 523.25,
+    },
+    wetMix: 0.44,
+    delaySec: 0.231,
+  },
+  piccolo_namek_theme: {
+    mode: 'loop',
+    bpm: 138,
+    drumPattern: 'taiko',
+    timbre: 'electro',
+    bassRoots: [55.0, 65.41, 73.42, 49.0], // A1, C2, D2, G1
+    chords: [
+      [220.0, 261.63, 329.63], // Am
+      [261.63, 329.63, 392.0], // C
+      [293.66, 349.23, 440.0], // Dm
+      [196.0, 246.94, 293.66], // G
+    ],
+    leadSteps: {
+      0: 440.0, 2: 523.25, 4: 659.25, 8: 587.33, 12: 523.25,
+      16: 523.25, 18: 659.25, 20: 783.99, 24: 659.25, 28: 587.33,
+      32: 587.33, 34: 698.46, 36: 880.0, 40: 783.99, 44: 698.46,
+      48: 392.0, 50: 493.88, 52: 587.33, 56: 783.99, 60: 659.25,
+    },
+    wetMix: 0.3,
+    delaySec: 0.217,
+  },
+  uchiha_susanoo_theme: {
+    mode: 'loop',
+    bpm: 140,
+    drumPattern: 'taiko',
+    timbre: 'koto',
+    bassRoots: [41.2, 65.41, 55.0, 61.74], // E1, C2, A1, B1
+    chords: [
+      [164.81, 196.0, 246.94],  // Em
+      [261.63, 329.63, 392.0],  // C
+      [220.0, 261.63, 329.63],  // Am
+      [246.94, 311.13, 369.99], // B
+    ],
+    leadSteps: {
+      0: 659.25, 2: 739.99, 4: 783.99, 6: 987.77, 10: 783.99, 14: 659.25,
+      16: 523.25, 18: 659.25, 20: 783.99, 24: 1046.5, 28: 783.99,
+      32: 440.0, 34: 523.25, 36: 659.25, 40: 880.0, 44: 783.99,
+      48: 622.25, 50: 739.99, 52: 987.77, 56: 880.0, 60: 739.99, 62: 659.25,
+    },
+    wetMix: 0.34,
+    delaySec: 0.214,
+  },
+  gohan_beast_surge: {
+    mode: 'loop',
+    bpm: 152,
+    drumPattern: 'four_floor',
+    timbre: 'electro',
+    bassRoots: [49.0, 58.27, 65.41, 73.42], // G1, Bb1, C2, D2
+    chords: [
+      [196.0, 233.08, 293.66], // Gm
+      [233.08, 293.66, 349.23], // Bb
+      [261.63, 311.13, 392.0],  // Cm
+      [293.66, 369.99, 440.0],  // D
+    ],
+    leadSteps: {
+      0: 783.99, 2: 932.33, 4: 1174.66, 6: 932.33, 8: 783.99, 12: 698.46,
+      16: 932.33, 18: 1174.66, 20: 1396.91, 24: 1174.66, 28: 932.33,
+      32: 1046.5, 34: 1244.51, 36: 1567.98, 40: 1244.51, 44: 1046.5,
+      48: 1174.66, 50: 1479.98, 52: 1760.0, 56: 1479.98, 60: 1174.66,
+    },
+    wetMix: 0.28,
+    delaySec: 0.197,
+  },
+  batman_gotham_theme: {
+    mode: 'loop',
+    bpm: 104,
+    drumPattern: 'minimal',
+    timbre: 'brass',
+    bassRoots: [65.41, 51.91, 49.0, 61.74], // C2, Ab1, G1, B1
+    chords: [
+      [130.81, 155.56, 196.0], // Cm
+      [207.65, 261.63, 311.13], // Ab
+      [196.0, 233.08, 293.66],  // Gm
+      [196.0, 246.94, 293.66],  // G
+    ],
+    leadSteps: {
+      0: 261.63, 4: 311.13, 8: 392.0, 12: 349.23,
+      16: 207.65, 20: 261.63, 24: 311.13, 28: 293.66,
+      32: 196.0, 36: 233.08, 40: 293.66, 44: 261.63,
+      48: 246.94, 52: 293.66, 56: 392.0, 60: 311.13,
+    },
+    wetMix: 0.42,
+    delaySec: 0.288,
+  },
+  aizen_treachery_theme: {
+    mode: 'loop',
+    bpm: 120,
+    drumPattern: 'waltz',
+    timbre: 'clock',
+    bassRoots: [73.42, 58.27, 65.41, 55.0], // D2, Bb1, C2, A1
+    chords: [
+      [293.66, 349.23, 440.0],  // Dm
+      [233.08, 293.66, 349.23], // Bb
+      [261.63, 329.63, 392.0],  // C
+      [220.0, 277.18, 329.63],  // A
+    ],
+    leadSteps: {
+      0: 587.33, 4: 698.46, 8: 880.0, 12: 698.46,
+      16: 466.16, 20: 587.33, 24: 698.46, 28: 587.33,
+      32: 523.25, 36: 659.25, 40: 783.99, 44: 659.25,
+      48: 440.0, 52: 554.37, 56: 659.25, 60: 880.0,
+    },
+    wetMix: 0.4,
+    delaySec: 0.25,
+  },
 };
 
 function isLegacyTrackId(
@@ -619,8 +799,31 @@ const TSUNDERE_LEAD_STEPS: Record<number, number> = {
 };
 
 function clampVolume(value: number): number {
-  if (!Number.isFinite(value)) return 0.65;
+  if (!Number.isFinite(value)) return DEFAULT_EMOTE_MUSIC_VOLUME;
   return Math.min(1, Math.max(0, value));
+}
+
+function readStoredEmoteVolume(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) {
+      return DEFAULT_EMOTE_MUSIC_VOLUME;
+    }
+    const raw = window.localStorage.getItem(EMOTE_MUSIC_VOLUME_STORAGE_KEY);
+    if (raw === null) return DEFAULT_EMOTE_MUSIC_VOLUME;
+    const parsed = Number.parseFloat(raw);
+    return Number.isFinite(parsed) ? clampVolume(parsed) : DEFAULT_EMOTE_MUSIC_VOLUME;
+  } catch {
+    return DEFAULT_EMOTE_MUSIC_VOLUME;
+  }
+}
+
+function persistStoredEmoteVolume(volume: number): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(EMOTE_MUSIC_VOLUME_STORAGE_KEY, volume.toFixed(3));
+  } catch {
+    // Ignore storage access errors
+  }
 }
 
 function getAudioContextConstructor(): typeof AudioContext | null {
@@ -680,6 +883,23 @@ export function mapEmoteToTrack(emoteId: AuraEmoteId): EmoteMusicTrackId | null 
       return 'hu_tao_ghost_jig';
     case 'astolfo_bunny_hop':
       return 'astolfo_bunny_beat';
+    // 8 Male Aura-Farming Loops
+    case 'jotaro_star_platinum':
+      return 'jotaro_stardust_theme';
+    case 'gojo_infinite_void':
+      return 'gojo_hollow_void';
+    case 'sjw_arise_shadow':
+      return 'sjw_shadow_arise';
+    case 'piccolo_special_beam':
+      return 'piccolo_namek_theme';
+    case 'uchiha_susanoo':
+      return 'uchiha_susanoo_theme';
+    case 'gohan_beast_cannon':
+      return 'gohan_beast_surge';
+    case 'batman_dark_knight':
+      return 'batman_gotham_theme';
+    case 'aizen_kurohitsugi':
+      return 'aizen_treachery_theme';
     case 'none':
     default:
       return null;
@@ -700,7 +920,7 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
   private activeTrackId: EmoteMusicTrackId | null = null;
   private isPlaying = false;
   private ducked = false;
-  private volume: number = clampVolume(soundService.getVolume());
+  private volume: number = readStoredEmoteVolume();
 
   private sessionId = 0;
   private schedulerTimer: number | null = null;
@@ -712,33 +932,51 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
   private trackNodes: AudioNode[] = [];
   private trackBus: TrackOutputBus | null = null;
 
+  private audioCache: Map<EmoteMusicTrackId, HTMLAudioElement> = new Map();
+  private activeHtmlAudio: HTMLAudioElement | null = null;
+
   private listeners: Set<EmoteMusicSnapshotListener> = new Set();
-  private unsubscribeVolume: (() => void) | null = null;
-
-  constructor() {
-    this.ensureVolumeSubscription();
-  }
-
-  private ensureVolumeSubscription(): void {
-    if (this.unsubscribeVolume) return;
-    this.volume = clampVolume(soundService.getVolume());
-    this.unsubscribeVolume = soundService.onVolumeChange((nextVol) => {
-      this.setVolume(nextVol);
-    });
-  }
+  private volumeListeners: Set<(volume: number) => void> = new Set();
 
   private computeTargetGain(): number {
     return MUSIC_BASE_GAIN * this.volume * (this.ducked ? DUCK_MULTIPLIER : 1);
   }
 
+  private computeHtmlAudioVolume(): number {
+    return Math.min(
+      1,
+      Math.max(0, this.volume * (this.ducked ? DUCK_MULTIPLIER : 1) * 0.72)
+    );
+  }
+
+  private applyHtmlAudioVolume(): void {
+    const targetVol = this.computeHtmlAudioVolume();
+    if (this.activeHtmlAudio) {
+      try {
+        this.activeHtmlAudio.volume = targetVol;
+      } catch {
+        // Ignore volume errors on detached media elements
+      }
+    }
+    this.audioCache.forEach((audio) => {
+      try {
+        audio.volume = targetVol;
+      } catch {
+        // Ignore volume errors on cached media elements
+      }
+    });
+  }
+
   private applyGain(immediate = false): void {
+    this.applyHtmlAudioVolume();
     if (!this.ctx || !this.musicGain) return;
     const target = this.computeTargetGain();
     try {
-      if (immediate) {
+      if (immediate || this.ctx.state !== 'running') {
         this.musicGain.gain.setValueAtTime(target, this.ctx.currentTime);
+        this.musicGain.gain.value = target;
       } else {
-        this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.04);
+        this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.03);
       }
     } catch {
       this.musicGain.gain.value = target;
@@ -919,6 +1157,15 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
 
   private clearActiveAudio(): void {
     this.sessionId += 1;
+    if (this.activeHtmlAudio) {
+      try {
+        this.activeHtmlAudio.pause();
+        this.activeHtmlAudio.currentTime = 0;
+      } catch {
+        // Ignore HTMLAudio teardown errors
+      }
+      this.activeHtmlAudio = null;
+    }
     if (this.schedulerTimer !== null) {
       if (typeof window !== 'undefined') {
         window.clearInterval(this.schedulerTimer);
@@ -996,7 +1243,6 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
   }
 
   async unlock(): Promise<void> {
-    this.ensureVolumeSubscription();
     const ctx = this.ensureContext();
     if (!ctx) return;
     if (ctx.state === 'suspended') {
@@ -1009,7 +1255,6 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
   }
 
   async playForEmote(emoteId: AuraEmoteId): Promise<void> {
-    this.ensureVolumeSubscription();
     const trackId = mapEmoteToTrack(emoteId);
 
     // Single-track mutex: immediately tear down any active loop/nodes first
@@ -1036,6 +1281,48 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
 
     const preset = isLegacyTrackId(trackId) ? null : SYNTH_PRESETS[trackId];
     const activeSession = this.sessionId;
+
+    const originalUrl = ORIGINAL_AUDIO_URLS[trackId];
+    if (originalUrl && typeof Audio !== 'undefined') {
+      try {
+        let audio = this.audioCache.get(trackId);
+        if (!audio) {
+          audio = new Audio(originalUrl);
+          audio.preload = 'auto';
+          this.audioCache.set(trackId, audio);
+        }
+        audio.loop = true;
+        audio.currentTime = 0;
+        audio.volume = this.computeHtmlAudioVolume();
+        this.activeHtmlAudio = audio;
+
+        await audio.play();
+        if (activeSession !== this.sessionId) {
+          try {
+            audio.pause();
+            audio.currentTime = 0;
+          } catch {
+            // Ignore superseded playback stop error
+          }
+          return;
+        }
+        return;
+      } catch {
+        // Gracefully fall back to Web Audio synth if HTMLAudio play() is blocked or fails
+        if (this.activeHtmlAudio) {
+          try {
+            this.activeHtmlAudio.pause();
+            this.activeHtmlAudio.currentTime = 0;
+          } catch {
+            // Ignore cleanup error
+          }
+          this.activeHtmlAudio = null;
+        }
+        if (activeSession !== this.sessionId) {
+          return;
+        }
+      }
+    }
 
     if (preset?.mode === 'oneshot') {
       const setTimeoutFn =
@@ -1148,9 +1435,29 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
     }
   }
 
+  getVolume(): number {
+    return this.volume;
+  }
+
   setVolume(v: number): void {
-    this.volume = clampVolume(v);
+    const next = clampVolume(v);
+    this.volume = next;
+    persistStoredEmoteVolume(next);
     this.applyGain(false);
+    this.volumeListeners.forEach((listener) => {
+      try {
+        listener(next);
+      } catch {
+        // Isolate subscriber errors
+      }
+    });
+  }
+
+  onVolumeChange(listener: (v: number) => void): () => void {
+    this.volumeListeners.add(listener);
+    return () => {
+      this.volumeListeners.delete(listener);
+    };
   }
 
   setDucked(ducked: boolean): void {
@@ -1163,11 +1470,9 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
 
   dispose(): void {
     this.clearActiveAudio();
-    if (this.unsubscribeVolume) {
-      this.unsubscribeVolume();
-      this.unsubscribeVolume = null;
-    }
+    this.audioCache.clear();
     this.listeners.clear();
+    this.volumeListeners.clear();
     this.activeEmoteId = 'none';
     this.activeTrackId = null;
     this.isPlaying = false;
