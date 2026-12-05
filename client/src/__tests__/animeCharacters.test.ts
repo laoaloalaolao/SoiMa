@@ -159,31 +159,41 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
     }
   });
 
-  it('maps every non-none emote to a valid track in EMOTE_MUSIC_TRACKS and SYNTH_PRESETS', () => {
+  it('maps every emote to its verified real audio track (or null if omitted) with zero loop synth remakes', () => {
     assert.equal(mapEmoteToTrack('none'), null);
+    assert.equal(mapEmoteToTrack('astolfo_bunny_hop'), null);
+
+    // SYNTH_PRESETS must contain ONLY the 3 one-shot form-shift SFX cues (zero loop music remakes)
+    const synthEntries = Object.entries(SYNTH_PRESETS);
+    assert.equal(synthEntries.length, 3, `Expected only 3 oneshot form-shift SFX presets, got ${synthEntries.length}`);
+    for (const [trackId, preset] of synthEntries) {
+      assert.equal(preset.mode, 'oneshot', `Synthetic loop music remake forbidden for ${trackId}`);
+    }
 
     for (const opt of AURA_EMOTE_OPTIONS) {
-      if (opt.value === 'none') {
-        assert.equal(opt.trackId, null);
-        continue;
-      }
       const mapped = mapEmoteToTrack(opt.value);
-      assert.ok(mapped, `Expected non-null track for emote ${opt.value}`);
-      if (!mapped) throw new Error(`Expected non-null track for emote ${opt.value}`);
-      assert.equal(opt.trackId, mapped);
+      assert.equal(opt.trackId, mapped, `AURA_EMOTE_OPTIONS.trackId mismatch for ${opt.value}`);
+      if (!mapped) continue;
+
       assert.ok(
         EMOTE_MUSIC_TRACKS[mapped],
         `Missing EMOTE_MUSIC_TRACKS metadata for ${mapped}`,
       );
+      if (!(mapped in SYNTH_PRESETS)) {
+        assert.ok(
+          ORIGINAL_AUDIO_URLS[mapped],
+          `Non-oneshot track ${mapped} must be backed by a real file in ORIGINAL_AUDIO_URLS (no synth remake)`,
+        );
+      }
     }
 
-    for (const emoteId of [...NEW_LOOP_EMOTES, ...FORM_TOGGLE_EMOTES]) {
+    for (const emoteId of FORM_TOGGLE_EMOTES) {
       const trackId = mapEmoteToTrack(emoteId);
       assert.ok(trackId);
       if (!trackId) throw new Error(`Expected non-null track for ${emoteId}`);
       assert.ok(
         trackId in SYNTH_PRESETS,
-        `Missing SYNTH_PRESETS entry for ${trackId}`,
+        `Missing oneshot SYNTH_PRESETS entry for ${trackId}`,
       );
     }
   });
@@ -198,9 +208,16 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
       for (const emoteId of [...NEW_LOOP_EMOTES, ...FORM_TOGGLE_EMOTES]) {
         await emoteMusicService.playForEmote(emoteId);
         const snap = emoteMusicService.getSnapshot();
-        assert.equal(snap.activeEmoteId, emoteId);
-        assert.equal(snap.activeTrackId, mapEmoteToTrack(emoteId));
-        assert.equal(snap.isPlaying, true);
+        const expectedTrack = mapEmoteToTrack(emoteId);
+        if (expectedTrack === null) {
+          assert.equal(snap.activeEmoteId, 'none');
+          assert.equal(snap.activeTrackId, null);
+          assert.equal(snap.isPlaying, false);
+        } else {
+          assert.equal(snap.activeEmoteId, emoteId);
+          assert.equal(snap.activeTrackId, expectedTrack);
+          assert.equal(snap.isPlaying, true);
+        }
       }
 
       // Calling playForEmote('none') stops cleanly
@@ -225,15 +242,15 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
     }
   });
 
-  it('defines ORIGINAL_AUDIO_URLS for swagness, heartburn_slowed, and tsundere_beat with existing audio files', () => {
-    const requiredTracks = ['swagness', 'heartburn_slowed', 'tsundere_beat'] as const;
+  it('backs every entry in ORIGINAL_AUDIO_URLS (3 viral + 22 official OST themes) with valid non-empty audio files on disk', () => {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const publicDir = path.resolve(__dirname, '../../public');
+    const audioEntries = Object.entries(ORIGINAL_AUDIO_URLS).filter(
+      (pair): pair is [string, string] => Boolean(pair[1]),
+    );
+    assert.equal(audioEntries.length, 25, `Expected 25 real audio tracks (3 viral + 22 OST), got ${audioEntries.length}`);
 
-    for (const trackId of requiredTracks) {
-      const url = ORIGINAL_AUDIO_URLS[trackId];
-      assert.ok(url, `Missing ORIGINAL_AUDIO_URLS entry for ${trackId}`);
-      if (!url) throw new Error(`Missing ORIGINAL_AUDIO_URLS entry for ${trackId}`);
+    for (const [trackId, url] of audioEntries) {
       assert.ok(
         url.startsWith('/audio/'),
         `Expected ${trackId} URL to start with /audio/, got ${url}`,
@@ -244,11 +261,22 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
         fs.existsSync(filePath),
         `Expected original audio file to exist at ${filePath}`,
       );
-      const stat = fs.statSync(filePath);
+      const buf = fs.readFileSync(filePath);
       assert.ok(
-        stat.size > 0,
-        `Expected original audio file ${filePath} to be non-empty`,
+        buf.length >= 30000,
+        `Expected original audio file ${filePath} to be >= 30KB, got ${buf.length} bytes`,
       );
+      if (url.endsWith('.mp3')) {
+        const isId3 = buf[0] === 0x49 && buf[1] === 0x44 && buf[2] === 0x33;
+        const isMpegSync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+        assert.ok(
+          isId3 || isMpegSync,
+          `Theme MP3 ${trackId} does not start with valid ID3 or MPEG sync header`,
+        );
+      } else if (url.endsWith('.m4a')) {
+        const box = buf.subarray(4, 8).toString('ascii');
+        assert.equal(box, 'ftyp', `M4A ${trackId} missing MP4 ftyp box`);
+      }
     }
   });
 
