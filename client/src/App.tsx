@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig } from 'framer-motion';
 import { X } from 'lucide-react';
 import {
   clearSessionCredentials,
@@ -37,12 +36,18 @@ import type {
   WebRtcVoicePeersMessage,
   WolfSeerResult,
 } from './types/game';
+import { UiPreferencesProvider } from './stores/uiPreferences';
 import {
-  MysticAppProvider,
+  GameAppProvider,
   useActionLock,
-  type MysticAppContextValue,
-  type MysticCutInState,
-} from './components/ui/MysticPrimitives';
+  type GameAppContextValue,
+  type GameCutInState,
+} from './stores/gameAppContext';
+import { ESC_PRIORITY, useEscapeHandler } from './hooks/useEscapeManager';
+import { GameButton, GamePanel } from './components/ui';
+import { SettingsModal } from './components/ui/SettingsModal';
+import { PauseMenuModal } from './components/ui/PauseMenuModal';
+import { CodexModal } from './components/ui/CodexModal';
 import { AnimeCutInOverlay } from './components/ui/AnimeCutInOverlay';
 import {
   AnimeIntroCutscene,
@@ -53,7 +58,6 @@ import { NAME_STORAGE_KEY } from './components/lobby/CharacterStudio';
 import { LobbyScreen } from './components/lobby/LobbyScreen';
 import { CampfireScene } from './components/scene/CampfireScene';
 import { GameHUD } from './components/game/GameHUD';
-import { ChatPanel } from './components/game/ChatPanel';
 import { RoleCardReveal } from './components/game/RoleCardReveal';
 import { GameOverModal } from './components/game/GameOverModal';
 
@@ -132,7 +136,10 @@ export function App() {
   const [chatOpen, setChatOpen] = useState<boolean>(false);
   const [chatUnreadCount, setChatUnreadCount] = useState<number>(0);
   const [focusedPlayerId, setFocusedPlayerId] = useState<string | null>(null);
-  const [activeCutIn, setActiveCutIn] = useState<MysticCutInState | null>(null);
+  const [activeCutIn, setActiveCutIn] = useState<GameCutInState | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [codexOpen, setCodexOpen] = useState<boolean>(false);
+  const [pauseMenuOpen, setPauseMenuOpen] = useState<boolean>(false);
   const [voiceLinesEnabled, setVoiceLinesEnabled] = useState<boolean>(() =>
     emoteVoiceService.isVoiceEnabled()
   );
@@ -1388,7 +1395,21 @@ export function App() {
     return room.players.filter((p) => teammateSet.has(p.id));
   }, [room, privateState?.werewolfTeammateIds]);
 
-  const mysticAppContextValue = useMemo<MysticAppContextValue>(
+  const isActiveMatch = Boolean(room && room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER');
+
+  useEscapeHandler(
+    isActiveMatch && !pauseMenuOpen && !settingsOpen && !codexOpen && !activeCutscene,
+    ESC_PRIORITY.PAUSE,
+    () => {
+      if (focusedPlayerId) {
+        setFocusedPlayerId(null);
+      } else {
+        setPauseMenuOpen(true);
+      }
+    }
+  );
+
+  const gameAppContextValue = useMemo<GameAppContextValue>(
     () => ({
       publicRooms,
       isRefreshingPublicRooms: Boolean(pendingActions.refreshPublicRooms),
@@ -1405,6 +1426,9 @@ export function App() {
       emoteMusicVolume,
       onChangeEmoteMusicVolume: handleChangeEmoteMusicVolume,
       onReplayIntroCutscene: handleReplayIntroCutscene,
+      openSettings: () => setSettingsOpen(true),
+      openCodex: () => setCodexOpen(true),
+      openPauseMenu: () => setPauseMenuOpen(true),
     }),
     [
       publicRooms,
@@ -1425,8 +1449,8 @@ export function App() {
   );
 
   return (
-    <MotionConfig reducedMotion="user">
-      <MysticAppProvider value={mysticAppContextValue}>
+    <UiPreferencesProvider>
+      <GameAppProvider value={gameAppContextValue}>
         {!room || room.phase === 'LOBBY' ? (
           <LobbyScreen
             room={room}
@@ -1457,22 +1481,13 @@ export function App() {
             onTogglePeerLocalMute={handleTogglePeerLocalMute}
           />
         ) : (
-          <div className="relative w-screen h-screen overflow-hidden bg-[#060711]">
-            <MemoizedCampfireScene
-              room={room}
-              privateState={privateState}
-              myPlayerId={myPlayerId ?? ''}
-              selectedTargetIds={selectedTargetIds}
-              hunterShotEffect={hunterShotEffect}
-              speakingPeers={stableSpeakingPeers}
-              onSelectPlayer={handleSelectPlayer}
-              focusedPlayerId={focusedPlayerId}
-              onFocusPlayer={handleFocusPlayer}
-            />
+          <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-lacquer-deep)]">
             <GameHUD
               room={room}
               privateState={privateState}
               myPlayerId={myPlayerId ?? ''}
+              messages={messages}
+              onSendMessage={handleSendMessage}
               selectedTargetIds={selectedTargetIds}
               seerFlashResult={seerFlashResult}
               wolfSeerFlashResult={wolfSeerFlashResult}
@@ -1484,6 +1499,8 @@ export function App() {
               chatOpen={chatOpen}
               chatUnreadCount={chatUnreadCount}
               onToggleChat={handleToggleChat}
+              onUnreadCountChange={setChatUnreadCount}
+              onOpenPauseMenu={() => setPauseMenuOpen(true)}
               onSetAuraState={handleSetAuraState}
               onSelectTarget={handleSelectPlayer}
               onSubmitCupidLink={handleSubmitCupidLink}
@@ -1513,17 +1530,20 @@ export function App() {
               onLeaveRoom={handleLeaveRoom}
               focusedPlayerId={focusedPlayerId}
               onFocusPlayer={handleFocusPlayer}
-            />
-            <ChatPanel
-              room={room}
-              privateState={privateState}
-              myPlayerId={myPlayerId ?? ''}
-              messages={messages}
-              isOpen={chatOpen}
-              onOpenChange={setChatOpen}
-              onUnreadCountChange={setChatUnreadCount}
-              onSendMessage={handleSendMessage}
-            />
+            >
+              <MemoizedCampfireScene
+                room={room}
+                privateState={privateState}
+                myPlayerId={myPlayerId ?? ''}
+                selectedTargetIds={selectedTargetIds}
+                hunterShotEffect={hunterShotEffect}
+                speakingPeers={stableSpeakingPeers}
+                onSelectPlayer={handleSelectPlayer}
+                focusedPlayerId={focusedPlayerId}
+                onFocusPlayer={handleFocusPlayer}
+              />
+            </GameHUD>
+
             {room.phase === 'ROLE_REVEAL' &&
               privateState?.role &&
               activeCutscene !== 'match_start' && (
@@ -1536,6 +1556,7 @@ export function App() {
                   onCardFlip={handleCardFlipSound}
                 />
               )}
+
             {room.phase === 'GAME_OVER' && (
               <GameOverModal
                 room={room}
@@ -1547,6 +1568,37 @@ export function App() {
             )}
           </div>
         )}
+
+        {/* Global System Modals */}
+        <PauseMenuModal
+          open={pauseMenuOpen}
+          onClose={() => setPauseMenuOpen(false)}
+          room={room}
+          privateState={privateState}
+          onOpenSettings={() => {
+            setPauseMenuOpen(false);
+            setSettingsOpen(true);
+          }}
+          onOpenCodex={() => {
+            setPauseMenuOpen(false);
+            setCodexOpen(true);
+          }}
+          onLeaveRoom={() => {
+            setPauseMenuOpen(false);
+            handleLeaveRoom();
+          }}
+          leaving={isActionPending('leaveRoom')}
+        />
+
+        <SettingsModal
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          voiceSnapshot={voiceSnapshot}
+          onChangeVoiceVolume={handleChangeVoiceVolume}
+          onChangeMicGain={handleChangeMicGain}
+        />
+
+        <CodexModal open={codexOpen} onClose={() => setCodexOpen(false)} />
 
         {/* Root Anime Cut-In Overlay (z-[55], pointer-events-none) */}
         <AnimeCutInOverlay />
@@ -1564,35 +1616,37 @@ export function App() {
         {toasts.length > 0 && (
           <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 w-full max-w-md px-4 pointer-events-none">
             {toasts.map((toast) => {
-              const toneClass =
+              const panelVariant =
                 toast.tone === 'success'
-                  ? 'bg-[#0c1b18]/[0.92] border-emerald-500/55 text-emerald-100'
+                  ? 'jade'
                   : toast.tone === 'info'
-                    ? 'bg-[#13162b]/[0.92] border-violet-400/55 text-violet-100'
-                    : 'bg-[#1f0d16]/[0.92] border-rose-500/55 text-rose-100';
+                    ? 'gilded'
+                    : 'vermilion';
 
               return (
-                <div
+                <GamePanel
                   key={toast.id}
+                  variant={panelVariant}
+                  padding="sm"
                   role="alert"
-                  className={`pointer-events-auto animate-mystic-fade-in flex items-center justify-between gap-3 w-full px-4 py-2.5 rounded-xl border backdrop-blur-md shadow-2xl text-sm font-medium ${toneClass}`}
+                  className="pointer-events-auto animate-panel-in flex items-center justify-between gap-3 w-full px-3.5 py-2 text-xs sm:text-sm font-extrabold"
                 >
                   <span className="leading-snug">{toast.message}</span>
-                  <button
-                    type="button"
+                  <GameButton
+                    size="icon"
+                    variant="lacquer"
                     onClick={() => dismissToast(toast.id)}
                     aria-label="Đóng thông báo"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-slate-200 transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                   >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
+                    <X className="h-3.5 w-3.5" />
+                  </GameButton>
+                </GamePanel>
               );
             })}
           </div>
         )}
-      </MysticAppProvider>
-    </MotionConfig>
+      </GameAppProvider>
+    </UiPreferencesProvider>
   );
 }
 

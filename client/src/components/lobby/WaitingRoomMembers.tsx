@@ -1,5 +1,4 @@
 import React from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
   Bot,
@@ -17,13 +16,9 @@ import {
   Volume2,
   WifiOff,
 } from 'lucide-react';
-import {
-  MysticBadge,
-  MysticButton,
-  MysticCard,
-  MysticFoilCard,
-  useMysticApp,
-} from '../ui/MysticPrimitives';
+import { GameBadge, GameButton, GamePanel } from '../ui';
+import { InteractiveRoleCardDeck } from './InteractiveRoleCardDeck';
+import { useGameApp } from '../../stores/gameAppContext';
 import { resolveSelectedCharacterLabel } from './CharacterStudio';
 import { getCharacterPortraitUrl } from '../../config/animeArt';
 import { CHARACTER_SKIN_OPTIONS, MAX_PLAYERS, MIN_PLAYERS } from '../../config/constants';
@@ -50,7 +45,7 @@ function resolvePlayerAccent(player: PublicPlayer): string {
     const meta = CHARACTER_SKIN_OPTIONS.find((item) => item.value === skinId);
     if (meta) return meta.accentColor;
   }
-  return player.appearance?.shirtColor || '#8b5cf6';
+  return player.appearance?.shirtColor || '#E5B33A';
 }
 
 export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
@@ -68,8 +63,7 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
     onAddBot,
     onRemoveBot,
   }) {
-    const { isActionPending } = useMysticApp();
-    const reducedMotion = useReducedMotion();
+    const { isActionPending } = useGameApp();
 
     const playerCount = room.players.length;
     const isAddingBot = isActionPending('addBot');
@@ -80,338 +74,228 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
     const inviteUrl = `${inviteOrigin}?room=${room.roomCode}`;
 
     return (
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Player Roster Card */}
-        <div className="lg:col-span-8">
-          <MysticCard
-            as="section"
-            variant="elevated"
-            glow="amethyst"
-            padding="lg"
-            aria-labelledby="waiting-members-heading"
-          >
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-violet-500/20 pb-3.5">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/15 text-violet-300">
-                  <Users className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2
-                      id="waiting-members-heading"
-                      className="font-mystic text-lg font-bold text-[#f1f5f9]"
-                    >
-                      Thành Viên Trong Phòng
-                    </h2>
-                    <MysticBadge
-                      variant={playerCount >= MIN_PLAYERS ? 'emerald' : 'gold'}
-                      size="sm"
-                      className="font-mono-code tabular-nums"
-                    >
-                      {playerCount}/{MAX_PLAYERS}
-                    </MysticBadge>
-                  </div>
-                  <p className="text-xs text-[#94a3b8]">
-                    {playerCount < MIN_PLAYERS
-                      ? `Cần thêm ${MIN_PLAYERS - playerCount} người chơi (hoặc Bot) để đạt tối thiểu ${MIN_PLAYERS} người.`
-                      : 'Đã đủ số lượng người chơi tối thiểu để bắt đầu.'}
-                  </p>
-                </div>
-              </div>
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+        {/* Interactive Swipeable Role Card Deck Showcase */}
+        <div className="lg:col-span-12">
+          <InteractiveRoleCardDeck variant="waiting" room={room} />
+        </div>
 
-              {isHost && playerCount < MAX_PLAYERS && (
-                <MysticButton
-                  variant="secondary"
-                  size="sm"
+        {/* Player Roster */}
+        <div className="lg:col-span-8">
+          <GamePanel
+            variant="elevated"
+            ornateCorners
+            header={
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-[#8F5E08] dark:text-[#F3CA68]" aria-hidden="true" />
+                <span>Thành viên</span>
+                <GameBadge
+                  variant={playerCount >= MIN_PLAYERS ? 'jade' : 'gold'}
+                  size="xs"
+                  className="font-mono-code tabular-nums"
+                >
+                  {playerCount}/{MAX_PLAYERS}
+                </GameBadge>
+              </div>
+            }
+            headerRight={
+              isHost &&
+              playerCount < MAX_PLAYERS && (
+                <GameButton
+                  variant="jade"
+                  size="xs"
                   loading={isAddingBot}
                   disabled={!connected || isAddingBot}
                   onClick={onAddBot}
-                  icon={<Bot className="h-4 w-4 text-cyan-300" />}
-                  rightIcon={<Plus className="h-3.5 w-3.5" />}
+                  icon={<Bot className="h-3.5 w-3.5" />}
+                  rightIcon={<Plus className="h-3 w-3" />}
                 >
                   Thêm Bot
-                </MysticButton>
-              )}
-            </div>
+                </GameButton>
+              )
+            }
+          >
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+              {room.players.map((player, index) => {
+                const isPlayerHost = player.id === room.hostId;
+                const isMe = player.id === myPlayerId;
+                const seatNumber =
+                  typeof player.seatIndex === 'number' ? player.seatIndex + 1 : index + 1;
+                const accentColor = resolvePlayerAccent(player);
+                const characterLabel = resolveSelectedCharacterLabel(player.appearance);
+                const isSpeaking = Boolean(voiceSnapshot.speakingPeers[player.id]);
+                const isDisconnectedHuman = !player.isBot && !player.isConnected;
+                const portraitUrl = getCharacterPortraitUrl(
+                  player.appearance?.characterSkin,
+                  player.appearance?.characterForm
+                );
 
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-              <AnimatePresence initial={false}>
-                {room.players.map((player, index) => {
-                  const isPlayerHost = player.id === room.hostId;
-                  const isMe = player.id === myPlayerId;
-                  const seatNumber =
-                    typeof player.seatIndex === 'number'
-                      ? player.seatIndex + 1
-                      : index + 1;
-                  const accentColor = resolvePlayerAccent(player);
-                  const characterLabel = resolveSelectedCharacterLabel(player.appearance);
-                  const isSpeaking = Boolean(voiceSnapshot.speakingPeers[player.id]);
-                  const isDisconnectedHuman = !player.isBot && !player.isConnected;
-                  const portraitUrl = getCharacterPortraitUrl(
-                    player.appearance?.characterSkin,
-                    player.appearance?.characterForm
-                  );
-                  const portraitBorderClass = isSpeaking
-                    ? 'border-emerald-400 ring-2 ring-emerald-400/45 shadow-[0_0_14px_-2px_rgba(16,185,129,0.7)]'
-                    : isPlayerHost
-                      ? 'border-amber-400/90 ring-1 ring-amber-400/35 shadow-[0_0_12px_-2px_rgba(251,191,36,0.55)]'
-                      : isMe
-                        ? 'border-amber-300/80 shadow-[0_0_10px_-2px_rgba(245,158,11,0.4)]'
-                        : isDisconnectedHuman
-                          ? 'border-rose-500/60'
-                          : 'border-violet-400/45';
+                return (
+                  <div
+                    key={player.id}
+                    className={`relative flex items-center justify-between gap-2.5 overflow-hidden rounded-[9px] border-2 pl-3 pr-2.5 py-2 shadow-paper-xs transition-colors ${
+                      isSpeaking
+                        ? 'border-[#1F8260] bg-[#DDF5E9] dark:bg-[#13251F] ring-2 ring-[#1F8260]/50'
+                        : isMe
+                          ? 'border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114]'
+                          : 'border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914]'
+                    }`}
+                  >
+                    {/* 4px left identity stripe */}
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-y-0 left-0 w-1"
+                      style={{ backgroundColor: accentColor }}
+                    />
 
-                  return (
-                    <motion.div
-                      key={player.id}
-                      initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
-                      transition={{
-                        duration: reducedMotion ? 0.01 : 0.18,
-                        delay: reducedMotion ? 0 : Math.min(index, 8) * 0.025,
-                      }}
-                      className={`flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 transition ${
-                        isSpeaking
-                          ? 'border-emerald-400/75 bg-emerald-950/35 shadow-[0_0_18px_-6px_rgba(16,185,129,0.55)]'
-                          : isMe
-                            ? 'border-amber-400/45 bg-amber-500/10'
-                            : 'border-violet-500/20 bg-[#060711]/70 hover:border-violet-400/40'
-                      }`}
-                    >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div className="relative h-11 w-11 shrink-0">
-                        <div
-                          className={`h-full w-full overflow-hidden rounded-xl border-2 bg-[#090b18] ${portraitBorderClass}`}
-                          style={
-                            !isSpeaking && !isPlayerHost && !isMe && !isDisconnectedHuman
-                              ? {
-                                  borderColor: `${accentColor}99`,
-                                  boxShadow: `0 0 12px -4px ${accentColor}66`,
-                                }
-                              : undefined
-                          }
-                        >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="relative h-10 w-10 shrink-0">
+                        <div className="h-full w-full overflow-hidden rounded-[7px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#251F18]">
                           <img
                             src={portraitUrl}
                             alt={player.name}
                             loading="lazy"
                             decoding="async"
                             className={`h-full w-full object-cover object-top ${
-                              isDisconnectedHuman ? 'grayscale opacity-65' : ''
+                              isDisconnectedHuman ? 'grayscale opacity-60' : ''
                             }`}
                           />
                         </div>
-                        <span className="pointer-events-none absolute -left-1.5 -top-1.5 rounded-md border border-violet-400/45 bg-[#0c0e1d]/95 px-1 py-0.5 font-mono-code text-[9px] font-extrabold leading-none text-amber-200 shadow-sm">
+                        <span
+                          data-keep-ink="true"
+                          className="pointer-events-none absolute -left-1.5 -top-1.5 rounded-[4px] border border-[#241C14] bg-[#FCE8A6] px-1 py-0.5 font-mono-code text-[9px] font-extrabold leading-none"
+                        >
                           #{seatNumber}
                         </span>
-                        <span
-                          aria-hidden="true"
-                          className={`pointer-events-none absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#060711] ${
-                            isSpeaking
-                              ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
-                              : isDisconnectedHuman
-                                ? 'bg-rose-500'
-                                : 'bg-emerald-400'
-                          }`}
-                        />
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-sm font-semibold text-[#f1f5f9]">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="truncate font-display text-sm font-extrabold">
                             {player.name}
                           </span>
                           {isPlayerHost && (
-                            <MysticBadge
-                              variant="gold"
-                              size="xs"
-                              icon={<Crown className="h-3 w-3" />}
-                            >
-                              Chủ phòng
-                            </MysticBadge>
+                            <GameBadge variant="gold" size="xs" icon={<Crown className="h-2.5 w-2.5" />}>
+                              Chủ
+                            </GameBadge>
                           )}
                           {isMe && (
-                            <MysticBadge variant="emerald" size="xs">
+                            <GameBadge variant="jade" size="xs">
                               Bạn
-                            </MysticBadge>
+                            </GameBadge>
                           )}
                         </div>
 
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-[11px] text-[#94a3b8]">
-                            {characterLabel}
-                          </span>
-                          <span className="text-[#94a3b8]/40" aria-hidden="true">
-                            ·
-                          </span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#584836] dark:text-[#C6B9A4]">
+                          <span className="truncate font-semibold">{characterLabel}</span>
                           {player.isBot ? (
-                            <MysticBadge
-                              variant="amethyst"
-                              size="xs"
-                              icon={<Bot className="h-2.5 w-2.5" />}
-                            >
+                            <GameBadge variant="sky" size="xs" icon={<Bot className="h-2.5 w-2.5" />}>
                               BOT
-                            </MysticBadge>
+                            </GameBadge>
                           ) : player.isConnected ? (
-                            <MysticBadge
-                              variant="emerald"
-                              size="xs"
-                              icon={<UserCheck className="h-2.5 w-2.5" />}
-                            >
+                            <GameBadge variant="jade" size="xs" icon={<UserCheck className="h-2.5 w-2.5" />}>
                               Sẵn sàng
-                            </MysticBadge>
+                            </GameBadge>
                           ) : (
-                            <MysticBadge
-                              variant="crimson"
-                              size="xs"
-                              icon={<WifiOff className="h-2.5 w-2.5" />}
-                            >
-                              Mất kết nối
-                            </MysticBadge>
+                            <GameBadge variant="vermilion" size="xs" icon={<WifiOff className="h-2.5 w-2.5" />}>
+                              Mất nối
+                            </GameBadge>
                           )}
-
                           {isSpeaking && (
-                            <MysticBadge
-                              variant="emerald"
-                              size="xs"
-                              icon={<Volume2 className="h-2.5 w-2.5" />}
-                            >
-                              Đang nói
-                            </MysticBadge>
+                            <GameBadge variant="jade" size="xs" icon={<Volume2 className="h-2.5 w-2.5" />}>
+                              Nói
+                            </GameBadge>
                           )}
                         </div>
                       </div>
                     </div>
 
                     {isHost && player.isBot && (
-                      <button
-                        type="button"
+                      <GameButton
+                        variant="vermilion"
+                        size="xs"
                         disabled={!connected || isRemovingBot}
                         onClick={() => onRemoveBot(player.id)}
                         aria-label={`Xóa Bot ${player.name}`}
-                        title="Xóa Bot này"
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-rose-500/35 bg-rose-500/15 text-rose-200 transition hover:border-rose-400/60 hover:bg-rose-500/25 disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                        title="Xóa Bot"
+                        className="h-8 w-8 px-0 shrink-0"
                       >
-                        <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      </button>
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </GameButton>
                     )}
-                  </motion.div>
+                  </div>
                 );
               })}
-              </AnimatePresence>
             </div>
 
             {playerCount < MIN_PLAYERS && (
-              <div className="mt-4 flex items-center gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
-                <AlertCircle className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+              <div className="mt-3 flex items-center gap-2 rounded-[8px] border-2 border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114] px-3 py-2 text-xs font-bold text-[#8F5E08] dark:text-[#F3CA68]">
+                <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
-                  Khuyến nghị mời thêm bạn bè qua mã phòng hoặc dùng{' '}
-                  <strong>Thêm Bot</strong> để trải nghiệm nhanh.
+                  Cần thêm {MIN_PLAYERS - playerCount} người chơi · Tối thiểu {MIN_PLAYERS} người
                 </span>
               </div>
             )}
-          </MysticCard>
+          </GamePanel>
         </div>
 
-        {/* Invite & Room Code Share Card */}
+        {/* Invite & Room Code Share */}
         <div className="lg:col-span-4">
-          <MysticFoilCard
-            as="aside"
-            variant="hero"
-            glow="gold"
-            foilTone="gold"
-            padding="lg"
-            maxTiltDeg={3.5}
-            aria-labelledby="invite-share-heading"
-            className="space-y-4"
+          <GamePanel
+            variant="gilded"
+            ornateCorners
+            header={
+              <div className="flex items-center gap-2">
+                <Share2 className="h-4 w-4 text-[#8F5E08] dark:text-[#F3CA68]" aria-hidden="true" />
+                <span>Mã phòng</span>
+              </div>
+            }
           >
-            <div className="relative z-10 flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-500/15 text-amber-300">
-                <Share2 className="h-5 w-5" aria-hidden="true" />
+            <div className="space-y-3">
+              <div className="rounded-[9px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#15120E] p-3.5 text-center shadow-paper-xs">
+                <div className="font-mono-code text-3xl font-extrabold tracking-[0.26em] text-[#8F5E08] dark:text-[#F3CA68] tabular-nums">
+                  {room.roomCode}
+                </div>
+                <div className="mt-2 flex justify-center">
+                  <GameBadge
+                    variant={room.isPublic ? 'jade' : 'neutral'}
+                    size="xs"
+                    icon={room.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                  >
+                    {room.isPublic ? 'Công khai' : 'Riêng tư'}
+                  </GameBadge>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h2
-                  id="invite-share-heading"
-                  className="font-mystic text-lg font-bold text-[#f1f5f9]"
+
+              <div className="space-y-2">
+                <GameButton
+                  variant="gold"
+                  size="md"
+                  fullWidth
+                  onClick={onCopyCode}
+                  icon={copiedCode ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 >
-                  Mã Phòng &amp; Mời Bạn
-                </h2>
-                <p className="text-xs text-[#94a3b8]">Chia sẻ mã hoặc link tham gia</p>
-              </div>
-            </div>
+                  {copiedCode ? 'Đã chép mã' : 'Sao chép mã'}
+                </GameButton>
 
-            <div className="relative z-10 rounded-2xl border border-amber-400/35 bg-[#060711]/85 p-4 text-center">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-                Mã phòng hiện tại
-              </div>
-              <div className="mt-1 font-mono-code text-3xl font-extrabold tracking-[0.28em] text-amber-300 drop-shadow-[0_0_12px_rgba(245,158,11,0.35)]">
-                {room.roomCode}
-              </div>
-              <div className="mt-2 flex items-center justify-center gap-2">
-                <MysticBadge
-                  variant={room.isPublic ? 'emerald' : 'amethyst'}
-                  size="xs"
-                  icon={
-                    room.isPublic ? (
-                      <Globe className="h-3 w-3" />
-                    ) : (
-                      <Lock className="h-3 w-3" />
-                    )
-                  }
+                <GameButton
+                  variant="lacquer"
+                  size="md"
+                  fullWidth
+                  onClick={onCopyInviteLink}
+                  icon={copiedLink ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
                 >
-                  {room.isPublic ? 'Phòng Công Khai' : 'Phòng Riêng Tư'}
-                </MysticBadge>
+                  {copiedLink ? 'Đã chép link' : 'Sao chép link mời'}
+                </GameButton>
+              </div>
+
+              <div className="rounded-[8px] border border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-2.5 py-2">
+                <p className="break-all font-mono-code text-[11px] font-semibold text-[#584836] dark:text-[#C6B9A4]">
+                  {inviteUrl}
+                </p>
               </div>
             </div>
-
-            <div className="relative z-10 space-y-2.5">
-              <MysticButton
-                variant="primary"
-                size="md"
-                fullWidth
-                onClick={onCopyCode}
-                icon={
-                  copiedCode ? (
-                    <Check className="h-4 w-4" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )
-                }
-              >
-                {copiedCode ? 'Đã sao chép mã phòng!' : 'Sao chép mã phòng'}
-              </MysticButton>
-
-              <MysticButton
-                variant="secondary"
-                size="md"
-                fullWidth
-                onClick={onCopyInviteLink}
-                icon={
-                  copiedLink ? (
-                    <Check className="h-4 w-4 text-emerald-300" />
-                  ) : (
-                    <Link2 className="h-4 w-4 text-violet-300" />
-                  )
-                }
-              >
-                {copiedLink
-                  ? 'Đã sao chép link mời!'
-                  : publicUrl
-                    ? 'Sao chép link mời Online'
-                    : 'Sao chép link mời'}
-              </MysticButton>
-            </div>
-
-            <div className="relative z-10 rounded-xl border border-violet-500/20 bg-[#060711]/65 p-3">
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#94a3b8]">
-                Đường dẫn mời trực tiếp
-              </div>
-              <p className="break-all font-mono-code text-[11px] text-[#cbd5e1]">
-                {inviteUrl}
-              </p>
-            </div>
-          </MysticFoilCard>
+          </GamePanel>
         </div>
       </div>
     );

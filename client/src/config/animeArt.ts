@@ -1,7 +1,7 @@
 import type { CharacterFormIndex, CharacterSkinId } from '../types/game';
 
 export const ANIME_ART_URLS = {
-  heroEclipse: '/images/art/hero_eclipse_village.png',
+  heroEclipse: '/images/art/cutscene_tarot_altar.png',
   matchStart: '/images/art/cutscene_match_start.png',
   tarotAltar: '/images/art/cutscene_tarot_altar.png',
 } as const;

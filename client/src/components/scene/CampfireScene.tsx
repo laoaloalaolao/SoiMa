@@ -494,31 +494,32 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
       </Canvas>
 
       {focusedEntry && !isSleeping && (
-        <div className="pointer-events-none absolute inset-x-0 top-[4.5rem] sm:top-[4.75rem] z-[25] flex justify-center px-3">
+        <div className="pointer-events-none absolute inset-x-0 top-3 z-[25] flex justify-center px-3">
           <button
             type="button"
             data-testid="scene-exit-focus-pill"
+            data-keep-ink="true"
             onClick={() => onFocusPlayer?.(null)}
-            className="pointer-events-auto inline-flex min-h-[38px] max-w-[92vw] items-center gap-2 rounded-full border border-amber-400/55 bg-[#0c0e1d]/90 px-3.5 py-1.5 text-xs font-bold text-amber-100 shadow-[0_10px_28px_-10px_rgba(6,7,17,0.92),0_0_20px_-6px_rgba(245,158,11,0.45)] backdrop-blur-md transition-[background-color,border-color,transform] duration-150 hover:border-amber-300 hover:bg-[#13162b] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 animate-mystic-fade-in"
+            className="pointer-events-auto inline-flex min-h-[36px] max-w-[92vw] items-center gap-2 rounded-xl border-2 border-[#241C14] bg-[#FCE8A6] px-3.5 py-1.5 text-xs font-extrabold text-[#241C14] shadow-paper-sm transition-transform hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-[1px] active:translate-y-[1px] animate-panel-in"
           >
-            <Eye className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+            <Eye className="h-3.5 w-3.5 shrink-0 text-[#5C3B04]" aria-hidden="true" />
             <span className="truncate">
-              Đang soi cận cảnh: {focusedEntry.player.name} · Quay lại toàn cảnh (Esc)
+              Đang soi: {focusedEntry.player.name} · Quay lại (Esc)
             </span>
-            <RotateCcw className="h-3.5 w-3.5 shrink-0 text-violet-300" aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5 shrink-0 text-[#5C3B04]" aria-hidden="true" />
           </button>
         </div>
       )}
 
       {isSleeping && (
         <div
-          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center backdrop-blur-md bg-slate-950/65 transition-opacity duration-700"
+          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#14110E]/75 transition-opacity duration-500"
           aria-live="polite"
         >
-          <div className="flex flex-col items-center gap-4 px-6 text-center">
-            <div className="flex h-20 w-20 items-center justify-center rounded-full border border-indigo-300/25 bg-indigo-950/50 shadow-[0_0_45px_rgba(129,140,248,0.35)]">
+          <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-[#5A4A35] bg-[#1A1612]/95 px-6 py-5 text-center shadow-paper-lg">
+            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border-2 border-[#E5B33A] bg-[#282114]">
               <svg
-                className="h-10 w-10 text-indigo-200 drop-shadow-[0_0_12px_rgba(199,210,254,0.65)]"
+                className="h-8 w-8 text-[#F7DA7E]"
                 viewBox="0 0 24 24"
                 fill="currentColor"
                 aria-hidden="true"
@@ -526,7 +527,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
                 <path d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
               </svg>
             </div>
-            <p className="max-w-md text-lg font-medium tracking-wide text-indigo-100/95 drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)] sm:text-xl">
+            <p className="max-w-md font-display text-base font-extrabold tracking-wide text-[#F4EDE0] sm:text-lg">
               Màn đêm buông xuống... Bạn đang nhắm mắt ngủ
             </p>
           </div>

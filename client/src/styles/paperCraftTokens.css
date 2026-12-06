@@ -1,0 +1,700 @@
+/* ============================================================================
+ * ANIME PAPER CRAFT x ROYAL LACQUER DESIGN SYSTEM TOKENS
+ * Light Mode (:root): Anime Giấy x Vàng Kim (Cel-Shaded Paper Craft x Warm Gold)
+ * Dark Mode (:root[data-theme="dark"]): Sơn Mài Đêm Hoàng Gia (Royal Lacquer Night)
+ * ============================================================================ */
+
+:root {
+  color-scheme: light;
+
+  /* Typography */
+  --font-display: 'Baloo 2', 'Nunito', system-ui, sans-serif;
+  --font-sans: 'Nunito', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Nunito', ui-monospace, monospace;
+  --ui-scale: 1;
+
+  /* Stage — Warm Lacquer Backdrop */
+  --bg-lacquer-deep: #1C1712;
+  --bg-lacquer-surface: #251F18;
+  --bg-lacquer-board: #221C16;
+  --bg-lacquer-elevated: #2F271E;
+  --text-on-stage: #FFF9EB;
+
+  /* Paper Surfaces (Light) */
+  --paper-cream: #FFFCF5;
+  --paper-ivory: #F7F0E0;
+  --paper-parchment: #EDE1C9;
+  --paper-gold-tint: #FFF5D6;
+  --paper-gold-soft: #FFF9E8;
+
+  /* Ink & Lines (Light) */
+  --ink-primary: #241C14;
+  --ink-secondary: #584836;
+  --ink-muted: #786753;
+  --ink-hairline: #CFC0A6;
+
+  /* Warm Gold (Primary Accent) */
+  --gold-bright: #FCE8A6;
+  --gold-light: #F7DA7E;
+  --gold-main: #E5B33A;
+  --gold-deep: #C9921F;
+  --gold-darker: #C48A1E;
+  --gold-text: #8F5E08;
+  --gold-text-deep: #5C3B04;
+
+  /* Brass & Focus */
+  --border-brass: #CBBBA0;
+  --border-gold: #D4A548;
+  --color-ring: #D98A00;
+
+  /* Jade Emerald — Positive */
+  --jade-emerald: #1F8260;
+  --jade-hi: #33A77E;
+  --jade-lo: #16664B;
+  --jade-paper: #DDF5E9;
+  --jade-paper-soft: #F2FBF6;
+  --jade-ink: #145940;
+
+  /* Seal Vermilion — Danger / Warning */
+  --seal-vermilion: #C93B2B;
+  --vermilion-hi: #DF5343;
+  --vermilion-lo: #A22B1E;
+  --vermilion-paper: #FDE4DE;
+  --vermilion-paper-soft: #FFF5F2;
+  --vermilion-ink: #8F2318;
+  --vermilion-ink-deep: #7A1D13;
+
+  /* Sky Ink — Info / Online */
+  --sky-ink-fill: #256FA8;
+  --sky-paper: #DFF0FC;
+  --sky-ink: #194E78;
+
+  /* Adaptive Semantic Tokens (Light defaults) */
+  --border-ink: var(--ui-border);
+  --border-solid-btn: var(--ui-border-solid);
+  --jade-fill: var(--jade-emerald);
+  --vermilion-fill: var(--seal-vermilion);
+  --sky-fill: var(--sky-ink-fill);
+
+  --ui-surface: #FFFCF5;
+  --ui-surface-elevated: #FFFCF5;
+  --ui-surface-inset: #F7F0E0;
+  --ui-surface-track: #EDE1C9;
+  --ui-surface-footer: #F7F0E0;
+  --ui-gold-tint: #FFF5D6;
+  --ui-jade-tint: #DDF5E9;
+  --ui-vermilion-tint: #FDE4DE;
+  --ui-sky-tint: #DFF0FC;
+
+  --ui-text: #241C14;
+  --ui-text-secondary: #584836;
+  --ui-text-muted: #786753;
+
+  --ui-gold-text: #8F5E08;
+  --ui-jade-text: #145940;
+  --ui-vermilion-text: #8F2318;
+  --ui-sky-text: #194E78;
+
+  --ui-border: #241C14;
+  --ui-border-hairline: #CFC0A6;
+  --ui-border-solid: #241C14;
+  --ui-stitch-border: rgba(212, 195, 163, 0.75);
+  --ui-shadow-color: #241C14;
+
+  --paper-grain-rgba: rgba(138, 108, 62, 0.025);
+  --paper-top-gleam: rgba(255, 255, 255, 0.24);
+
+  --scrollbar-thumb: rgba(138, 112, 74, 0.72);
+  --scrollbar-track: rgba(237, 225, 201, 0.45);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Stage — Royal Lacquer Night */
+  --bg-lacquer-deep: #0B0908;
+  --bg-lacquer-surface: #161310;
+  --bg-lacquer-board: #14110E;
+  --bg-lacquer-elevated: #231E18;
+
+  /* Adaptive Paper/Ink/Semantic Overrides (Dark) */
+  --paper-cream: #1A1612;
+  --paper-ivory: #231E18;
+  --paper-parchment: #13100D;
+  --paper-gold-tint: #282114;
+  --paper-gold-soft: #272014;
+
+  --ink-primary: #F4EDE0;
+  --ink-secondary: #C6B9A4;
+  --ink-muted: #988B77;
+  --ink-hairline: #3F3528;
+
+  --gold-text: #F3CA68;
+  --border-brass: #5A4A35;
+
+  --jade-paper: #13251F;
+  --jade-ink: #4ED1A0;
+  --vermilion-paper: #2A1716;
+  --vermilion-ink: #F87171;
+  --sky-paper: #13263A;
+  --sky-ink: #7DD3FC;
+
+  /* Adaptive Semantic Tokens (Dark) */
+  --ui-surface: #1A1612;
+  --ui-surface-elevated: #1E1914;
+  --ui-surface-inset: #231E18;
+  --ui-surface-track: #13100D;
+  --ui-surface-footer: #16120F;
+  --ui-gold-tint: #282114;
+  --ui-jade-tint: #13251F;
+  --ui-vermilion-tint: #2A1716;
+  --ui-sky-tint: #13263A;
+
+  --ui-text: #F4EDE0;
+  --ui-text-secondary: #C6B9A4;
+  --ui-text-muted: #988B77;
+
+  --ui-gold-text: #F3CA68;
+  --ui-jade-text: #4ED1A0;
+  --ui-vermilion-text: #F87171;
+  --ui-sky-text: #7DD3FC;
+
+  --ui-border: #5A4A35;
+  --ui-border-hairline: #3F3528;
+  --ui-border-solid: #0B0907;
+  --ui-stitch-border: rgba(74, 63, 46, 0.7);
+  --ui-shadow-color: #070605;
+
+  --paper-grain-rgba: rgba(212, 165, 72, 0.025);
+  --paper-top-gleam: rgba(255, 244, 214, 0.04);
+
+  --scrollbar-thumb: #5A4A35;
+  --scrollbar-track: #13100D;
+}
+
+/* Mandatory ink preservation on all solid Gold fills in Light & Dark modes */
+[data-keep-ink='true'] {
+  color: #241C14 !important;
+}
+[data-keep-ink='true'] .keep-ink-sub {
+  color: #5C3B04 !important;
+}
+
+/* Base Viewport — Full-Screen Game Client (No Page Scroll) */
+html {
+  font-size: calc(16px * var(--ui-scale, 1));
+  overflow: hidden;
+}
+
+html,
+body,
+#root {
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: var(--bg-lacquer-deep);
+  color: var(--ui-text);
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+
+/* Accessible High-Contrast Focus Ring */
+*:focus-visible {
+  outline: 3px solid #D98A00;
+  outline-offset: 2px;
+}
+
+/* Typography Utilities */
+.font-display {
+  font-family: var(--font-display);
+}
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* Embossed Gold Foil Headline (Main Menu Title) */
+.gold-foil-emboss {
+  font-family: var(--font-display);
+  font-weight: 800;
+  background: linear-gradient(180deg, #FFF7D6 0%, #F7DA7E 38%, #E5B33A 72%, #C48A1E 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.5px #241C14;
+  paint-order: stroke fill;
+  filter: drop-shadow(3px 3px 0 #241C14);
+}
+
+/* Cel-Shaded Cartoon Text Stroke (Stage Callouts / Nameplates) */
+.cartoon-text-stroke {
+  font-family: var(--font-display);
+  font-weight: 800;
+  -webkit-text-stroke: 2.2px #18181B;
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 #18181B;
+}
+
+/* Hard Offset Shadows — Zero Blur */
+.shadow-paper-badge {
+  box-shadow: 1.5px 1.5px 0 var(--ui-shadow-color);
+}
+.shadow-paper-xs {
+  box-shadow: 2px 2px 0 var(--ui-shadow-color);
+}
+.shadow-paper-sm {
+  box-shadow: 3px 3px 0 var(--ui-shadow-color);
+}
+.shadow-paper-md {
+  box-shadow: 4px 4px 0 var(--ui-shadow-color);
+}
+.shadow-paper-lg {
+  box-shadow: 5px 5px 0 var(--ui-shadow-color);
+}
+.shadow-paper-modal {
+  box-shadow: 6px 6px 0 var(--ui-shadow-color);
+}
+
+/* GPU-Lightweight CSS Paper Craft Surface */
+.anime-paper-surface {
+  background-image:
+    linear-gradient(180deg, var(--paper-top-gleam) 0%, transparent 28%),
+    repeating-linear-gradient(
+      -45deg,
+      var(--paper-grain-rgba) 0px,
+      var(--paper-grain-rgba) 1px,
+      transparent 1px,
+      transparent 6px
+    );
+}
+
+/* 3-Band Stepped Cel-Shaded Button Fills (0-18% highlight / 18-86% body / 86-100% shade) */
+.btn-cel-gold {
+  background: linear-gradient(
+    180deg,
+    #FCE8A6 0%,
+    #FCE8A6 18%,
+    #E5B33A 18%,
+    #E5B33A 86%,
+    #C9921F 86%,
+    #C9921F 100%
+  );
+  border-color: var(--ui-border-solid);
+}
+.btn-cel-jade {
+  background: linear-gradient(
+    180deg,
+    #33A77E 0%,
+    #33A77E 18%,
+    #1F8260 18%,
+    #1F8260 86%,
+    #16664B 86%,
+    #16664B 100%
+  );
+  border-color: var(--ui-border-solid);
+  color: #FFFCF5;
+}
+.btn-cel-vermilion {
+  background: linear-gradient(
+    180deg,
+    #DF5343 0%,
+    #DF5343 18%,
+    #C93B2B 18%,
+    #C93B2B 86%,
+    #A22B1E 86%,
+    #A22B1E 100%
+  );
+  border-color: var(--ui-border-solid);
+  color: #FFFCF5;
+}
+.btn-cel-lacquer {
+  background: linear-gradient(
+    180deg,
+    #FFFFFF 0%,
+    #FFFFFF 18%,
+    #FFFCF5 18%,
+    #FFFCF5 88%,
+    #EFE4CD 88%,
+    #EFE4CD 100%
+  );
+  border-color: var(--ui-border);
+  color: #241C14;
+}
+:root[data-theme='dark'] .btn-cel-lacquer {
+  background: linear-gradient(
+    180deg,
+    #30281F 0%,
+    #30281F 18%,
+    #231D17 18%,
+    #231D17 88%,
+    #17130F 88%,
+    #17130F 100%
+  );
+  border-color: #5A4A35;
+  color: #F4EDE0;
+}
+
+/* Tactile Paper Press Physics */
+.paper-press {
+  transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 110ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms ease;
+}
+.paper-press:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ui-shadow-color);
+}
+.paper-press:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ui-shadow-color);
+}
+
+.paper-press-mini {
+  transition: transform 100ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 100ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.paper-press-mini:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ui-shadow-color);
+}
+.paper-press-mini:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Diagonal Anime Gleam Sweep on Hover (500ms) */
+.game-btn-sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.game-btn-sheen::after {
+  content: '';
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: -45%;
+  width: 36%;
+  pointer-events: none;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.32) 50%,
+    transparent 100%
+  );
+  transform: translate3d(-150%, 0, 0) skewX(-20deg);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+.game-btn-sheen:hover:not(:disabled)::after {
+  transform: translate3d(440%, 0, 0) skewX(-20deg);
+  opacity: 1;
+}
+
+/* Virtualized Log Row */
+.log-row-virtual {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 34px;
+}
+
+/* Native Scroll-Snap Carousel Track */
+.carousel-track-clean {
+  overscroll-behavior-x: contain;
+  touch-action: manipulation;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.carousel-track-clean::-webkit-scrollbar {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .carousel-track-smooth {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Custom Paper-Ink Scrollbar (6px) */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+@supports not (scrollbar-color: auto) {
+  .custom-scrollbar {
+    scrollbar-width: auto;
+  }
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+    border-radius: 9999px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+}
+
+/* GPU-Only Keyframes (transform + opacity strictly) */
+@keyframes uiPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale3d(0.97, 0.97, 1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes modalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPanelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale3d(0.95, 0.95, 1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes tabPillIn {
+  from {
+    opacity: 0.4;
+    transform: scale3d(0.94, 0.94, 1);
+  }
+  to {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes floatUpFade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale3d(0.92, 0.92, 1);
+  }
+  20% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -22px, 0) scale3d(0.96, 0.96, 1);
+  }
+}
+
+@keyframes diamondPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: rotate(45deg) scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(45deg) scale(1.12);
+  }
+}
+
+@keyframes dustFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(12px, -96px, 0);
+  }
+}
+
+@keyframes zaWarudoRipplePulse {
+  0% {
+    opacity: 0.92;
+    transform: translate3d(-50%, -50%, 0) scale3d(0.06, 0.06, 1);
+  }
+  42% {
+    opacity: 0.85;
+    transform: translate3d(-50%, -50%, 0) scale3d(1.18, 1.18, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale3d(2.1, 2.1, 1);
+  }
+}
+
+@keyframes cutInSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-14%, 0, 0) rotate(-2deg);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(-2deg);
+  }
+}
+
+@keyframes progressLinearFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes paperPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.72;
+  }
+}
+
+.animate-ui-pop-in,
+.animate-panel-in {
+  animation: uiPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-paper-pulse {
+  animation: paperPulse 1.3s ease-in-out infinite;
+}
+.animate-modal-backdrop-in {
+  animation: modalBackdropIn 160ms ease-out both;
+}
+.animate-modal-panel-in {
+  animation: modalPanelIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-tab-pill-in {
+  animation: tabPillIn 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.animate-float-up-fade {
+  animation: floatUpFade 700ms ease-out both;
+}
+.animate-diamond-pulse {
+  animation: diamondPulse 1.8s ease-in-out infinite;
+}
+.animate-dust-float {
+  animation: dustFloat 5.5s linear infinite;
+}
+.animate-cutin-slide {
+  animation: cutInSlideIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.za-warudo-ripple {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 110vmax;
+  height: 110vmax;
+  border-radius: 9999px;
+  pointer-events: none;
+  mix-blend-mode: difference;
+  background: radial-gradient(
+    circle,
+    rgba(255, 249, 235, 0.08) 0%,
+    rgba(252, 232, 166, 0.72) 48%,
+    rgba(229, 179, 58, 0.92) 58%,
+    rgba(201, 59, 43, 0.65) 66%,
+    rgba(0, 0, 0, 0) 74%
+  );
+  will-change: transform, opacity;
+  animation: zaWarudoRipplePulse 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Warm Lacquer Speedlines for Anime Cut-In */
+.anime-speedlines {
+  background-image:
+    repeating-linear-gradient(
+      -16deg,
+      transparent 0px,
+      transparent 9px,
+      rgba(252, 232, 166, 0.08) 9px,
+      rgba(252, 232, 166, 0.08) 10.5px,
+      transparent 10.5px,
+      transparent 24px,
+      rgba(201, 59, 43, 0.09) 24px,
+      rgba(201, 59, 43, 0.09) 25.5px
+    ),
+    linear-gradient(102deg, #1C1712 0%, #251F18 48%, #14110E 100%);
+}
+
+/* ============================================================================
+ * LITE / REDUCED-FX MODE & REDUCED MOTION
+ * ============================================================================ */
+.game-reduced-fx .game-btn-sheen::after,
+[data-lite-mode='true'] .game-btn-sheen::after {
+  display: none !important;
+  transition: none !important;
+}
+
+.game-reduced-fx .anime-paper-surface,
+[data-lite-mode='true'] .anime-paper-surface {
+  background-image: none !important;
+}
+
+.game-reduced-fx .menu-ambient-fx,
+[data-lite-mode='true'] .menu-ambient-fx,
+.game-reduced-fx .za-warudo-ripple,
+[data-lite-mode='true'] .za-warudo-ripple {
+  display: none !important;
+}
+
+.game-reduced-fx *,
+[data-lite-mode='true'] * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.game-reduced-fx .animate-diamond-pulse,
+[data-lite-mode='true'] .animate-diamond-pulse,
+.game-reduced-fx .animate-paper-pulse,
+[data-lite-mode='true'] .animate-paper-pulse,
+.game-reduced-fx .animate-dust-float,
+[data-lite-mode='true'] .animate-dust-float {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-btn-sheen::after,
+  .menu-ambient-fx,
+  .za-warudo-ripple {
+    display: none !important;
+  }
+
+  .anime-paper-surface {
+    background-image: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

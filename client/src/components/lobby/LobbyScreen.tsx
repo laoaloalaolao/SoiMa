@@ -1,22 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
+  BookOpen,
   Check,
   Compass,
   Copy,
   Film,
   Globe,
+  KeyRound,
   Link2,
   Lock,
   LogOut,
   Moon,
   Play,
+  Plus,
   Settings,
   Sliders,
   Sparkles,
+  Sun,
   User,
   Users,
+  Zap,
 } from 'lucide-react';
 import {
   APPEARANCE_STORAGE_KEY,
@@ -31,17 +35,21 @@ import { PublicRoomsHub } from './PublicRoomsHub';
 import { WaitingRoomMembers } from './WaitingRoomMembers';
 import { LobbyRoleSetup } from './LobbyRoleSetup';
 import { RoomSettingsPanel } from './RoomSettingsPanel';
+import { InteractiveRoleCardDeck } from './InteractiveRoleCardDeck';
 import { VoiceAudioControls } from '../audio/VoiceAudioControls';
-import { MysticAtmosphere } from '../ui/MysticAtmosphere';
 import {
-  MysticBadge,
-  MysticButton,
-  MysticConfirmModal,
-  MysticDrawer,
-  MysticTabBar,
-  type MysticTabItem,
-  useMysticApp,
-} from '../ui/MysticPrimitives';
+  GameBadge,
+  GameButton,
+  GameDrawer,
+  GameInput,
+  GameModal,
+  GamePanel,
+  GameTabs,
+  type GameTabItem,
+} from '../ui';
+import { useGameApp } from '../../stores/gameAppContext';
+import { useUiPreferences } from '../../stores/uiPreferences';
+import { getUiStrings } from '../../config/uiI18n';
 import type {
   AuraEmoteId,
   PlayerAppearance,
@@ -89,8 +97,15 @@ export interface LobbyScreenProps {
   onTogglePeerLocalMute: (playerId: string) => void;
 }
 
-type HomeTabId = 'rooms' | 'studio';
 type WaitingTabId = 'members' | 'roles' | 'settings';
+
+const GOLD_DUST_MOTES = [
+  { left: '14%', top: '74%', size: 4, delay: '0s', dur: '5.2s' },
+  { left: '32%', top: '82%', size: 3, delay: '1.1s', dur: '6.1s' },
+  { left: '54%', top: '70%', size: 5, delay: '0.5s', dur: '5.8s' },
+  { left: '72%', top: '86%', size: 3, delay: '2.0s', dur: '5.4s' },
+  { left: '84%', top: '76%', size: 4, delay: '1.6s', dur: '6.4s' },
+] as const;
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
@@ -101,7 +116,6 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   } catch {
     // Fallback below
   }
-
   try {
     const textarea = document.createElement('textarea');
     textarea.value = text;
@@ -118,75 +132,44 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-const EclipseCrestIcon: React.FC = React.memo(function EclipseCrestIcon() {
-  const reducedMotion = useReducedMotion();
-
+const GoldWolfCrest: React.FC<{ size?: number }> = React.memo(function GoldWolfCrest({
+  size = 36,
+}) {
   return (
-    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/45 bg-gradient-to-br from-violet-950/95 via-[#13162b] to-amber-950/60 shadow-[0_0_24px_-6px_rgba(139,92,246,0.65)]">
-      {/* Outer rotating lunar gold ring */}
-      <motion.svg
-        viewBox="0 0 44 44"
-        aria-hidden="true"
-        animate={reducedMotion ? undefined : { rotate: 360 }}
-        transition={
-          reducedMotion
-            ? undefined
-            : { duration: 24, ease: 'linear', repeat: Infinity }
-        }
-        className="pointer-events-none absolute inset-0 h-full w-full"
-      >
-        <circle
-          cx="22"
-          cy="22"
-          r="19"
-          fill="none"
-          stroke="#fbbf24"
-          strokeOpacity="0.35"
-          strokeWidth="1"
-          strokeDasharray="5 4"
-        />
-      </motion.svg>
-
-      {/* Counter-rotating inner amethyst sigil ring */}
-      <motion.svg
-        viewBox="0 0 44 44"
-        aria-hidden="true"
-        animate={reducedMotion ? undefined : { rotate: -360 }}
-        transition={
-          reducedMotion
-            ? undefined
-            : { duration: 16, ease: 'linear', repeat: Infinity }
-        }
-        className="pointer-events-none absolute inset-0 h-full w-full"
-      >
-        <circle
-          cx="22"
-          cy="22"
-          r="14.5"
-          fill="none"
-          stroke="#a78bfa"
-          strokeOpacity="0.4"
-          strokeWidth="0.9"
-          strokeDasharray="2 5"
-        />
-      </motion.svg>
-
-      <Moon className="relative z-10 h-5 w-5 text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.55)]" aria-hidden="true" />
-      <motion.span
-        aria-hidden="true"
-        animate={
-          reducedMotion
-            ? undefined
-            : { opacity: [0.65, 1, 0.65], scale: [0.9, 1.15, 0.9] }
-        }
-        transition={
-          reducedMotion
-            ? undefined
-            : { duration: 2.4, ease: 'easeInOut', repeat: Infinity }
-        }
-        className="absolute right-1.5 top-1.5 z-10 h-2 w-2 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(225,29,72,0.9)]"
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 40 40"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <rect
+        x="2"
+        y="2"
+        width="36"
+        height="36"
+        rx="8"
+        fill="#FCE8A6"
+        stroke="#241C14"
+        strokeWidth="2.5"
       />
-    </div>
+      <rect
+        x="5"
+        y="5"
+        width="30"
+        height="30"
+        rx="5"
+        fill="#E5B33A"
+        stroke="#8F5E08"
+        strokeWidth="1"
+      />
+      <path
+        d="M25.5 11.5A10.5 10.5 0 1 0 30.5 27a8.5 8.5 0 1 1-5-15.5Z"
+        fill="#241C14"
+      />
+      <polygon points="27,13 29,16 27,19 25,16" fill="#C93B2B" />
+    </svg>
   );
 });
 
@@ -220,22 +203,44 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 }) => {
   const {
     publicRooms,
+    onCreateRoomWithOptions,
     onUpdateVisibility,
     isActionPending,
     onReplayIntroCutscene,
-  } = useMysticApp();
-  const reducedMotion = useReducedMotion();
+    openSettings,
+    openCodex,
+  } = useGameApp();
+  const {
+    resolvedTheme,
+    reducedEffects,
+    language,
+    toggleLightDark,
+    toggleReducedEffects,
+    toggleLanguage,
+  } = useUiPreferences();
+  const t = getUiStrings(language);
 
   const [playerName, setPlayerName] = useState<string>(getSavedName);
-  const [appearance, setAppearance] =
-    useState<PlayerAppearance>(getDefaultAppearance);
+  const [appearance, setAppearance] = useState<PlayerAppearance>(getDefaultAppearance);
   const [previewMode, setPreviewMode] = useState<'human' | 'wolf'>('human');
   const [roomCodeInput, setRoomCodeInput] = useState<string>(() =>
     (initialRoomCode || '').toUpperCase().slice(0, 5)
   );
-  const [homeTab, setHomeTab] = useState<HomeTabId>('rooms');
   const [waitingTab, setWaitingTab] = useState<WaitingTabId>('members');
-  const [studioOpen, setStudioOpen] = useState(false);
+
+  // Main Menu Modals
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [roomsModalOpen, setRoomsModalOpen] = useState(() => Boolean(initialRoomCode));
+  const [roomsModalFocusCode, setRoomsModalFocusCode] = useState(() => Boolean(initialRoomCode));
+  const [studioModalOpen, setStudioModalOpen] = useState(false);
+
+  // Create Room Form State
+  const [createRoomName, setCreateRoomName] = useState('');
+  const [createIsPublic, setCreateIsPublic] = useState(true);
+  const [createNameError, setCreateNameError] = useState<string | null>(null);
+
+  // Waiting Room Drawer & Leave Confirm
+  const [studioDrawerOpen, setStudioDrawerOpen] = useState(false);
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 
   const [copiedCode, setCopiedCode] = useState(false);
@@ -254,10 +259,21 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   useEffect(() => {
     if (initialRoomCode) {
       setRoomCodeInput(initialRoomCode.toUpperCase().slice(0, 5));
-      setHomeTab('rooms');
+      setRoomsModalFocusCode(true);
+      setRoomsModalOpen(true);
     }
   }, [initialRoomCode]);
 
+  // Close Main Menu modals upon entering a room
+  useEffect(() => {
+    if (room) {
+      setCreateModalOpen(false);
+      setRoomsModalOpen(false);
+      setStudioModalOpen(false);
+    }
+  }, [room]);
+
+  // Poll public tunnel URL when running locally
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const isLocalHost =
@@ -267,34 +283,25 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
     let cancelled = false;
     let attempts = 0;
-    const maxAttempts = 20;
-
     const pollPublicUrl = async () => {
       if (cancelled) return;
       attempts += 1;
       try {
-        const res = await fetch(`${SERVER_URL}/api/public-url`, {
-          cache: 'no-store',
-        });
+        const res = await fetch(`${SERVER_URL}/api/public-url`, { cache: 'no-store' });
         if (res.ok) {
           const data = (await res.json()) as { publicUrl?: string | null };
-          if (
-            !cancelled &&
-            typeof data.publicUrl === 'string' &&
-            data.publicUrl.startsWith('https://')
-          ) {
+          if (!cancelled && typeof data.publicUrl === 'string' && data.publicUrl.startsWith('https://')) {
             setPublicUrl(data.publicUrl);
             return;
           }
         }
       } catch {
-        // Ignore transient fetch errors while tunnel starts
+        // Ignore transient fetch errors
       }
-      if (!cancelled && attempts < maxAttempts) {
+      if (!cancelled && attempts < 20) {
         window.setTimeout(pollPublicUrl, 2000);
       }
     };
-
     void pollPublicUrl();
     return () => {
       cancelled = true;
@@ -306,28 +313,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       if (codeTimerRef.current) window.clearTimeout(codeTimerRef.current);
       if (linkTimerRef.current) window.clearTimeout(linkTimerRef.current);
       if (publicUrlTimerRef.current) window.clearTimeout(publicUrlTimerRef.current);
-      if (appearanceEmitTimerRef.current)
-        window.clearTimeout(appearanceEmitTimerRef.current);
+      if (appearanceEmitTimerRef.current) window.clearTimeout(appearanceEmitTimerRef.current);
     };
   }, []);
 
   const myPlayer = useMemo(
-    () =>
-      room && myPlayerId
-        ? room.players.find((p) => p.id === myPlayerId) ?? null
-        : null,
+    () => (room && myPlayerId ? room.players.find((p) => p.id === myPlayerId) ?? null : null),
     [room, myPlayerId]
   );
 
   useEffect(() => {
     if (hadRoomRef.current && !room) {
-      setStudioOpen(false);
+      setStudioDrawerOpen(false);
       setLeaveConfirmOpen(false);
       setWaitingTab('members');
       setAppearance((prev) =>
-        prev.auraEmote && prev.auraEmote !== 'none'
-          ? { ...prev, auraEmote: 'none' }
-          : prev
+        prev.auraEmote && prev.auraEmote !== 'none' ? { ...prev, auraEmote: 'none' } : prev
       );
     }
     hadRoomRef.current = Boolean(room);
@@ -335,19 +336,14 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
   useEffect(() => {
     if (!myPlayer?.appearance) return;
-    // Avoid stale intermediate server room:state echoes snapping back while editing inside Lobby
     const hasPendingLocalEmit = pendingAppearanceEmitRef.current !== null;
-    const recentlyEditedLocally =
-      Date.now() - lastLocalAppearanceEditRef.current < 1200;
+    const recentlyEditedLocally = Date.now() - lastLocalAppearanceEditRef.current < 1200;
 
     setAppearance((prev) => {
-      const serverSkin =
-        myPlayer.appearance.characterSkin ?? prev.characterSkin ?? 'none';
-      const serverModel =
-        myPlayer.appearance.characterModel ?? prev.characterModel ?? 'classic';
+      const serverSkin = myPlayer.appearance.characterSkin ?? prev.characterSkin ?? 'none';
+      const serverModel = myPlayer.appearance.characterModel ?? prev.characterModel ?? 'classic';
       const serverForm = myPlayer.appearance.characterForm;
-      const serverAccessory =
-        myPlayer.appearance.accessory ?? prev.accessory ?? 'none';
+      const serverAccessory = myPlayer.appearance.accessory ?? prev.accessory ?? 'none';
       const serverHat = myPlayer.appearance.hatStyle ?? prev.hatStyle;
       const serverPose = myPlayer.appearance.auraPose ?? prev.auraPose ?? 'none';
       const serverWolf = myPlayer.appearance.wolfStyle ?? prev.wolfStyle ?? 'timber';
@@ -360,12 +356,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         serverHat !== prev.hatStyle ||
         serverPose !== (prev.auraPose ?? 'none') ||
         serverWolf !== (prev.wolfStyle ?? 'timber') ||
-        (myPlayer.appearance.shirtColor &&
-          myPlayer.appearance.shirtColor !== prev.shirtColor) ||
-        (myPlayer.appearance.skinColor &&
-          myPlayer.appearance.skinColor !== prev.skinColor) ||
-        (myPlayer.appearance.hatColor &&
-          myPlayer.appearance.hatColor !== prev.hatColor);
+        (myPlayer.appearance.shirtColor && myPlayer.appearance.shirtColor !== prev.shirtColor) ||
+        (myPlayer.appearance.skinColor && myPlayer.appearance.skinColor !== prev.skinColor) ||
+        (myPlayer.appearance.hatColor && myPlayer.appearance.hatColor !== prev.hatColor);
 
       if ((hasPendingLocalEmit || recentlyEditedLocally) && differsFromLocal) {
         return prev;
@@ -377,10 +370,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         hatColor: myPlayer.appearance.hatColor || prev.hatColor,
         characterModel: serverModel,
         wolfStyle: serverWolf,
-        skinColor:
-          myPlayer.appearance.skinColor ??
-          prev.skinColor ??
-          (SKIN_COLORS[1] ?? '#f5cba7'),
+        skinColor: myPlayer.appearance.skinColor ?? prev.skinColor ?? (SKIN_COLORS[1] ?? '#f5cba7'),
         accessory: serverAccessory,
         characterSkin: serverSkin,
         characterForm: serverForm,
@@ -388,23 +378,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         auraEmote: myPlayer.appearance.auraEmote ?? 'none',
       };
     });
-  }, [
-    myPlayer?.appearance?.shirtColor,
-    myPlayer?.appearance?.hatStyle,
-    myPlayer?.appearance?.hatColor,
-    myPlayer?.appearance?.characterModel,
-    myPlayer?.appearance?.wolfStyle,
-    myPlayer?.appearance?.skinColor,
-    myPlayer?.appearance?.accessory,
-    myPlayer?.appearance?.characterSkin,
-    myPlayer?.appearance?.characterForm,
-    myPlayer?.appearance?.auraPose,
-    myPlayer?.appearance?.auraEmote,
-  ]);
+  }, [myPlayer?.appearance]);
 
   const handleNameChange = useCallback((value: string) => {
     const trimmedLength = value.slice(0, 18);
     setPlayerName(trimmedLength);
+    setCreateNameError(null);
     try {
       localStorage.setItem(NAME_STORAGE_KEY, trimmedLength);
     } catch {
@@ -449,16 +428,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       }
       if (room) {
         pendingAppearanceEmitRef.current = next;
-        if (appearanceEmitTimerRef.current) {
-          window.clearTimeout(appearanceEmitTimerRef.current);
-        }
+        if (appearanceEmitTimerRef.current) window.clearTimeout(appearanceEmitTimerRef.current);
         appearanceEmitTimerRef.current = window.setTimeout(() => {
           appearanceEmitTimerRef.current = null;
           const latest = pendingAppearanceEmitRef.current;
           pendingAppearanceEmitRef.current = null;
-          if (latest) {
-            onUpdateAppearance(latest);
-          }
+          if (latest) onUpdateAppearance(latest);
         }, 120);
       }
     },
@@ -469,14 +444,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     if (appearance.auraEmote && appearance.auraEmote !== 'none') {
       onSelectEmote?.('none');
     }
-    const next = createRandomizedAppearance(appearance, previewMode);
-    handleAppearanceChange(next);
+    handleAppearanceChange(createRandomizedAppearance(appearance, previewMode));
   }, [appearance, handleAppearanceChange, onSelectEmote, previewMode]);
 
   const handleCopyCode = useCallback(async () => {
     if (!room) return;
-    const ok = await copyTextToClipboard(room.roomCode);
-    if (ok) {
+    if (await copyTextToClipboard(room.roomCode)) {
       setCopiedCode(true);
       if (codeTimerRef.current) window.clearTimeout(codeTimerRef.current);
       codeTimerRef.current = window.setTimeout(() => setCopiedCode(false), 2000);
@@ -486,9 +459,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const handleCopyInviteLink = useCallback(async () => {
     if (!room) return;
     const shareOrigin = publicUrl || window.location.origin;
-    const inviteUrl = `${shareOrigin}?room=${room.roomCode}`;
-    const ok = await copyTextToClipboard(inviteUrl);
-    if (ok) {
+    if (await copyTextToClipboard(`${shareOrigin}?room=${room.roomCode}`)) {
       setCopiedLink(true);
       if (linkTimerRef.current) window.clearTimeout(linkTimerRef.current);
       linkTimerRef.current = window.setTimeout(() => setCopiedLink(false), 2000);
@@ -497,80 +468,53 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
   const handleCopyPublicUrl = useCallback(async () => {
     if (!publicUrl) return;
-    const ok = await copyTextToClipboard(publicUrl);
-    if (ok) {
+    if (await copyTextToClipboard(publicUrl)) {
       setCopiedPublicUrl(true);
       if (publicUrlTimerRef.current) window.clearTimeout(publicUrlTimerRef.current);
-      publicUrlTimerRef.current = window.setTimeout(
-        () => setCopiedPublicUrl(false),
-        2000
-      );
+      publicUrlTimerRef.current = window.setTimeout(() => setCopiedPublicUrl(false), 2000);
     }
   }, [publicUrl]);
+
+  const handleCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!connected || isActionPending('createRoom')) return;
+    const cleaned = playerName.trim();
+    if (!cleaned) {
+      setCreateNameError('Nhập tên hiển thị.');
+      return;
+    }
+    const trimmedRoom = createRoomName.trim();
+    onCreateRoomWithOptions(cleaned, appearance, {
+      isPublic: createIsPublic,
+      ...(trimmedRoom ? { roomName: trimmedRoom } : {}),
+    });
+  };
 
   const selectedCharacterLabel = useMemo(
     () => resolveSelectedCharacterLabel(appearance),
     [appearance]
   );
-
   const selectedCharacterAccent = useMemo(() => {
     const skinId = appearance.characterSkin ?? 'none';
     if (skinId !== 'none') {
-      return (
-        CHARACTER_SKIN_OPTIONS.find((item) => item.value === skinId)?.accentColor ??
-        '#8b5cf6'
-      );
+      return CHARACTER_SKIN_OPTIONS.find((item) => item.value === skinId)?.accentColor ?? '#E5B33A';
     }
-    return appearance.shirtColor || '#f59e0b';
+    return appearance.shirtColor || '#E5B33A';
   }, [appearance.characterSkin, appearance.shirtColor]);
 
   const selectedCharacterPortraitUrl = useMemo(
-    () =>
-      getCharacterPortraitUrl(
-        appearance.characterSkin,
-        appearance.characterForm
-      ),
+    () => getCharacterPortraitUrl(appearance.characterSkin, appearance.characterForm),
     [appearance.characterForm, appearance.characterSkin]
   );
 
-  const homeTabs = useMemo<ReadonlyArray<MysticTabItem<HomeTabId>>>(
-    () => [
-      {
-        id: 'rooms',
-        label: 'Sảnh Phòng',
-        icon: <Compass className="h-4 w-4" />,
-        badge: publicRooms.length > 0 ? publicRooms.length : undefined,
-      },
-      {
-        id: 'studio',
-        label: 'Tủ Nhân Vật & Đặt Tên',
-        icon: <Sparkles className="h-4 w-4" />,
-      },
-    ],
-    [publicRooms.length]
-  );
-
-  const waitingTabs = useMemo<ReadonlyArray<MysticTabItem<WaitingTabId>>>(() => {
+  const waitingTabs = useMemo<ReadonlyArray<GameTabItem<WaitingTabId>>>(() => {
     const count = room?.players.length ?? 0;
     return [
-      {
-        id: 'members',
-        label: 'Thành Viên & Mã Phòng',
-        icon: <Users className="h-4 w-4" />,
-        badge: `${count}/${MAX_PLAYERS}`,
-      },
-      {
-        id: 'roles',
-        label: 'Tùy Chỉnh Vai Trò',
-        icon: <Sliders className="h-4 w-4" />,
-      },
-      {
-        id: 'settings',
-        label: 'Thời Gian & Luật Chơi',
-        icon: <Settings className="h-4 w-4" />,
-      },
+      { id: 'members', label: t.members, icon: <Users className="h-3.5 w-3.5" />, badge: `${count}/${MAX_PLAYERS}` },
+      { id: 'roles', label: t.roles, icon: <Sliders className="h-3.5 w-3.5" /> },
+      { id: 'settings', label: t.roomRules, icon: <Settings className="h-3.5 w-3.5" /> },
     ];
-  }, [room?.players.length]);
+  }, [room?.players.length, t.members, t.roles, t.roomRules]);
 
   const isHost = Boolean(room && myPlayerId && room.hostId === myPlayerId);
   const playerCount = room?.players.length ?? 0;
@@ -583,549 +527,671 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const isStartingGame = isActionPending('startGame');
   const isUpdatingVisibility = isActionPending('updateVisibility');
   const isLeavingRoom = isActionPending('leaveRoom');
+  const isCreating = isActionPending('createRoom');
 
+  // ============================================================================
+  // STATE A: FULL-SCREEN MAIN MENU (Warm Lacquer Stage + Diorama + Left Rail)
+  // ============================================================================
+  if (!room) {
+    return (
+      <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-lacquer-deep)] text-[var(--text-on-stage)] flex flex-col">
+        {/* Subtle Warm Lacquer Vignette */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 75% 65% at 72% 45%, rgba(229, 179, 58, 0.14), transparent 64%), radial-gradient(ellipse 50% 45% at 15% 85%, rgba(201, 59, 43, 0.1), transparent 60%)',
+          }}
+        />
+
+        {/* Ambient Diagonal Sunlight Rays & Gold Dust Motes (auto-disabled in Lite Mode) */}
+        {!reducedEffects && (
+          <div aria-hidden="true" className="menu-ambient-fx pointer-events-none absolute inset-0 overflow-hidden">
+            <div
+              className="absolute -top-24 right-[18%] h-[135%] w-40 rotate-[18deg] opacity-[0.07]"
+              style={{
+                background: 'linear-gradient(180deg, #FCE8A6 0%, transparent 78%)',
+              }}
+            />
+            {GOLD_DUST_MOTES.map((mote, i) => (
+              <span
+                key={i}
+                style={{
+                  left: mote.left,
+                  top: mote.top,
+                  width: `${mote.size}px`,
+                  height: `${mote.size}px`,
+                  animationDelay: mote.delay,
+                  animationDuration: mote.dur,
+                }}
+                className="absolute rotate-45 bg-[#FCE8A6] animate-dust-float"
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Top-Right Command Dock */}
+        <div className="relative z-20 flex items-center justify-end px-3 pt-3 sm:px-6 sm:pt-4 pt-safe shrink-0">
+          <GamePanel
+            variant="elevated"
+            noPadding
+            className="px-2 py-1.5 flex flex-wrap items-center gap-1.5"
+          >
+            <GameButton
+              variant="lacquer"
+              size="xs"
+              onClick={toggleLightDark}
+              title={resolvedTheme === 'dark' ? t.themeLight : t.themeDark}
+              aria-label={t.themeLabel}
+              className="h-8 w-8 px-0"
+            >
+              {resolvedTheme === 'dark' ? (
+                <Sun className="h-3.5 w-3.5" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
+            </GameButton>
+
+            <GameButton
+              variant={reducedEffects ? 'jade' : 'lacquer'}
+              size="xs"
+              onClick={toggleReducedEffects}
+              title={t.liteMode}
+              aria-label={t.liteMode}
+              className="h-8 w-8 px-0"
+            >
+              <Zap className="h-3.5 w-3.5" />
+            </GameButton>
+
+            <GameButton
+              variant="lacquer"
+              size="xs"
+              onClick={toggleLanguage}
+              title={t.languageLabel}
+              className="font-mono-code font-extrabold"
+            >
+              {language.toUpperCase()}
+            </GameButton>
+
+            <GameButton
+              variant="lacquer"
+              size="xs"
+              data-testid="lobby-replay-intro-btn"
+              onClick={() => onReplayIntroCutscene?.()}
+              title={t.replayIntro}
+              aria-label={t.replayIntro}
+              className="h-8 w-8 px-0"
+            >
+              <Film className="h-3.5 w-3.5" />
+            </GameButton>
+
+            {publicUrl && (
+              <GameButton
+                variant="lacquer"
+                size="xs"
+                onClick={() => void handleCopyPublicUrl()}
+                title={publicUrl}
+                icon={copiedPublicUrl ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+              >
+                {copiedPublicUrl ? t.copied : t.onlineLink}
+              </GameButton>
+            )}
+
+            <GameBadge variant={connected ? 'jade' : 'gold'} size="xs" pulse>
+              {connected ? t.connected : t.connecting}
+            </GameBadge>
+
+            {/* Vertical Ink Divider */}
+            <span
+              aria-hidden="true"
+              className="mx-0.5 h-5 w-[2px] bg-[#241C14]/30 dark:bg-[#5A4A35]"
+            />
+
+            {/* Player Profile Button */}
+            <button
+              type="button"
+              onClick={() => setStudioModalOpen(true)}
+              title={t.characterStudio}
+              className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFF5D6] dark:bg-[#282114] pl-1 pr-2.5 text-xs font-extrabold text-[#241C14] dark:text-[#F4EDE0] shadow-paper-badge paper-press-mini"
+            >
+              <span className="h-6 w-6 shrink-0 overflow-hidden rounded-[5px] border border-[#241C14] bg-[#1C1712]">
+                <img
+                  src={selectedCharacterPortraitUrl}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-full w-full object-cover object-top"
+                />
+              </span>
+              <span className="max-w-[96px] truncate">
+                {playerName.trim() || t.unnamed}
+              </span>
+              <span
+                aria-hidden="true"
+                className="h-2.5 w-2.5 shrink-0 rotate-45 border border-[#241C14]"
+                style={{ backgroundColor: selectedCharacterAccent }}
+              />
+            </button>
+          </GamePanel>
+        </div>
+
+        {/* Main 2-Zone Stage: Left Command Rail + Right/Center Interactive Role Card Cover */}
+        <div className="relative z-10 flex-1 min-h-0 overflow-y-auto lg:overflow-hidden overscroll-contain custom-scrollbar">
+          <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col lg:flex-row items-center justify-center gap-6 px-4 pb-6 pt-2 sm:px-8">
+          {/* Left Command Rail (max-w-[460px]) */}
+          <section className="w-full max-w-[440px] flex flex-col gap-4 shrink-0">
+            {/* Title Lockup */}
+            <div className="space-y-2 animate-ui-pop-in">
+              <div className="flex items-center gap-3">
+                <GoldWolfCrest size={42} />
+                <div className="min-w-0">
+                  <h1 className="gold-foil-emboss text-4xl sm:text-5xl leading-none tracking-tight">
+                    {t.gameTitle}
+                  </h1>
+                </div>
+              </div>
+
+              {/* 2-Stroke SVG Ornate Rule */}
+              <svg
+                viewBox="0 0 360 12"
+                fill="none"
+                aria-hidden="true"
+                className="w-full max-w-[320px] h-3"
+              >
+                <line x1="0" y1="4" x2="360" y2="4" stroke="#E5B33A" strokeWidth="2.5" />
+                <line x1="0" y1="9" x2="240" y2="9" stroke="#D4A548" strokeOpacity="0.6" strokeWidth="1.2" />
+                <polygon points="10,0 14,4 10,8 6,4" fill="#FCE8A6" stroke="#241C14" strokeWidth="1" />
+              </svg>
+
+              <p className="font-mono-code text-xs font-bold text-[#F7DA7E]/90">
+                {t.gameTagline}
+              </p>
+            </div>
+
+            {/* Staggered Action Stack (60ms stagger) */}
+            <div className="flex flex-col gap-2.5">
+              <div className="animate-ui-pop-in" style={{ animationDelay: '60ms' }}>
+                <GameButton
+                  variant="gold"
+                  size="xl"
+                  fullWidth
+                  disabled={!connected}
+                  onClick={() => setCreateModalOpen(true)}
+                  icon={<Plus className="h-4 w-4 stroke-[2.6]" />}
+                >
+                  {t.createRoom}
+                </GameButton>
+              </div>
+
+              <div className="animate-ui-pop-in" style={{ animationDelay: '120ms' }}>
+                <GameButton
+                  variant="jade"
+                  size="lg"
+                  fullWidth
+                  disabled={!connected}
+                  onClick={() => {
+                    setRoomsModalFocusCode(false);
+                    setRoomsModalOpen(true);
+                  }}
+                  icon={<Compass className="h-4 w-4" />}
+                  badge={publicRooms.length}
+                >
+                  {t.publicRooms}
+                </GameButton>
+              </div>
+
+              <div
+                className="grid grid-cols-2 gap-2.5 animate-ui-pop-in"
+                style={{ animationDelay: '180ms' }}
+              >
+                <GameButton
+                  variant="lacquer"
+                  size="lg"
+                  fullWidth
+                  onClick={() => setStudioModalOpen(true)}
+                  icon={<Sparkles className="h-4 w-4" />}
+                >
+                  {t.characterStudio}
+                </GameButton>
+
+                <GameButton
+                  variant="lacquer"
+                  size="lg"
+                  fullWidth
+                  disabled={!connected}
+                  onClick={() => {
+                    setRoomsModalFocusCode(true);
+                    setRoomsModalOpen(true);
+                  }}
+                  icon={<KeyRound className="h-4 w-4" />}
+                >
+                  {t.joinByCode}
+                </GameButton>
+              </div>
+
+              <div
+                className="grid grid-cols-2 gap-2.5 animate-ui-pop-in"
+                style={{ animationDelay: '240ms' }}
+              >
+                <GameButton
+                  variant="lacquer"
+                  size="md"
+                  fullWidth
+                  onClick={() => openCodex()}
+                  icon={<BookOpen className="h-4 w-4" />}
+                >
+                  {t.codex}
+                </GameButton>
+
+                <GameButton
+                  variant="lacquer"
+                  size="md"
+                  fullWidth
+                  onClick={() => openSettings()}
+                  icon={<Settings className="h-4 w-4" />}
+                >
+                  {t.settings}
+                </GameButton>
+              </div>
+            </div>
+          </section>
+
+          {/* Center-Right Interactive Paper-Craft Role Card Deck (Zero AI Cover) */}
+          <div className="w-full lg:flex-1 min-w-0 flex items-center justify-center">
+            <InteractiveRoleCardDeck
+              variant="hero"
+              playerName={playerName.trim() || t.unnamed}
+              characterLabel={selectedCharacterLabel}
+              characterPortraitUrl={selectedCharacterPortraitUrl}
+              onOpenStudio={() => setStudioModalOpen(true)}
+              onOpenCodex={openCodex}
+            />
+          </div>
+          </div>
+        </div>
+
+        {/* Create Room Modal */}
+        <GameModal
+          open={createModalOpen}
+          onClose={() => setCreateModalOpen(false)}
+          title={t.createRoom}
+          icon={<Plus className="h-4 w-4" />}
+          tone="gold"
+          size="md"
+        >
+          <form onSubmit={handleCreateSubmit} className="space-y-3">
+            <GameInput
+              label="Tên hiển thị"
+              maxLength={18}
+              value={playerName}
+              onChange={(e) => handleNameChange(e.target.value)}
+              placeholder="VD: Thợ Săn Đêm"
+              icon={<User className="h-4 w-4" />}
+              error={createNameError}
+            />
+
+            <GameInput
+              label="Tên phòng"
+              maxLength={40}
+              value={createRoomName}
+              onChange={(e) => setCreateRoomName(e.target.value)}
+              placeholder={`Phòng của ${playerName.trim() || 'Bạn'}`}
+              rightSlot={
+                <span className="font-mono-code text-[11px] tabular-nums text-[#786753] dark:text-[#988B77]">
+                  {createRoomName.length}/40
+                </span>
+              }
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <GameButton
+                variant={createIsPublic ? 'jade' : 'lacquer'}
+                size="sm"
+                onClick={() => setCreateIsPublic(true)}
+                icon={<Globe className="h-3.5 w-3.5" />}
+              >
+                {t.publicMode}
+              </GameButton>
+              <GameButton
+                variant={!createIsPublic ? 'gold' : 'lacquer'}
+                size="sm"
+                onClick={() => setCreateIsPublic(false)}
+                icon={<Lock className="h-3.5 w-3.5" />}
+              >
+                {t.privateMode}
+              </GameButton>
+            </div>
+
+            <GameButton
+              type="submit"
+              variant="gold"
+              size="lg"
+              fullWidth
+              loading={isCreating}
+              disabled={!connected || isCreating}
+              icon={<Play className="h-4 w-4 fill-current" />}
+            >
+              {t.createRoom}
+            </GameButton>
+          </form>
+        </GameModal>
+
+        {/* Public Rooms & Join By Code Modal */}
+        <GameModal
+          open={roomsModalOpen}
+          onClose={() => setRoomsModalOpen(false)}
+          title={roomsModalFocusCode ? t.joinByCode : t.publicRooms}
+          icon={<Compass className="h-4 w-4" />}
+          tone="jade"
+          size="xl"
+        >
+          <PublicRoomsHub
+            playerName={playerName}
+            onPlayerNameChange={handleNameChange}
+            appearance={appearance}
+            connected={connected}
+            roomCodeInput={roomCodeInput}
+            onRoomCodeInputChange={setRoomCodeInput}
+            onJoinRoom={onJoinRoom}
+            autoFocusCode={roomsModalFocusCode}
+            onOpenCharacterStudio={() => {
+              setRoomsModalOpen(false);
+              setStudioModalOpen(true);
+            }}
+          />
+        </GameModal>
+
+        {/* Full Character Studio Modal */}
+        <GameModal
+          open={studioModalOpen}
+          onClose={() => setStudioModalOpen(false)}
+          title={t.characterStudio}
+          icon={<Sparkles className="h-4 w-4" />}
+          tone="gold"
+          size="full"
+          footer={
+            <GameButton variant="gold" size="sm" onClick={() => setStudioModalOpen(false)}>
+              {t.done}
+            </GameButton>
+          }
+        >
+          <CharacterStudio
+            playerName={playerName}
+            onPlayerNameChange={handleNameChange}
+            appearance={appearance}
+            onAppearanceChange={handleAppearanceChange}
+            previewMode={previewMode}
+            onChangePreviewMode={setPreviewMode}
+            onRandomize={handleRandomizeAppearance}
+            emoteMusicSnapshot={emoteMusicSnapshot}
+            onSelectEmote={handleSelectEmoteSafe}
+          />
+        </GameModal>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // STATE B: FULL-SCREEN WAITING ROOM (100vw x 100dvh, Panel-Only Scroll)
+  // ============================================================================
   return (
-    <div className="relative h-full w-full overflow-x-hidden overflow-y-auto mystic-bg-eclipse text-[#f1f5f9]">
-      <MysticAtmosphere variant={room ? 'waiting_room' : 'eclipse'} />
+    <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-lacquer-deep)] text-[var(--ui-text)] flex flex-col p-2.5 sm:p-4 gap-3 pt-safe pb-safe">
+      {/* Top Room Header Bar */}
+      <GamePanel
+        as="header"
+        variant="elevated"
+        noPadding
+        className="shrink-0 px-3 py-2.5"
+      >
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <GoldWolfCrest size={34} />
+            <h1 className="font-display text-base sm:text-lg font-extrabold truncate max-w-[210px] sm:max-w-[280px]">
+              {room.roomName}
+            </h1>
 
-      <div className="relative z-10 mx-auto flex min-h-full w-full max-w-7xl flex-col px-3.5 py-4 sm:px-6 lg:px-8">
-        <AnimatePresence mode="wait">
-          {!room ? (
-            <motion.div
-              key="lobby-home-hub"
-              initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: reducedMotion ? 0.01 : 0.2 }}
-              className="flex min-h-full flex-1 flex-col gap-5"
+            {isHost ? (
+              <GameButton
+                variant={room.isPublic ? 'jade' : 'lacquer'}
+                size="xs"
+                disabled={!connected || isUpdatingVisibility}
+                onClick={() => onUpdateVisibility(!room.isPublic, room.roomName)}
+                icon={room.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+              >
+                {room.isPublic ? t.publicMode : t.privateMode}
+              </GameButton>
+            ) : (
+              <GameBadge
+                variant={room.isPublic ? 'jade' : 'neutral'}
+                size="xs"
+                icon={room.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+              >
+                {room.isPublic ? t.publicMode : t.privateMode}
+              </GameBadge>
+            )}
+
+            <GameBadge variant="gold" size="md" className="font-mono-code tracking-wider">
+              #{room.roomCode}
+            </GameBadge>
+
+            <GameButton
+              variant="lacquer"
+              size="xs"
+              onClick={() => void handleCopyCode()}
+              icon={copiedCode ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
             >
-              {/* Top Hero Header */}
-              <header className="relative flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 sm:px-5">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 -z-10 rounded-2xl mystic-glass-strong mystic-border-glow"
-                />
-                <div className="flex min-w-0 items-center gap-3">
-                  <EclipseCrestIcon />
-                  <div className="min-w-0">
-                    <div className="relative inline-block max-w-full overflow-hidden">
-                      <h1 className="font-mystic truncate bg-gradient-to-r from-amber-100 via-amber-300 to-violet-300 bg-clip-text text-xl font-extrabold tracking-wide text-transparent sm:text-2xl drop-shadow-[0_2px_10px_rgba(245,158,11,0.22)]">
-                        MA SÓI 3D
-                      </h1>
-                      {!reducedMotion && (
-                        <motion.span
-                          aria-hidden="true"
-                          initial={{ x: '-120%', opacity: 0 }}
-                          animate={{ x: '220%', opacity: [0, 0.75, 0] }}
-                          transition={{
-                            duration: 2.8,
-                            repeat: Infinity,
-                            repeatDelay: 4.5,
-                            ease: 'easeInOut',
-                          }}
-                          className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-amber-100/35 to-transparent"
-                        />
-                      )}
-                    </div>
-                    <p className="truncate text-xs text-[#cbd5e1]">
-                      Nguyệt Thực Huyền Bí · 23 Vai Trò &amp; Voice Trực Tiếp
-                    </p>
-                  </div>
-                </div>
+              {copiedCode ? t.copied : t.copyCode}
+            </GameButton>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Compact Player Portrait Badge */}
-                  <button
-                    type="button"
-                    onClick={() => setHomeTab('studio')}
-                    title="Mở Tủ Nhân Vật & Đặt Tên"
-                    className="min-h-[40px] max-w-full inline-flex items-center gap-2 rounded-full border border-violet-500/35 bg-[#0c0e1d]/90 pl-1.5 pr-3 py-1 text-xs transition hover:border-amber-400/55 hover:bg-[#13162b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                  >
-                    <span
-                      className="relative h-7 w-7 shrink-0 overflow-hidden rounded-full border bg-[#060711]"
-                      style={{
-                        borderColor: `${selectedCharacterAccent}aa`,
-                        boxShadow: `0 0 10px -2px ${selectedCharacterAccent}88`,
-                      }}
-                    >
-                      <img
-                        src={selectedCharacterPortraitUrl}
-                        alt=""
-                        aria-hidden="true"
-                        className="h-full w-full object-cover object-top"
-                      />
-                    </span>
-                    <span className="max-w-[105px] truncate font-semibold text-[#f1f5f9]">
-                      {playerName.trim() || 'Chưa đặt tên'}
-                    </span>
-                    <span className="text-[#94a3b8]/50" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="max-w-[115px] truncate text-[11px] font-medium text-amber-300">
-                      {selectedCharacterLabel}
-                    </span>
-                  </button>
-
-                  {/* Replay Anime Intro Cutscene CTA */}
-                  <button
-                    type="button"
-                    data-testid="lobby-replay-intro-btn"
-                    onClick={() => onReplayIntroCutscene?.()}
-                    title="Xem lại đoạn phim mở đầu Huyết Nguyệt"
-                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 transition hover:border-amber-300/65 hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                  >
-                    <Film className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-                    <span>Xem Intro</span>
-                  </button>
-
-                  {publicUrl && (
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyPublicUrl()}
-                      title={publicUrl}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 rounded-full border border-violet-400/35 bg-violet-500/15 px-3 py-1.5 text-xs font-semibold text-violet-200 transition hover:border-violet-300/60 hover:bg-violet-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                    >
-                      {copiedPublicUrl ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                          <span className="text-emerald-200">Đã chép link Online</span>
-                        </>
-                      ) : (
-                        <>
-                          <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span className="hidden sm:inline">Link Online</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-
-                  <MysticBadge
-                    variant={connected ? 'emerald' : 'gold'}
-                    size="md"
-                    dot
-                  >
-                    {connected ? 'Đã kết nối' : 'Đang kết nối...'}
-                  </MysticBadge>
-                </div>
-              </header>
-
-              {/* Top-Level Navigation Tabs */}
-              <div className="flex justify-center sm:justify-start">
-                <MysticTabBar
-                  tabs={homeTabs}
-                  activeTab={homeTab}
-                  onChange={setHomeTab}
-                  ariaLabel="Điều hướng sảnh chính"
-                  layoutId="lobby-home-tab-pill"
-                  className="w-full sm:w-auto"
-                />
-              </div>
-
-              {/* Active Tab Content */}
-              <main className="min-w-0 flex-1 pb-4">
-                <AnimatePresence mode="wait">
-                  {homeTab === 'rooms' ? (
-                    <motion.div
-                      key="home-tab-rooms"
-                      initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                      transition={{
-                        duration: reducedMotion ? 0.01 : 0.2,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                    >
-                      <PublicRoomsHub
-                        playerName={playerName}
-                        onPlayerNameChange={handleNameChange}
-                        appearance={appearance}
-                        connected={connected}
-                        roomCodeInput={roomCodeInput}
-                        onRoomCodeInputChange={setRoomCodeInput}
-                        onJoinRoom={onJoinRoom}
-                        onOpenCharacterStudio={() => setHomeTab('studio')}
-                      />
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="home-tab-studio"
-                      initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                      transition={{
-                        duration: reducedMotion ? 0.01 : 0.2,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                    >
-                      <CharacterStudio
-                        playerName={playerName}
-                        onPlayerNameChange={handleNameChange}
-                        appearance={appearance}
-                        onAppearanceChange={handleAppearanceChange}
-                        previewMode={previewMode}
-                        onChangePreviewMode={setPreviewMode}
-                        onRandomize={handleRandomizeAppearance}
-                        emoteMusicSnapshot={emoteMusicSnapshot}
-                        onSelectEmote={handleSelectEmoteSafe}
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </main>
-            </motion.div>
-          ) : (
-            <motion.div
-              key="lobby-waiting-room"
-              initial={reducedMotion ? { opacity: 1 } : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: reducedMotion ? 0.01 : 0.2 }}
-              className="flex min-h-full flex-1 flex-col gap-5 pb-6"
+            <GameButton
+              variant="lacquer"
+              size="xs"
+              onClick={() => void handleCopyInviteLink()}
+              icon={copiedLink ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}
             >
-              {/* Pinned Top Header (glass backdrop isolated on child to preserve sticky + fixed popovers) */}
-              <header className="sticky top-2 z-30 rounded-2xl px-3.5 py-3 sm:px-5">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 -z-10 rounded-2xl mystic-glass-strong mystic-border-glow"
-                />
-                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                  {/* Room Identity & Code Cluster */}
-                  <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
-                    <EclipseCrestIcon />
+              {copiedLink ? t.copied : t.copyInvite}
+            </GameButton>
+          </div>
 
-                    <div className="min-w-0 flex-1 sm:flex-initial">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h1 className="font-mystic max-w-[200px] truncate text-base font-bold text-[#f1f5f9] sm:max-w-[260px] sm:text-lg">
-                          {room.roomName}
-                        </h1>
+          <div className="flex flex-wrap items-center justify-between gap-1.5 lg:justify-end">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <VoiceAudioControls
+                room={room}
+                myPlayerId={myPlayerId ?? ''}
+                voiceSnapshot={voiceSnapshot}
+                gameVolume={gameVolume}
+                onToggleMic={onToggleMic}
+                onSelectDevice={onSelectDevice}
+                onChangeMicGain={onChangeMicGain}
+                onChangeVoiceVolume={onChangeVoiceVolume}
+                onChangeGameVolume={onChangeGameVolume}
+                onTogglePeerLocalMute={onTogglePeerLocalMute}
+              />
 
-                        {isHost ? (
-                          <button
-                            type="button"
-                            disabled={!connected || isUpdatingVisibility}
-                            onClick={() =>
-                              onUpdateVisibility(!room.isPublic, room.roomName)
-                            }
-                            title="Nhấn để chuyển đổi giữa Phòng Công Khai và Phòng Riêng Tư"
-                            className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-55 ${
-                              room.isPublic
-                                ? 'border-emerald-400/45 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
-                                : 'border-violet-400/45 bg-violet-500/20 text-violet-200 hover:bg-violet-500/30'
-                            }`}
-                          >
-                            {room.isPublic ? (
-                              <Globe className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            ) : (
-                              <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            )}
-                            <span>{room.isPublic ? 'Công Khai' : 'Riêng Tư'}</span>
-                          </button>
-                        ) : (
-                          <MysticBadge
-                            variant={room.isPublic ? 'emerald' : 'amethyst'}
-                            size="sm"
-                            icon={
-                              room.isPublic ? (
-                                <Globe className="h-3 w-3" />
-                              ) : (
-                                <Lock className="h-3 w-3" />
-                              )
-                            }
-                          >
-                            {room.isPublic ? 'Công Khai' : 'Riêng Tư'}
-                          </MysticBadge>
-                        )}
-                      </div>
-                    </div>
+              <GameButton
+                variant="lacquer"
+                size="sm"
+                onClick={() => setStudioDrawerOpen(true)}
+                icon={<Sparkles className="h-3.5 w-3.5" />}
+              >
+                {t.characterStudio}
+              </GameButton>
 
-                    {/* #CODE Chip + Copy Actions */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-[#060711]/90 px-2.5 py-1">
-                        <span className="font-mono-code text-sm font-extrabold tracking-[0.18em] text-amber-300">
-                          #{room.roomCode}
-                        </span>
-                      </div>
+              <GameButton
+                variant="lacquer"
+                size="sm"
+                onClick={() => openSettings()}
+                aria-label={t.settings}
+                title={t.settings}
+                className="w-9 px-0"
+              >
+                <Settings className="h-4 w-4" />
+              </GameButton>
 
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyCode()}
-                        title="Sao chép mã phòng"
-                        className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-violet-500/30 bg-[#13162b] px-2.5 py-1.5 text-xs font-semibold text-[#f1f5f9] transition hover:border-amber-400/50 hover:text-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                      >
-                        {copiedCode ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                            <span className="text-emerald-200">Đã chép</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span className="hidden sm:inline">Sao chép mã</span>
-                          </>
-                        )}
-                      </button>
+              <GameButton
+                variant="vermilion"
+                size="sm"
+                loading={isLeavingRoom}
+                onClick={() => setLeaveConfirmOpen(true)}
+                icon={<LogOut className="h-3.5 w-3.5" />}
+              >
+                {t.leaveRoom}
+              </GameButton>
+            </div>
 
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyInviteLink()}
-                        title={
-                          publicUrl
-                            ? `${publicUrl}?room=${room.roomCode}`
-                            : `${window.location.origin}?room=${room.roomCode}`
-                        }
-                        className="min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border border-violet-400/35 bg-violet-500/15 px-2.5 py-1.5 text-xs font-semibold text-violet-100 transition hover:border-violet-300/60 hover:bg-violet-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-                      >
-                        {copiedLink ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-                            <span className="text-emerald-200">Đã chép link</span>
-                          </>
-                        ) : (
-                          <>
-                            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span className="hidden sm:inline">Sao chép link mời</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Right Controls Cluster */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 lg:justify-end">
-                    {!connected && (
-                      <MysticBadge variant="gold" size="sm" dot>
-                        Đang kết nối lại...
-                      </MysticBadge>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <VoiceAudioControls
-                        room={room}
-                        myPlayerId={myPlayerId ?? ''}
-                        voiceSnapshot={voiceSnapshot}
-                        gameVolume={gameVolume}
-                        onToggleMic={onToggleMic}
-                        onSelectDevice={onSelectDevice}
-                        onChangeMicGain={onChangeMicGain}
-                        onChangeVoiceVolume={onChangeVoiceVolume}
-                        onChangeGameVolume={onChangeGameVolume}
-                        onTogglePeerLocalMute={onTogglePeerLocalMute}
-                      />
-
-                      <MysticButton
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setStudioOpen(true)}
-                        icon={<User className="h-3.5 w-3.5 text-violet-300" />}
-                      >
-                        Tủ Nhân Vật
-                      </MysticButton>
-
-                      <MysticButton
-                        variant="danger"
-                        size="sm"
-                        loading={isLeavingRoom}
-                        onClick={() => setLeaveConfirmOpen(true)}
-                        icon={<LogOut className="h-3.5 w-3.5" />}
-                      >
-                        Rời Phòng
-                      </MysticButton>
-                    </div>
-
-                    {isHost ? (
-                      <div className="flex flex-col items-stretch sm:items-end gap-1">
-                        <MysticButton
-                          variant="primary"
-                          size="sm"
-                          loading={isStartingGame}
-                          disabled={!canStart || isStartingGame}
-                          onClick={handleStartGameSafe}
-                          icon={<Play className="h-3.5 w-3.5 fill-current" />}
-                        >
-                          Bắt Đầu Trận
-                        </MysticButton>
-                        {playerCount < MIN_PLAYERS ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300">
-                            <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            Cần tối thiểu {MIN_PLAYERS} người ({playerCount}/{MIN_PLAYERS})
-                          </span>
-                        ) : !canStart ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-300">
-                            <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            Kiểm tra lại vai trò
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <MysticBadge variant="amethyst" size="md" dot>
-                        {playerCount < MIN_PLAYERS
-                          ? `Chờ thêm người (${playerCount}/${MIN_PLAYERS}+)`
-                          : 'Chờ chủ phòng bắt đầu'}
-                      </MysticBadge>
-                    )}
-                  </div>
-                </div>
-              </header>
-
-              {/* 3 Clean Waiting Room Tabs */}
-              <div className="flex justify-center sm:justify-start">
-                <MysticTabBar
-                  tabs={waitingTabs}
-                  activeTab={waitingTab}
-                  onChange={setWaitingTab}
-                  ariaLabel="Khu vực phòng chờ"
-                  layoutId="lobby-waiting-tab-pill"
-                  className="w-full sm:w-auto"
-                />
+            {isHost ? (
+              <div className="flex items-center gap-2">
+                {playerCount < MIN_PLAYERS && (
+                  <GameBadge variant="gold" size="xs" icon={<AlertCircle className="h-3 w-3" />}>
+                    {playerCount}/{MIN_PLAYERS}
+                  </GameBadge>
+                )}
+                <GameButton
+                  variant="gold"
+                  size="sm"
+                  loading={isStartingGame}
+                  disabled={!canStart || isStartingGame}
+                  onClick={handleStartGameSafe}
+                  icon={<Play className="h-3.5 w-3.5 fill-current" />}
+                >
+                  {t.startMatch}
+                </GameButton>
               </div>
+            ) : (
+              <GameBadge variant="gold" size="md" pulse>
+                {playerCount < MIN_PLAYERS
+                  ? `${playerCount}/${MIN_PLAYERS}+`
+                  : 'Chờ chủ phòng'}
+              </GameBadge>
+            )}
+          </div>
+        </div>
+      </GamePanel>
 
-              {/* Active Tab Content */}
-              <main className="min-w-0 flex-1">
-                <AnimatePresence mode="wait">
-                  {waitingTab === 'members' && (
-                    <motion.div
-                      key="waiting-tab-members"
-                      initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                      transition={{
-                        duration: reducedMotion ? 0.01 : 0.2,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                    >
-                      <WaitingRoomMembers
-                        room={room}
-                        myPlayerId={myPlayerId}
-                        isHost={isHost}
-                        connected={connected}
-                        voiceSnapshot={voiceSnapshot}
-                        publicUrl={publicUrl}
-                        copiedCode={copiedCode}
-                        copiedLink={copiedLink}
-                        onCopyCode={() => void handleCopyCode()}
-                        onCopyInviteLink={() => void handleCopyInviteLink()}
-                        onAddBot={onAddBot}
-                        onRemoveBot={onRemoveBot}
-                      />
-                    </motion.div>
-                  )}
-
-                  {waitingTab === 'roles' && (
-                    <motion.div
-                      key="waiting-tab-roles"
-                      initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                      transition={{
-                        duration: reducedMotion ? 0.01 : 0.2,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                    >
-                      <LobbyRoleSetup
-                        settings={room.settings}
-                        setupSummary={room.setupSummary}
-                        playerCount={playerCount}
-                        isHost={isHost}
-                        onUpdateSettings={onUpdateSettings}
-                        onApplyPreset={onApplyPreset}
-                        onRerollRoles={onRerollRoles}
-                        onAutoFillHybrid={onAutoFillHybrid}
-                        onImportConfig={onImportConfig}
-                      />
-                    </motion.div>
-                  )}
-
-                  {waitingTab === 'settings' && (
-                    <motion.div
-                      key="waiting-tab-settings"
-                      initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                      transition={{
-                        duration: reducedMotion ? 0.01 : 0.2,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                    >
-                      <RoomSettingsPanel
-                        room={room}
-                        isHost={isHost}
-                        onUpdateSettings={onUpdateSettings}
-                      />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </main>
-            </motion.div>
-          )}
-        </AnimatePresence>
+      {/* Waiting Room Tabs */}
+      <div className="shrink-0 flex justify-center sm:justify-start">
+        <GameTabs
+          tabs={waitingTabs}
+          activeTab={waitingTab}
+          onChange={setWaitingTab}
+          size="md"
+          ariaLabel="Phòng chờ"
+        />
       </div>
 
-      {/* Character Studio Slide-Over Drawer (change character/pose/emote without leaving room) */}
-      {room && (
-        <>
-          <MysticDrawer
-            open={studioOpen}
-            onClose={() => setStudioOpen(false)}
-            side="right"
-            title="Tủ Nhân Vật"
-            subtitle="Cập nhật nhân vật 3D, Aura Pose & Emote trực tiếp trong phòng"
-            icon={<Sparkles className="h-4 w-4" />}
-            className="sm:max-w-[520px]"
-            footer={
-              <div className="flex items-center justify-between gap-3">
-                <span className="truncate text-xs text-[#94a3b8]">
-                  Thay đổi ngoại hình được đồng bộ ngay cho cả phòng.
-                </span>
-                <MysticButton
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setStudioOpen(false)}
-                >
-                  Xong
-                </MysticButton>
-              </div>
-            }
-          >
-            <CharacterStudio
-              compact
-              inRoom
-              roomPlayerName={myPlayer?.name}
-              playerName={playerName}
-              onPlayerNameChange={handleNameChange}
-              appearance={appearance}
-              onAppearanceChange={handleAppearanceChange}
-              previewMode={previewMode}
-              onChangePreviewMode={setPreviewMode}
-              onRandomize={handleRandomizeAppearance}
-              emoteMusicSnapshot={emoteMusicSnapshot}
-              onSelectEmote={handleSelectEmoteSafe}
-            />
-          </MysticDrawer>
-
-          {/* Confirm Leave Room Modal */}
-          <MysticConfirmModal
-            open={leaveConfirmOpen}
-            onClose={() => setLeaveConfirmOpen(false)}
-            onConfirm={() => {
-              setLeaveConfirmOpen(false);
-              onLeaveRoom();
-            }}
-            variant="danger"
-            title="Rời khỏi phòng chờ?"
-            description={
-              <span>
-                Bạn sắp rời khỏi phòng{' '}
-                <strong className="text-amber-300">{room.roomName}</strong> (
-                <span className="font-mono-code">#{room.roomCode}</span>). Nếu bạn là chủ
-                phòng, quyền chủ phòng sẽ được chuyển cho người chơi khác.
-              </span>
-            }
-            confirmLabel="Rời Phòng"
-            cancelLabel="Ở lại"
-            loading={isLeavingRoom}
+      {/* Scrollable Active Tab Body */}
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar pr-0.5">
+        {waitingTab === 'members' && (
+          <WaitingRoomMembers
+            room={room}
+            myPlayerId={myPlayerId}
+            isHost={isHost}
+            connected={connected}
+            voiceSnapshot={voiceSnapshot}
+            publicUrl={publicUrl}
+            copiedCode={copiedCode}
+            copiedLink={copiedLink}
+            onCopyCode={() => void handleCopyCode()}
+            onCopyInviteLink={() => void handleCopyInviteLink()}
+            onAddBot={onAddBot}
+            onRemoveBot={onRemoveBot}
           />
-        </>
-      )}
+        )}
+
+        {waitingTab === 'roles' && (
+          <LobbyRoleSetup
+            settings={room.settings}
+            setupSummary={room.setupSummary}
+            playerCount={playerCount}
+            isHost={isHost}
+            onUpdateSettings={onUpdateSettings}
+            onApplyPreset={onApplyPreset}
+            onRerollRoles={onRerollRoles}
+            onAutoFillHybrid={onAutoFillHybrid}
+            onImportConfig={onImportConfig}
+          />
+        )}
+
+        {waitingTab === 'settings' && (
+          <RoomSettingsPanel
+            room={room}
+            isHost={isHost}
+            onUpdateSettings={onUpdateSettings}
+          />
+        )}
+      </main>
+
+      {/* In-Room Character Studio Drawer */}
+      <GameDrawer
+        open={studioDrawerOpen}
+        onClose={() => setStudioDrawerOpen(false)}
+        side="right"
+        title={t.characterStudio}
+        icon={<Sparkles className="h-4 w-4" />}
+        className="sm:max-w-[520px]"
+        footer={
+          <div className="flex justify-end">
+            <GameButton variant="gold" size="sm" onClick={() => setStudioDrawerOpen(false)}>
+              {t.done}
+            </GameButton>
+          </div>
+        }
+      >
+        <CharacterStudio
+          compact
+          inRoom
+          roomPlayerName={myPlayer?.name}
+          playerName={playerName}
+          onPlayerNameChange={handleNameChange}
+          appearance={appearance}
+          onAppearanceChange={handleAppearanceChange}
+          previewMode={previewMode}
+          onChangePreviewMode={setPreviewMode}
+          onRandomize={handleRandomizeAppearance}
+          emoteMusicSnapshot={emoteMusicSnapshot}
+          onSelectEmote={handleSelectEmoteSafe}
+        />
+      </GameDrawer>
+
+      {/* Leave Room Confirmation Modal */}
+      <GameModal
+        open={leaveConfirmOpen}
+        onClose={() => setLeaveConfirmOpen(false)}
+        title={t.leaveRoom}
+        icon={<LogOut className="h-4 w-4" />}
+        tone="vermilion"
+        size="sm"
+        footer={
+          <>
+            <GameButton
+              variant="lacquer"
+              size="sm"
+              disabled={isLeavingRoom}
+              onClick={() => setLeaveConfirmOpen(false)}
+            >
+              {t.stay}
+            </GameButton>
+            <GameButton
+              variant="vermilion"
+              size="sm"
+              loading={isLeavingRoom}
+              onClick={() => {
+                setLeaveConfirmOpen(false);
+                onLeaveRoom();
+              }}
+            >
+              {t.leaveRoom}
+            </GameButton>
+          </>
+        }
+      >
+        <div className="flex items-center justify-between gap-2 text-sm font-bold">
+          <span className="truncate">{room.roomName}</span>
+          <GameBadge variant="gold" size="sm" className="font-mono-code">
+            #{room.roomCode}
+          </GameBadge>
+        </div>
+      </GameModal>
     </div>
   );
 };

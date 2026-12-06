@@ -2,13 +2,11 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import {
   AlertCircle,
   CheckCircle2,
-  Gamepad2,
   Headphones,
   Lock,
   Mic,
   MicOff,
   Music,
-  Radio,
   SlidersHorizontal,
   Sparkles,
   Users,
@@ -17,50 +15,42 @@ import {
   X,
 } from 'lucide-react';
 import type { MicPermissionStatus, VoiceAudioControlsProps } from '../../types/game';
+import { useGameApp } from '../../stores/gameAppContext';
+import { ESC_PRIORITY, useEscapeHandler } from '../../hooks/useEscapeManager';
 import {
-  MysticBadge,
-  MysticButton,
-  MysticCard,
-  useMysticApp,
-  type MysticBadgeVariant,
-} from '../ui/MysticPrimitives';
+  GameBadge,
+  GameButton,
+  GamePanel,
+  GameSlider,
+  IconMedallion,
+  ToggleSwitch,
+  type GameBadgeVariant,
+} from '../ui';
 
 function getMicStatusBadge(
   status: MicPermissionStatus,
   voiceActive: boolean,
   isSilenced: boolean
-): { label: string; variant: MysticBadgeVariant } {
+): { label: string; variant: GameBadgeVariant } {
   if (isSilenced) {
-    return {
-      label: 'Đang bị câm — Micro bị khóa',
-      variant: 'gold',
-    };
+    return { label: 'Bị câm — Khóa mic', variant: 'gold' };
   }
   switch (status) {
     case 'granted':
       return {
         label: voiceActive ? 'Micro sẵn sàng' : 'Đã cấp quyền micro',
-        variant: 'emerald',
+        variant: 'jade',
       };
     case 'denied':
-      return {
-        label: 'Chặn quyền micro — Chỉ nghe',
-        variant: 'crimson',
-      };
+      return { label: 'Chặn micro — Chỉ nghe', variant: 'vermilion' };
     case 'unavailable':
-      return {
-        label: 'Không có micro — Chỉ nghe',
-        variant: 'gold',
-      };
+      return { label: 'Không có micro', variant: 'gold' };
     case 'prompt':
-      return {
-        label: 'Đang xin quyền micro...',
-        variant: 'amethyst',
-      };
+      return { label: 'Đang xin quyền...', variant: 'sky' };
     default:
       return {
         label: voiceActive ? 'Đang nghe phòng' : 'Chưa bật voice',
-        variant: 'slate',
+        variant: 'paper',
       };
   }
 }
@@ -84,9 +74,10 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
       onToggleVoiceLines,
       emoteMusicVolume,
       onChangeEmoteMusicVolume,
-    } = useMysticApp();
+    } = useGameApp();
+
     const [open, setOpen] = useState(false);
-    const [mobileTop, setMobileTop] = useState<number>(104);
+    const [mobileTop, setMobileTop] = useState<number>(84);
     const prevVoiceVolumeRef = useRef<number>(
       voiceSnapshot.voiceVolume > 0 ? voiceSnapshot.voiceVolume : 1
     );
@@ -98,11 +89,9 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
 
     const titleId = useId();
     const deviceSelectId = useId();
-    const micGainId = useId();
-    const voiceVolId = useId();
-    const gameVolId = useId();
-    const emoteMusicVolId = useId();
     const animeVoiceLabelId = useId();
+
+    useEscapeHandler(open, ESC_PRIORITY.POPOVER, () => setOpen(false));
 
     useEffect(() => {
       if (voiceSnapshot.voiceVolume > 0) {
@@ -118,22 +107,14 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
 
     useEffect(() => {
       if (!open) return;
-      const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          setOpen(false);
-        }
-      };
       const handlePointerDown = (event: PointerEvent) => {
         const target = event.target as Node | null;
         if (containerRef.current && target && !containerRef.current.contains(target)) {
           setOpen(false);
         }
       };
-      window.addEventListener('keydown', handleKeyDown);
       document.addEventListener('pointerdown', handlePointerDown);
       return () => {
-        window.removeEventListener('keydown', handleKeyDown);
         document.removeEventListener('pointerdown', handlePointerDown);
       };
     }, [open]);
@@ -143,7 +124,7 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
         const next = !prev;
         if (next && triggerBarRef.current && typeof window !== 'undefined') {
           const rect = triggerBarRef.current.getBoundingClientRect();
-          const clampedTop = Math.max(64, Math.min(rect.bottom + 8, window.innerHeight - 260));
+          const clampedTop = Math.max(58, Math.min(rect.bottom + 8, window.innerHeight - 260));
           setMobileTop(Math.round(clampedTop));
         }
         return next;
@@ -197,17 +178,18 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
     const isActiveMatch = room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER';
     const micMeterColor =
       voiceSnapshot.micLevel > 75
-        ? 'bg-rose-400'
+        ? 'bg-[var(--vermilion-fill)]'
         : voiceSnapshot.micLevel > 40
-          ? 'bg-amber-400'
-          : 'bg-emerald-400';
+          ? 'bg-[var(--gold-main)]'
+          : 'bg-[var(--jade-fill)]';
 
     return (
       <div ref={containerRef} className="relative inline-flex items-center">
         {/* Quick Control Bar */}
-        <div ref={triggerBarRef} className="inline-flex items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
+        <div ref={triggerBarRef} className="inline-flex items-center gap-1.5">
+          <GameButton
+            size="sm"
+            variant={isSilenced ? 'lacquer' : micActiveAndUnmuted ? 'jade' : 'lacquer'}
             onClick={onToggleMic}
             disabled={isSilenced}
             aria-pressed={micActiveAndUnmuted}
@@ -222,109 +204,91 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
               isSilenced
                 ? 'Bạn đang bị Pháp Sư Câm yểm bùa'
                 : micActiveAndUnmuted
-                  ? 'Nhấn để tắt micro'
-                  : 'Nhấn để bật micro'
+                  ? 'Tắt micro [M]'
+                  : 'Bật micro [M]'
             }
-            className={`relative inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 sm:px-3 rounded-2xl border text-xs sm:text-sm font-semibold backdrop-blur-md transition-[transform,border-color,background-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-              isSilenced
-                ? 'cursor-not-allowed border-amber-400/50 bg-amber-950/60 text-amber-200/90 opacity-85'
-                : micActiveAndUnmuted
-                  ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-100 shadow-[0_0_16px_-4px_rgba(16,185,129,0.5)] hover:bg-emerald-500/30'
-                  : 'border-violet-500/30 bg-[#0c0e1d]/85 text-[#f1f5f9] hover:border-violet-400/55 hover:bg-[#13162b]'
-            }`}
+            className={isMySpeaking ? 'ring-2 ring-[var(--jade-fill)]' : ''}
+            leftIcon={
+              isSilenced ? (
+                <Lock className="h-3.5 w-3.5" />
+              ) : micActiveAndUnmuted ? (
+                <Mic className="h-3.5 w-3.5" />
+              ) : (
+                <MicOff className="h-3.5 w-3.5 text-[var(--vermilion-ink)]" />
+              )
+            }
           >
-            {isMySpeaking && (
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-0.5 rounded-2xl border-2 border-emerald-400/65 animate-mystic-pulse"
-              />
-            )}
-            {isSilenced ? (
-              <Lock className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
-            ) : micActiveAndUnmuted ? (
-              <Mic className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
-            ) : (
-              <MicOff className="w-4 h-4 shrink-0 text-rose-300" aria-hidden="true" />
-            )}
-            <span className="hidden md:inline whitespace-nowrap">
+            <span className="hidden xl:inline whitespace-nowrap">
               {isSilenced ? 'Bị câm' : micActiveAndUnmuted ? 'Mic Bật' : 'Mic Tắt'}
             </span>
-          </button>
+          </GameButton>
 
-          <button
-            type="button"
+          <GameButton
+            size="sm"
+            variant={open ? 'gold' : 'lacquer'}
             onClick={handleTogglePopover}
             aria-expanded={open}
             aria-haspopup="dialog"
             aria-label="Cài đặt âm thanh và micro"
-            title="Cài đặt âm thanh, micro và loa"
-            className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 sm:px-3 rounded-2xl border text-xs sm:text-sm font-semibold backdrop-blur-md transition-[transform,border-color,background-color] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-              open
-                ? 'border-amber-400/65 bg-violet-950/85 text-amber-200 shadow-[0_0_18px_-6px_rgba(245,158,11,0.45)]'
-                : 'border-violet-500/30 bg-[#0c0e1d]/85 text-[#f1f5f9] hover:border-amber-400/50 hover:bg-[#13162b]'
-            }`}
+            title="Âm thanh & Micro"
+            leftIcon={
+              isSpeakerMuted ? (
+                <VolumeX className="h-3.5 w-3.5 text-[var(--vermilion-ink)]" />
+              ) : (
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+              )
+            }
           >
-            {isSpeakerMuted ? (
-              <VolumeX className="w-4 h-4 shrink-0 text-rose-300" aria-hidden="true" />
-            ) : (
-              <SlidersHorizontal className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
-            )}
-            <span className="hidden lg:inline whitespace-nowrap">Âm thanh</span>
-          </button>
+            <span className="hidden xl:inline whitespace-nowrap">Âm thanh</span>
+          </GameButton>
         </div>
 
-        {/* Compact Mic / Speaker / Volume Popover (z-30, never overflows 390px right edge) */}
+        {/* Compact Mic / Speaker / Volume Popover */}
         {open && (
           <div
             role="dialog"
             aria-modal="false"
             aria-labelledby={titleId}
             style={{ '--popover-mobile-top': `${mobileTop}px` } as React.CSSProperties}
-            className="fixed left-3 right-3 top-[var(--popover-mobile-top,6.5rem)] ml-auto w-auto max-w-[360px] max-h-[calc(100dvh-var(--popover-mobile-top,6.5rem)-0.75rem)] z-30 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[356px] sm:max-h-[76vh] flex flex-col animate-mystic-scale-in"
+            className="fixed left-3 right-3 top-[var(--popover-mobile-top,5.5rem)] ml-auto w-auto max-w-[356px] max-h-[calc(100dvh-var(--popover-mobile-top,5.5rem)-0.75rem)] z-40 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[348px] sm:max-h-[76vh] flex flex-col animate-modal-panel-in"
           >
-            <MysticCard
-              variant="strong"
-              glow="amethyst"
+            <GamePanel
+              variant="paper"
               padding="none"
               className="flex min-h-0 max-h-full flex-col overflow-hidden"
             >
               {/* Popover Header */}
-              <div className="flex items-center justify-between gap-2 border-b border-violet-500/20 bg-[#060711]/55 px-3.5 py-2.5 shrink-0">
+              <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] px-3.5 py-2.5 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-violet-500/15 text-amber-300">
+                  <IconMedallion variant="gold" size="sm">
                     <Headphones className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2
-                      id={titleId}
-                      className="font-mystic text-sm font-bold text-[#f1f5f9] truncate"
-                    >
-                      Âm Thanh &amp; Thoại
-                    </h2>
-                    <p className="text-[11px] text-[#94a3b8] truncate">
-                      Micro, loa phòng &amp; hiệu ứng
-                    </p>
-                  </div>
+                  </IconMedallion>
+                  <h2
+                    id={titleId}
+                    className="font-display text-sm font-extrabold text-[var(--ink-primary)] truncate"
+                  >
+                    Âm Thanh &amp; Thoại
+                  </h2>
                 </div>
 
-                <button
-                  type="button"
+                <GameButton
+                  size="icon"
+                  variant="lacquer"
                   onClick={() => setOpen(false)}
                   aria-label="Đóng bảng âm thanh"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-500/25 bg-[#13162b]/80 text-[#cbd5e1] transition hover:border-violet-400/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                 >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
+                  <X className="h-4 w-4" />
+                </GameButton>
               </div>
 
               {/* Scrollable Popover Body */}
-              <div className="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-3">
+              <div className="flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-3.5 space-y-3">
                 {/* Status + Quick Mic & Speaker Toggles */}
-                <div className="rounded-xl border border-violet-500/20 bg-[#060711]/60 p-3 space-y-2.5">
+                <div className="rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] p-3 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <MysticBadge
+                    <GameBadge
                       variant={statusBadge.variant}
-                      size="xs"
+                      size="sm"
                       icon={
                         voiceSnapshot.micStatus === 'granted' && !isSilenced ? (
                           <CheckCircle2 className="h-3 w-3" />
@@ -335,23 +299,23 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                       className="max-w-full truncate"
                     >
                       {statusBadge.label}
-                    </MysticBadge>
+                    </GameBadge>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
-                    <MysticButton
+                    <GameButton
                       variant={
                         isSilenced
-                          ? 'secondary'
+                          ? 'lacquer'
                           : micActiveAndUnmuted
-                            ? 'emerald'
-                            : 'danger'
+                            ? 'jade'
+                            : 'vermilion'
                       }
                       size="sm"
                       disabled={isSilenced}
                       aria-pressed={micActiveAndUnmuted}
                       onClick={onToggleMic}
-                      icon={
+                      leftIcon={
                         isSilenced ? (
                           <Lock className="h-3.5 w-3.5" />
                         ) : micActiveAndUnmuted ? (
@@ -360,38 +324,36 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                           <MicOff className="h-3.5 w-3.5" />
                         )
                       }
-                      className="min-h-[42px]"
                     >
                       {isSilenced
                         ? 'Bị câm'
                         : micActiveAndUnmuted
                           ? 'Mic: Bật'
                           : 'Mic: Tắt'}
-                    </MysticButton>
+                    </GameButton>
 
-                    <MysticButton
-                      variant={isSpeakerMuted ? 'danger' : 'secondary'}
+                    <GameButton
+                      variant={isSpeakerMuted ? 'vermilion' : 'lacquer'}
                       size="sm"
                       aria-pressed={!isSpeakerMuted}
                       onClick={handleToggleSpeakerMute}
-                      icon={
+                      leftIcon={
                         isSpeakerMuted ? (
                           <VolumeX className="h-3.5 w-3.5" />
                         ) : (
-                          <Volume2 className="h-3.5 w-3.5 text-violet-300" />
+                          <Volume2 className="h-3.5 w-3.5 text-[var(--gold-text)]" />
                         )
                       }
-                      className="min-h-[42px]"
                     >
                       {isSpeakerMuted ? 'Loa: Tắt' : 'Loa: Bật'}
-                    </MysticButton>
+                    </GameButton>
                   </div>
 
                   {/* Live Mic Meter */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-[#cbd5e1]">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-[var(--ink-secondary)]">
                       <span>Tín hiệu micro</span>
-                      <span className="font-mono-code tabular-nums text-[#f1f5f9]">
+                      <span className="font-mono-code tabular-nums text-[var(--ink-primary)]">
                         {voiceSnapshot.micLevel}%
                       </span>
                     </div>
@@ -401,7 +363,7 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={voiceSnapshot.micLevel}
-                      className="h-2 w-full rounded-full bg-[#13162b] overflow-hidden border border-violet-500/20"
+                      className="h-2 w-full rounded-[4px] bg-[var(--paper-parchment)] overflow-hidden border-[1.5px] border-[var(--border-ink)]"
                     >
                       <div
                         className={`h-full transition-all duration-75 ${micMeterColor}`}
@@ -411,22 +373,14 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                       />
                     </div>
                   </div>
-
-                  {(voiceSnapshot.micStatus === 'denied' ||
-                    voiceSnapshot.micStatus === 'unavailable') && (
-                    <p className="text-[11px] text-[#cbd5e1] leading-relaxed">
-                      Bạn vẫn nghe được phòng bình thường. Cấp quyền micro trên trình duyệt
-                      nếu muốn nói chuyện.
-                    </p>
-                  )}
                 </div>
 
                 {/* Device Selector & Sliders */}
-                <div className="rounded-xl border border-violet-500/20 bg-[#060711]/60 p-3 space-y-3">
+                <div className="rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] p-3 space-y-3">
                   <div className="space-y-1">
                     <label
                       htmlFor={deviceSelectId}
-                      className="block text-[11px] font-semibold uppercase tracking-wider text-[#cbd5e1]"
+                      className="block text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-secondary)]"
                     >
                       Thiết bị Micro
                     </label>
@@ -434,7 +388,7 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                       id={deviceSelectId}
                       value={voiceSnapshot.selectedDeviceId}
                       onChange={(e) => onSelectDevice(e.target.value)}
-                      className="w-full min-h-[40px] rounded-xl border border-violet-500/30 bg-[#0c0e1d] px-2.5 py-1.5 text-xs text-[#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                      className="w-full min-h-[38px] rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] px-2.5 py-1.5 text-xs font-bold text-[var(--ink-primary)] shadow-paper-xs"
                     >
                       <option value="">Mặc định hệ thống</option>
                       {voiceSnapshot.devices.map((device) => (
@@ -445,184 +399,103 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                     </select>
                   </div>
 
-                  {/* Mic Gain */}
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <label
-                        htmlFor={micGainId}
-                        className="inline-flex items-center gap-1.5 font-medium text-[#cbd5e1]"
-                      >
-                        <Radio className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
-                        <span>Độ nhạy Mic (Gain)</span>
-                      </label>
-                      <span className="font-mono-code text-[11px] tabular-nums text-emerald-300">
-                        {Math.round(voiceSnapshot.micGain * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      id={micGainId}
-                      type="range"
-                      min={0}
-                      max={2}
-                      step={0.05}
-                      value={voiceSnapshot.micGain}
-                      onChange={(e) => onChangeMicGain(Number.parseFloat(e.target.value))}
-                      className="w-full h-9 accent-emerald-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg"
-                    />
-                  </div>
+                  <GameSlider
+                    label="Độ nhạy Mic"
+                    value={voiceSnapshot.micGain}
+                    min={0}
+                    max={2}
+                    step={0.05}
+                    valueDisplay={`${Math.round(voiceSnapshot.micGain * 100)}%`}
+                    onChange={onChangeMicGain}
+                  />
 
-                  {/* Voice Volume */}
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <label
-                        htmlFor={voiceVolId}
-                        className="inline-flex items-center gap-1.5 font-medium text-[#cbd5e1]"
-                      >
-                        <Volume2 className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                        <span>Âm lượng Voice</span>
-                      </label>
-                      <span className="font-mono-code text-[11px] tabular-nums text-violet-300">
-                        {Math.round(voiceSnapshot.voiceVolume * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      id={voiceVolId}
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={voiceSnapshot.voiceVolume}
-                      onChange={(e) => onChangeVoiceVolume(Number.parseFloat(e.target.value))}
-                      className="w-full h-9 accent-violet-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg"
-                    />
-                  </div>
+                  <GameSlider
+                    label="Âm lượng Voice"
+                    value={voiceSnapshot.voiceVolume}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    valueDisplay={`${Math.round(voiceSnapshot.voiceVolume * 100)}%`}
+                    onChange={onChangeVoiceVolume}
+                  />
 
-                  {/* Game Sound Volume */}
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <label
-                        htmlFor={gameVolId}
-                        className="inline-flex items-center gap-1.5 font-medium text-[#cbd5e1]"
-                      >
-                        <Gamepad2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
-                        <span>Hiệu ứng Game</span>
-                      </label>
-                      <span className="font-mono-code text-[11px] tabular-nums text-amber-300">
-                        {Math.round(gameVolume * 100)}%
-                      </span>
-                    </div>
-                    <input
-                      id={gameVolId}
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={gameVolume}
-                      onChange={(e) => onChangeGameVolume(Number.parseFloat(e.target.value))}
-                      className="w-full h-9 accent-amber-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg"
-                    />
-                  </div>
+                  <GameSlider
+                    label="Hiệu ứng Game"
+                    value={gameVolume}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    valueDisplay={`${Math.round(gameVolume * 100)}%`}
+                    onChange={onChangeGameVolume}
+                  />
 
                   {/* Emote Music Volume */}
-                  <div className="space-y-0.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="inline-flex items-center gap-1.5 font-medium text-[#cbd5e1]">
-                        <button
-                          type="button"
-                          onClick={handleToggleEmoteMusicMute}
-                          aria-pressed={emoteMusicVolume <= 0.001}
-                          aria-label={
-                            emoteMusicVolume <= 0.001
-                              ? 'Bật lại âm lượng Nhạc Emote'
-                              : 'Tắt tiếng Nhạc Emote'
-                          }
-                          title={
-                            emoteMusicVolume <= 0.001
-                              ? 'Nhấn để bật lại Nhạc Emote'
-                              : 'Nhấn để tắt tiếng Nhạc Emote'
-                          }
-                          className={`inline-flex h-6 w-6 items-center justify-center rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                            emoteMusicVolume <= 0.001
-                              ? 'border-rose-500/45 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
-                              : 'border-fuchsia-400/35 bg-fuchsia-500/15 text-fuchsia-300 hover:bg-fuchsia-500/25'
-                          }`}
-                        >
-                          <Music className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <label htmlFor={emoteMusicVolId} className="cursor-pointer">
-                          Nhạc Emote
-                        </label>
-                      </div>
-                      <span className="font-mono-code text-[11px] tabular-nums text-fuchsia-300">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={handleToggleEmoteMusicMute}
+                        aria-pressed={emoteMusicVolume <= 0.001}
+                        aria-label={
+                          emoteMusicVolume <= 0.001
+                            ? 'Bật lại âm lượng Nhạc Emote'
+                            : 'Tắt tiếng Nhạc Emote'
+                        }
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)] hover:text-[var(--gold-text)]"
+                      >
+                        <Music className="h-3.5 w-3.5 text-[var(--gold-text)]" aria-hidden="true" />
+                        <span>Nhạc Emote</span>
+                      </button>
+                      <span
+                        data-keep-ink="true"
+                        className="inline-flex shrink-0 items-center rounded-[5px] border-[1.5px] border-[#241C14] bg-[#FCE8A6] px-1.5 py-0.5 font-mono-code text-[11px] font-extrabold tabular-nums leading-none shadow-paper-badge"
+                      >
                         {Math.round(emoteMusicVolume * 100)}%
                       </span>
                     </div>
-                    <input
-                      id={emoteMusicVolId}
-                      type="range"
+                    <GameSlider
                       data-testid="emote-music-volume-slider"
+                      ariaLabel="Âm lượng Nhạc Emote"
+                      value={emoteMusicVolume}
                       min={0}
                       max={1}
                       step={0.05}
-                      value={emoteMusicVolume}
-                      onChange={(e) =>
-                        onChangeEmoteMusicVolume(Number.parseFloat(e.target.value))
-                      }
-                      className="w-full h-9 accent-fuchsia-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded-lg"
+                      onChange={onChangeEmoteMusicVolume}
                     />
                   </div>
 
                   {/* Anime Voice Lines Toggle Switch */}
-                  <div className="flex items-center justify-between gap-3 border-t border-violet-500/20 pt-2.5">
-                    <div className="min-w-0">
-                      <div
-                        id={animeVoiceLabelId}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#f1f5f9]"
-                      >
-                        <Sparkles
-                          className="h-3.5 w-3.5 shrink-0 text-amber-300"
-                          aria-hidden="true"
-                        />
-                        <span className="truncate">Lời thoại Anime (Voice Line)</span>
-                      </div>
-                      <p className="text-[11px] text-[#94a3b8] leading-snug">
-                        Phát thoại Nhật &amp; SFX khi dùng Chiêu Cuối
-                      </p>
+                  <div className="flex items-center justify-between gap-3 border-t-2 border-[var(--ink-hairline)] pt-2.5">
+                    <div
+                      id={animeVoiceLabelId}
+                      className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink-primary)] min-w-0"
+                    >
+                      <Sparkles
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--gold-text)]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">Lời thoại Anime</span>
                     </div>
 
-                    <button
-                      type="button"
-                      role="switch"
+                    <ToggleSwitch
                       data-testid="voice-lines-toggle"
-                      aria-checked={voiceLinesEnabled}
-                      aria-labelledby={animeVoiceLabelId}
-                      onClick={onToggleVoiceLines}
-                      className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                        voiceLinesEnabled
-                          ? 'border-amber-300/70 bg-gradient-to-r from-violet-600 to-amber-500 shadow-[0_0_14px_-3px_rgba(245,158,11,0.65)]'
-                          : 'border-violet-500/30 bg-[#13162b]'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150 ${
-                          voiceLinesEnabled ? 'translate-x-6' : 'translate-x-0.5'
-                        }`}
-                      />
-                    </button>
+                      checked={voiceLinesEnabled}
+                      onChange={onToggleVoiceLines}
+                      ariaLabelledBy={animeVoiceLabelId}
+                    />
                   </div>
                 </div>
 
                 {/* Per-Peer Speaking & Local Mute List */}
-                <div className="rounded-xl border border-violet-500/20 bg-[#060711]/60 p-3 space-y-2">
-                  <h3 className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#cbd5e1]">
-                    <Users className="h-3.5 w-3.5 text-violet-300" aria-hidden="true" />
+                <div className="rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] p-3 space-y-2">
+                  <h3 className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-secondary)]">
+                    <Users className="h-3.5 w-3.5 text-[var(--gold-text)]" aria-hidden="true" />
                     <span>Trong kênh ({humanPeers.length})</span>
                   </h3>
 
                   {humanPeers.length === 0 ? (
-                    <p className="text-[11px] text-[#94a3b8] py-1">
-                      Chưa có người chơi thật khác trong phòng.
+                    <p className="text-[11px] font-semibold text-[var(--ink-muted)] py-1">
+                      Chưa có người chơi thật khác.
                     </p>
                   ) : (
                     <ul className="space-y-1.5">
@@ -640,41 +513,42 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                         return (
                           <li
                             key={peer.id}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-violet-500/20 bg-[#13162b]/75 px-2.5 py-1.5"
+                            className="flex items-center justify-between gap-2 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] px-2.5 py-1.5"
                           >
                             <div className="flex items-center gap-2 min-w-0">
                               <span
                                 aria-hidden="true"
-                                className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                                className={`h-2.5 w-2.5 rounded-full border border-[var(--border-ink)] shrink-0 ${
                                   isSpeaking
-                                    ? 'bg-emerald-400 ring-4 ring-emerald-400/25'
+                                    ? 'bg-[var(--jade-fill)]'
                                     : peerState?.connected
-                                      ? 'bg-violet-400'
-                                      : 'bg-slate-600'
+                                      ? 'bg-[var(--gold-main)]'
+                                      : 'bg-[var(--ink-muted)]'
                                 }`}
                               />
                               <div className="min-w-0">
-                                <p className="text-xs font-semibold text-[#f1f5f9] truncate">
+                                <p className="text-xs font-extrabold text-[var(--ink-primary)] truncate">
                                   {peer.name}
                                 </p>
-                                <p className="text-[11px] text-[#94a3b8] truncate">
+                                <p className="text-[11px] font-semibold text-[var(--ink-muted)] truncate">
                                   {isGhostMuted
-                                    ? 'Hồn ma — Đã tách tiếng'
+                                    ? 'Hồn ma'
                                     : isLocallyMuted
-                                      ? 'Đã tắt tiếng riêng'
+                                      ? 'Đã chặn tiếng'
                                       : isSpeaking
                                         ? 'Đang nói...'
                                         : isPeerMicMuted
-                                          ? 'Đang tắt mic'
+                                          ? 'Mic tắt'
                                           : peerState?.connected
-                                            ? 'Đang mở mic'
-                                            : 'Đang chờ kết nối'}
+                                            ? 'Mic mở'
+                                            : 'Đang kết nối'}
                                 </p>
                               </div>
                             </div>
 
-                            <button
-                              type="button"
+                            <GameButton
+                              size="sm"
+                              variant={isLocallyMuted ? 'vermilion' : 'lacquer'}
                               onClick={() => onTogglePeerLocalMute(peer.id)}
                               aria-pressed={isLocallyMuted}
                               aria-label={
@@ -682,24 +556,16 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                                   ? `Bỏ tắt tiếng ${peer.name}`
                                   : `Tắt tiếng riêng ${peer.name}`
                               }
-                              className={`inline-flex items-center justify-center gap-1 min-h-[40px] min-w-[40px] px-2.5 rounded-xl border text-[11px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 shrink-0 ${
-                                isLocallyMuted
-                                  ? 'border-rose-500/45 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30'
-                                  : 'border-violet-500/30 bg-[#0c0e1d] text-[#cbd5e1] hover:border-violet-400/50 hover:text-white'
-                              }`}
+                              leftIcon={
+                                isLocallyMuted ? (
+                                  <VolumeX className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Volume2 className="h-3.5 w-3.5" />
+                                )
+                              }
                             >
-                              {isLocallyMuted ? (
-                                <>
-                                  <VolumeX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                  <span className="hidden sm:inline">Chặn</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                  <span className="hidden sm:inline">Nghe</span>
-                                </>
-                              )}
-                            </button>
+                              {isLocallyMuted ? 'Chặn' : 'Nghe'}
+                            </GameButton>
                           </li>
                         );
                       })}
@@ -707,7 +573,7 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                   )}
                 </div>
               </div>
-            </MysticCard>
+            </GamePanel>
           </div>
         )}
       </div>

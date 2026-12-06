@@ -38,12 +38,8 @@ import {
   DUAL_FORM_SKINS,
   isDualFormSkin,
 } from '../../config/constants';
-import {
-  MysticBadge,
-  MysticButton,
-  MysticCard,
-  useMysticApp,
-} from '../ui/MysticPrimitives';
+import { useGameApp } from '../../stores/gameAppContext';
+import { GameBadge, GameButton, GamePanel } from '../ui';
 
 export interface InGameActionDockProps {
   room: RoomState;
@@ -116,7 +112,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
     onSkipDiscussion,
     onSubmitDayVote,
   }) {
-    const { isActionPending } = useMysticApp();
+    const { isActionPending } = useGameApp();
 
     const [nightSubmitted, setNightSubmitted] = useState(false);
     const [wolfSeerTargetId, setWolfSeerTargetId] = useState<string | null>(null);
@@ -151,9 +147,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
 
     const playerNameMap = useMemo(() => {
       const map = new Map<string, string>();
-      for (const p of room.players) {
-        map.set(p.id, p.name);
-      }
+      for (const p of room.players) map.set(p.id, p.name);
       return map;
     }, [room.players]);
 
@@ -201,9 +195,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
         livingPlayers.some((p) => p.id === picked)
       ) {
         setWitchPoisonTargetId(picked);
-        if (!witchCanUseBoth) {
-          setWitchSaveTargetId(null);
-        }
+        if (!witchCanUseBoth) setWitchSaveTargetId(null);
       }
     }, [
       room.phase,
@@ -219,10 +211,8 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
     const effectiveNightSubmitted = nightSubmitted || Boolean(nightPrompt?.submitted);
     const wolfSeerDone = Boolean(nightPrompt?.wolfSeerSubmitted) || wolfSeerLocalSubmitted;
 
-    const getPlayerName = (id: string | null | undefined): string => {
-      if (!id) return 'Không rõ';
-      return playerNameMap.get(id) ?? 'Không rõ';
-    };
+    const getPlayerName = (id: string | null | undefined): string =>
+      id ? playerNameMap.get(id) ?? 'Không rõ' : 'Không rõ';
 
     const validSelectedTargets = useMemo(
       () =>
@@ -260,9 +250,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       }
       setWitchPoisonTargetId(targetId);
       onSelectTarget(targetId);
-      if (!witchCanUseBoth) {
-        setWitchSaveTargetId(null);
-      }
+      if (!witchCanUseBoth) setWitchSaveTargetId(null);
     };
 
     const activeHunterTargetId =
@@ -319,23 +307,23 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       hintText: string,
       onClear?: () => void
     ) => (
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-500/20 bg-[#060711]/55 px-3 py-1.5 text-xs">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] px-2.5 py-1.5 text-xs">
         <div className="flex min-w-0 items-center gap-1.5">
           <Crosshair
             className={`h-3.5 w-3.5 shrink-0 ${
-              pickedIds.length > 0 ? 'text-amber-400' : 'text-violet-300/70'
+              pickedIds.length > 0 ? 'text-[var(--gold-text)]' : 'text-[var(--ink-muted)]'
             }`}
             aria-hidden="true"
           />
           {pickedIds.length > 0 ? (
-            <span className="truncate text-[#f1f5f9]">
+            <span className="truncate font-bold text-[var(--ink-primary)]">
               Mục tiêu:{' '}
-              <strong className="text-amber-300">
+              <strong className="text-[var(--gold-text)]">
                 {pickedIds.map((id) => getPlayerName(id)).join(', ')}
               </strong>
             </span>
           ) : (
-            <span className="truncate text-[#94a3b8]">{hintText}</span>
+            <span className="truncate font-semibold text-[var(--ink-muted)]">{hintText}</span>
           )}
         </div>
 
@@ -345,7 +333,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               type="button"
               onClick={onClear}
               aria-label="Bỏ chọn mục tiêu"
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 text-[11px] font-medium text-[#cbd5e1] transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="inline-flex h-6 items-center gap-1 rounded-md border border-[var(--border-ink)] bg-[var(--paper-cream)] px-2 text-[10px] font-extrabold text-[var(--ink-secondary)] hover:bg-[var(--vermilion-paper)] hover:text-[var(--vermilion-ink)]"
             >
               <X className="h-3 w-3" aria-hidden="true" />
               <span>Xóa</span>
@@ -354,7 +342,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
           <button
             type="button"
             onClick={onOpenPlayerDrawer}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-violet-400/30 bg-violet-500/15 px-2 text-[11px] font-semibold text-violet-200 transition hover:border-amber-400/45 hover:bg-violet-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            className="inline-flex h-6 items-center gap-1 rounded-md border border-[var(--border-ink)] bg-[var(--paper-gold-tint)] px-2 text-[10px] font-extrabold text-[var(--gold-text)] hover:bg-[var(--gold-main)] hover:text-[#241C14]"
           >
             <Users className="h-3 w-3" aria-hidden="true" />
             <span>Danh sách</span>
@@ -369,16 +357,22 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       onPick: (id: string) => void,
       options?: {
         disabledIds?: Set<string>;
-        accentClass?: string;
+        tone?: 'gold' | 'vermilion' | 'jade' | 'sky';
         compact?: boolean;
       }
     ) => {
-      const accent =
-        options?.accentClass ??
-        'border-amber-400/80 bg-amber-500/20 text-amber-100 shadow-[0_0_12px_-4px_rgba(245,158,11,0.55)]';
+      const tone = options?.tone ?? 'gold';
+      const selectedClass =
+        tone === 'vermilion'
+          ? 'border-[var(--border-solid-btn)] bg-[var(--vermilion-fill)] text-white shadow-paper-xs'
+          : tone === 'jade'
+            ? 'border-[var(--border-solid-btn)] bg-[var(--jade-fill)] text-white shadow-paper-xs'
+            : tone === 'sky'
+              ? 'border-[var(--border-solid-btn)] bg-[var(--sky-fill)] text-white shadow-paper-xs'
+              : 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs';
 
       return (
-        <div className="flex max-h-24 flex-wrap items-center justify-center gap-1.5 overflow-y-auto px-0.5 py-0.5">
+        <div className="flex max-h-24 flex-wrap items-center justify-center gap-1.5 overflow-y-auto custom-scrollbar px-0.5 py-0.5">
           {players.map((player) => {
             const isSelected = selectedIds.includes(player.id);
             const isDisabled = options?.disabledIds?.has(player.id) ?? false;
@@ -389,25 +383,26 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                 key={player.id}
                 type="button"
                 disabled={isDisabled}
+                data-keep-ink={isSelected && tone === 'gold' ? 'true' : undefined}
                 onClick={() => onPick(player.id)}
-                className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-full border transition-[background-color,border-color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                  options?.compact ? 'px-2.5 py-1 text-xs' : 'px-3 py-1 text-xs sm:text-sm'
-                } font-medium ${
+                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border-2 font-extrabold transition-transform active:translate-y-[1px] ${
+                  options?.compact ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'
+                } ${
                   isDisabled
-                    ? 'cursor-not-allowed border-white/10 bg-[#060711]/55 text-slate-500 line-through'
+                    ? 'cursor-not-allowed border-[var(--ink-hairline)] bg-[var(--paper-parchment)] text-[var(--ink-muted)] line-through opacity-60'
                     : isSelected
-                      ? accent
-                      : 'border-violet-500/25 bg-[#13162b]/85 text-[#f1f5f9] hover:border-violet-400/55 hover:bg-violet-950/60'
+                      ? selectedClass
+                      : 'border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]'
                 }`}
               >
                 {isSelected && selectedIds.length > 1 && (
-                  <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-[10px] font-bold text-[#060711]">
+                  <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#241C14] bg-[#FFFCF5] text-[10px] font-black text-[#241C14]">
                     {selectOrder}
                   </span>
                 )}
-                <span className="max-w-[120px] truncate">{player.name}</span>
+                <span className="max-w-[116px] truncate">{player.name}</span>
                 {player.id === myPlayerId && (
-                  <span className="text-[10px] text-violet-300">(Bạn)</span>
+                  <span className="text-[10px] opacity-80">(Bạn)</span>
                 )}
               </button>
             );
@@ -417,50 +412,46 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
     };
 
     const renderSubmittedBanner = (text: string) => (
-      <div className="flex items-center justify-center gap-2 rounded-xl border border-emerald-500/35 bg-emerald-950/40 px-3 py-2.5 text-xs sm:text-sm font-semibold text-emerald-200">
-        <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" aria-hidden="true" />
+      <div className="flex items-center justify-center gap-2 rounded-lg border-2 border-[var(--jade-fill)] bg-[var(--jade-paper)] px-3 py-2 text-xs font-extrabold text-[var(--jade-ink)]">
+        <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{text}</span>
       </div>
     );
 
-    // 1. HUNTER_SHOT phase
+    // 1. HUNTER_SHOT
     if (room.phase === 'HUNTER_SHOT') {
       if (privateState?.canHunterShoot) {
         return (
-          <MysticCard
-            variant="strong"
-            glow="crimson"
+          <GamePanel
+            variant="vermilion"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl max-h-[46dvh] overflow-y-auto overscroll-contain animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl max-h-[44dvh] overflow-y-auto overscroll-contain custom-scrollbar animate-panel-in"
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-rose-200">
-                <Crosshair
-                  className="h-4 w-4 animate-mystic-pulse motion-reduce:animate-none text-rose-400"
-                  aria-hidden="true"
-                />
-                <span className="font-mystic text-xs sm:text-sm font-bold uppercase tracking-wider text-amber-200">
-                  Phát Súng Cuối Cùng — Thợ Săn
+              <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
+                <Crosshair className="h-4 w-4" aria-hidden="true" />
+                <span className="font-display text-xs sm:text-sm font-extrabold uppercase tracking-wide">
+                  Phát Súng Cuối — Thợ Săn
                 </span>
               </div>
-              <MysticBadge variant="crimson" size="xs">
-                Kéo theo 1 người chơi
-              </MysticBadge>
+              <GameBadge variant="vermilion" size="sm">
+                Chọn 1 mục tiêu
+              </GameBadge>
             </div>
 
             {hunterSubmitted ? (
-              renderSubmittedBanner('Đã bóp cò! Đang xử lý phát súng cuối cùng...')
+              renderSubmittedBanner('Đã bóp cò! Đang xử lý...')
             ) : (
               <>
                 {renderTargetBanner(
                   activeHunterTargetId ? [activeHunterTargetId] : [],
-                  'Chạm nhân vật 3D hoặc chọn bên dưới để nhắm bắn',
+                  'Chạm nhân vật 3D hoặc chọn bên dưới',
                   () => {
                     setHunterTargetId(null);
                     onSelectTarget(null);
                   }
                 )}
-
                 {renderPlayerChips(
                   livingPlayers.filter((p) => p.id !== myPlayerId),
                   activeHunterTargetId ? [activeHunterTargetId] : [],
@@ -468,19 +459,15 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     setHunterTargetId(id);
                     onSelectTarget(id);
                   },
-                  {
-                    accentClass:
-                      'border-rose-400 bg-rose-600/35 text-rose-50 shadow-[0_0_12px_-3px_rgba(225,29,72,0.6)]',
-                  }
+                  { tone: 'vermilion' }
                 )}
-
                 <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-                  <MysticButton
-                    variant="danger"
+                  <GameButton
+                    variant="vermilion"
                     size="sm"
                     disabled={!activeHunterTargetId}
                     loading={hunterPending}
-                    icon={<Crosshair className="h-4 w-4" />}
+                    leftIcon={<Crosshair className="h-4 w-4" />}
                     onClick={() => {
                       if (!activeHunterTargetId || hunterPending) return;
                       onSubmitHunterShot(activeHunterTargetId);
@@ -488,12 +475,11 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     {activeHunterTargetId
-                      ? `Bắn hạ ${getPlayerName(activeHunterTargetId)}`
-                      : 'Chọn mục tiêu để bắn'}
-                  </MysticButton>
-
-                  <MysticButton
-                    variant="secondary"
+                      ? `Bắn ${getPlayerName(activeHunterTargetId)}`
+                      : 'Chọn mục tiêu'}
+                  </GameButton>
+                  <GameButton
+                    variant="lacquer"
                     size="sm"
                     disabled={hunterPending}
                     onClick={() => {
@@ -503,109 +489,94 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     Không bắn
-                  </MysticButton>
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
       return (
-        <MysticCard
-          variant="strong"
-          glow="crimson"
+        <GamePanel
+          variant="vermilion"
           padding="sm"
-          className="pointer-events-auto inline-flex items-center gap-2.5 px-4 py-2.5 animate-mystic-fade-in"
+          className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 animate-panel-in"
         >
-          <Crosshair
-            className="h-4 w-4 shrink-0 animate-mystic-pulse motion-reduce:animate-none text-rose-400"
-            aria-hidden="true"
-          />
-          <span className="text-xs sm:text-sm font-semibold text-rose-100">
-            Thợ Săn đang nhắm phát súng cuối cùng...
+          <Crosshair className="h-4 w-4 shrink-0 text-[var(--vermilion-ink)]" aria-hidden="true" />
+          <span className="text-xs sm:text-sm font-extrabold text-[var(--vermilion-ink)]">
+            Thợ Săn đang nhắm phát súng cuối...
           </span>
-        </MysticCard>
+        </GamePanel>
       );
     }
 
-    // 2. Dead / Spectator Ghost Banner
+    // 2. Dead / Ghost Banner
     if (me && !me.isAlive) {
       return (
-        <MysticCard
-          variant="default"
-          glow="amethyst"
+        <GamePanel
+          variant="paper"
           padding="sm"
-          className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 px-4 py-2.5 animate-mystic-fade-in"
+          className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 px-4 py-2 animate-panel-in"
         >
-          <div className="flex items-center gap-2.5">
-            <Ghost className="h-4 w-4 shrink-0 text-violet-300" aria-hidden="true" />
-            <div className="text-left">
-              <p className="text-xs sm:text-sm font-semibold text-[#f1f5f9]">
-                Bạn đã hy sinh — Chế độ Linh Hồn
-              </p>
-              <p className="text-[11px] text-[#94a3b8]">
-                Quan sát bàn chơi và trò chuyện tại kênh Hồn Ma.
-              </p>
-            </div>
+          <div className="flex items-center gap-2">
+            <Ghost className="h-4 w-4 shrink-0 text-[var(--sky-ink)]" aria-hidden="true" />
+            <span className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
+              Chế độ Linh Hồn
+            </span>
           </div>
-
-          <MysticButton
-            variant="secondary"
+          <GameButton
+            variant="lacquer"
             size="sm"
-            icon={<Sparkles className="h-3.5 w-3.5 text-violet-300" />}
+            leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--gold-text)]" />}
             onClick={onToggleAura}
           >
             Aura
-          </MysticButton>
-        </MysticCard>
+          </GameButton>
+        </GamePanel>
       );
     }
 
     // 3. Active Night Role Controls
     if (me?.isAlive && isNight && nightPrompt?.active) {
-      // NIGHT_CUPID
       if (room.phase === 'NIGHT_CUPID') {
         const picked = validSelectedTargets.slice(0, 2);
         return (
-          <MysticCard
-            variant="strong"
-            glow="amethyst"
+          <GamePanel
+            variant="gilded"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
             <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-pink-200">
-                <Heart className="h-4 w-4 fill-pink-500/35 text-pink-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Cupid — Chọn 2 người se duyên
+              <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
+                <Heart className="h-4 w-4" aria-hidden="true" />
+                <span className="font-display text-xs sm:text-sm font-extrabold">
+                  Cupid — Se Duyên 2 Người
                 </span>
               </div>
-              <MysticBadge variant="crimson" size="xs">
+              <GameBadge variant="vermilion" size="sm">
                 <span className="font-mono-code tabular-nums">{picked.length}/2</span>
-              </MysticBadge>
+              </GameBadge>
             </div>
-
             {effectiveNightSubmitted ? (
               renderSubmittedBanner('Đã bắn mũi tên tình yêu!')
             ) : (
               <>
-                {renderTargetBanner(
-                  picked,
-                  'Chạm 2 nhân vật 3D hoặc chọn bên dưới để ghép đôi',
-                  () => onSelectTarget(null)
+                {renderTargetBanner(picked, 'Chọn 2 nhân vật để ghép đôi', () =>
+                  onSelectTarget(null)
                 )}
                 {renderPlayerChips(livingPlayers, picked, (id) => onSelectTarget(id), {
                   disabledIds: disabledTargetSet,
-                  accentClass: 'border-pink-400 bg-pink-500/30 text-pink-100',
+                  tone: 'vermilion',
                 })}
                 <div className="mt-2.5 flex justify-center">
-                  <MysticButton
-                    variant="primary"
+                  <GameButton
+                    variant="gold"
                     size="sm"
                     disabled={picked.length !== 2}
                     loading={nightPending}
-                    icon={<Heart className="h-4 w-4" />}
+                    leftIcon={<Heart className="h-4 w-4" />}
                     onClick={() => {
                       if (picked.length !== 2 || nightPending) return;
                       onSubmitCupidLink(picked);
@@ -613,117 +584,103 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     Se duyên Cặp Đôi
-                  </MysticButton>
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_BODYGUARD
       if (room.phase === 'NIGHT_BODYGUARD') {
         const targetId = validSelectedTargets[0] ?? null;
         return (
-          <MysticCard
-            variant="strong"
-            glow="emerald"
+          <GamePanel
+            variant="jade"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-emerald-200">
-                <Shield className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Bảo Vệ — Chọn 1 người để che chở
-                </span>
-              </div>
+            <div className="mb-2 flex items-center gap-2 text-[var(--jade-ink)]">
+              <Shield className="h-4 w-4" aria-hidden="true" />
+              <span className="font-display text-xs sm:text-sm font-extrabold">
+                Bảo Vệ — Che Chở 1 Người
+              </span>
             </div>
-
             {effectiveNightSubmitted ? (
               renderSubmittedBanner('Đã xác nhận mục tiêu bảo vệ!')
             ) : (
               <>
                 {renderTargetBanner(
                   targetId ? [targetId] : [],
-                  'Chạm nhân vật 3D hoặc chọn người cần bảo vệ',
+                  'Chọn người cần bảo vệ đêm nay',
                   () => onSelectTarget(null)
                 )}
                 {renderPlayerChips(
                   livingPlayers,
                   targetId ? [targetId] : [],
                   (id) => onSelectTarget(id),
-                  {
-                    disabledIds: disabledTargetSet,
-                    accentClass: 'border-emerald-400 bg-emerald-500/25 text-emerald-100',
-                  }
+                  { disabledIds: disabledTargetSet, tone: 'jade' }
                 )}
                 <div className="mt-2.5 flex justify-center">
-                  <MysticButton
-                    variant="emerald"
+                  <GameButton
+                    variant="jade"
                     size="sm"
                     disabled={!targetId}
                     loading={nightPending}
-                    icon={<Shield className="h-4 w-4" />}
+                    leftIcon={<Shield className="h-4 w-4" />}
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitBodyguard(targetId);
                       setNightSubmitted(true);
                     }}
                   >
-                    {targetId ? `Bảo vệ ${getPlayerName(targetId)}` : 'Chọn mục tiêu bảo vệ'}
-                  </MysticButton>
+                    {targetId ? `Bảo vệ ${getPlayerName(targetId)}` : 'Chọn mục tiêu'}
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_SILENCER
       if (room.phase === 'NIGHT_SILENCER') {
         const targetId = validSelectedTargets[0] ?? null;
         return (
-          <MysticCard
-            variant="strong"
-            glow="amethyst"
+          <GamePanel
+            variant="paper"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-violet-200">
-                <VolumeX className="h-4 w-4 text-violet-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Pháp Sư Câm — Chọn 1 người bị khóa miệng sáng mai
-                </span>
-              </div>
+            <div className="mb-2 flex items-center gap-2 text-[var(--sky-ink)]">
+              <VolumeX className="h-4 w-4" aria-hidden="true" />
+              <span className="font-display text-xs sm:text-sm font-extrabold">
+                Pháp Sư Câm — Khóa Miệng Sáng Mai
+              </span>
             </div>
-
             {effectiveNightSubmitted ? (
-              renderSubmittedBanner('Đã yểm bùa câm thành công!')
+              renderSubmittedBanner('Đã yểm bùa câm!')
             ) : (
               <>
                 {renderTargetBanner(
                   targetId ? [targetId] : [],
-                  'Chạm nhân vật 3D hoặc chọn người bị yểm bùa câm',
+                  'Chọn 1 người bị yểm bùa câm',
                   () => onSelectTarget(null)
                 )}
                 {renderPlayerChips(
                   livingPlayers,
                   targetId ? [targetId] : [],
                   (id) => onSelectTarget(id),
-                  {
-                    disabledIds: disabledTargetSet,
-                    accentClass: 'border-violet-400 bg-violet-500/30 text-violet-100',
-                  }
+                  { disabledIds: disabledTargetSet, tone: 'sky' }
                 )}
                 <div className="mt-2.5 flex justify-center">
-                  <MysticButton
-                    variant="primary"
+                  <GameButton
+                    variant="gold"
                     size="sm"
                     disabled={!targetId}
                     loading={nightPending}
-                    icon={<VolumeX className="h-4 w-4" />}
+                    leftIcon={<VolumeX className="h-4 w-4" />}
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitSilencer(targetId);
@@ -731,64 +688,60 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     {targetId ? `Yểm bùa ${getPlayerName(targetId)}` : 'Yểm bùa câm'}
-                  </MysticButton>
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_WEREWOLF (supports 1 or 2 targets + inline Wolf Seer inspect respecting FOGGY_NIGHT)
       if (room.phase === 'NIGHT_WEREWOLF') {
         const maxTargets = nightPrompt.maxTargets ?? 1;
         const picked = validSelectedTargets.slice(0, maxTargets);
         const inspectCandidates = livingPlayers.filter((p) => p.id !== myPlayerId);
         const packVotesEntries = Object.entries(nightPrompt.wolfVotes ?? {}).filter(
-          ([voterId, targets]) => voterId !== myPlayerId && Array.isArray(targets) && targets.length > 0
+          ([voterId, targets]) =>
+            voterId !== myPlayerId && Array.isArray(targets) && targets.length > 0
         );
 
         return (
-          <MysticCard
-            variant="strong"
-            glow="crimson"
+          <GamePanel
+            variant="vermilion"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl max-h-[46dvh] overflow-y-auto overscroll-contain space-y-2.5 animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl max-h-[44dvh] overflow-y-auto overscroll-contain custom-scrollbar space-y-2 animate-panel-in"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-rose-200">
-                <Skull className="h-4 w-4 text-rose-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
+              <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
+                <Skull className="h-4 w-4" aria-hidden="true" />
+                <span className="font-display text-xs sm:text-sm font-extrabold">
                   {maxTargets > 1
-                    ? `Bầy Sói săn mồi — Chọn tối đa ${maxTargets} mục tiêu`
-                    : 'Bầy Sói săn mồi — Chọn nạn nhân đêm nay'}
+                    ? `Bầy Sói Săn Mồi (${maxTargets} mục tiêu)`
+                    : 'Bầy Sói Săn Mồi'}
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
                 {effectiveNightSubmitted && (
-                  <MysticBadge
-                    variant="emerald"
-                    size="xs"
-                    icon={<CheckCircle2 className="h-3 w-3" />}
-                  >
-                    Đã gửi phiếu
-                  </MysticBadge>
+                  <GameBadge variant="jade" size="sm" icon={<CheckCircle2 className="h-3 w-3" />}>
+                    Đã gửi
+                  </GameBadge>
                 )}
-                <MysticBadge variant="crimson" size="xs">
+                <GameBadge variant="vermilion" size="sm">
                   <span className="font-mono-code tabular-nums">
                     {picked.length}/{maxTargets}
                   </span>
-                </MysticBadge>
+                </GameBadge>
               </div>
             </div>
 
             {packVotesEntries.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-rose-500/25 bg-rose-950/30 px-2.5 py-1.5 text-[11px] text-rose-100/90">
-                <span className="font-bold text-rose-300">Đồng đội chọn:</span>
+              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border-2 border-[var(--vermilion-fill)] bg-[var(--paper-cream)] px-2.5 py-1 text-[11px] font-bold text-[var(--vermilion-ink)]">
+                <span>Đồng đội:</span>
                 {packVotesEntries.map(([voterId, targets]) => (
                   <span
                     key={voterId}
-                    className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[11px]"
+                    className="rounded border border-[var(--vermilion-fill)] bg-[var(--vermilion-paper)] px-1.5 py-0.5"
                   >
                     {getPlayerName(voterId)} → {targets.map((t) => getPlayerName(t)).join(', ')}
                   </span>
@@ -796,25 +749,19 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               </div>
             )}
 
-            {renderTargetBanner(
-              picked,
-              'Chạm nhân vật 3D hoặc chọn con mồi bên dưới',
-              () => onSelectTarget(null)
-            )}
-
+            {renderTargetBanner(picked, 'Chọn nạn nhân đêm nay', () => onSelectTarget(null))}
             {renderPlayerChips(livingPlayers, picked, (id) => onSelectTarget(id), {
               disabledIds: disabledTargetSet,
-              accentClass: 'border-rose-400 bg-rose-600/35 text-rose-50',
+              tone: 'vermilion',
             })}
 
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <MysticButton
-                variant="danger"
+            <div className="flex justify-center">
+              <GameButton
+                variant="vermilion"
                 size="sm"
-                className="max-w-full"
                 disabled={picked.length === 0 || picked.length > maxTargets}
                 loading={nightPending}
-                icon={<Skull className="h-4 w-4" />}
+                leftIcon={<Skull className="h-4 w-4" />}
                 onClick={() => {
                   if (picked.length === 0 || nightPending) return;
                   onSubmitWerewolfVote(picked);
@@ -822,101 +769,88 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                 }}
               >
                 {picked.length === 1
-                  ? `Xác nhận cắn ${getPlayerName(picked[0])}`
+                  ? `Cắn ${getPlayerName(picked[0])}`
                   : picked.length > 1
-                    ? `Xác nhận cắn (${picked.length} mục tiêu)`
+                    ? `Cắn (${picked.length} mục tiêu)`
                     : 'Xác nhận cắn'}
-              </MysticButton>
+              </GameButton>
             </div>
 
             {privateState?.role === 'WOLF_SEER' && (
-              <div className="border-t border-violet-500/20 pt-2.5">
+              <div className="border-t-2 border-[var(--ink-hairline)] pt-2">
                 {isFoggyNight ? (
-                  <div className="flex items-center justify-center gap-2 rounded-xl border border-slate-600/45 bg-[#060711]/70 px-3 py-2 text-xs font-medium text-[#cbd5e1]">
-                    <CloudFog className="h-4 w-4 text-slate-300 shrink-0" aria-hidden="true" />
-                    <span>Đêm Sương Mù — Sói Tiên Tri không thể soi đêm nay</span>
+                  <div className="flex items-center justify-center gap-2 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] px-3 py-1.5 text-xs font-bold text-[var(--ink-secondary)]">
+                    <CloudFog className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Đêm Sương Mù — Không thể soi</span>
                   </div>
                 ) : wolfSeerDone ? (
-                  <div className="flex items-center justify-center gap-2 rounded-xl border border-violet-500/35 bg-violet-950/35 py-2 text-xs font-medium text-violet-200">
-                    <CheckCircle2 className="h-4 w-4 text-violet-400 shrink-0" aria-hidden="true" />
-                    <span>Sói Tiên Tri đã soi vai trò trong đêm nay</span>
-                  </div>
+                  renderSubmittedBanner('Sói Tiên Tri đã soi đêm nay')
                 ) : (
-                  <div className="space-y-2 rounded-xl border border-violet-500/35 bg-violet-950/25 p-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-violet-200">
-                        <Sparkles className="h-3.5 w-3.5 text-violet-400" aria-hidden="true" />
-                        <span className="text-xs font-bold uppercase tracking-wide">
-                          Sói Tiên Tri — Soi Vai Trò
-                        </span>
-                      </div>
-                      <MysticButton
-                        variant="secondary"
+                  <div className="space-y-2 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] p-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--gold-text)]">
+                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Sói Tiên Tri</span>
+                      </span>
+                      <GameButton
+                        variant="gold"
                         size="sm"
                         disabled={!wolfSeerTargetId}
                         loading={wolfSeerPending}
-                        icon={<Eye className="h-3.5 w-3.5 text-violet-300" />}
+                        leftIcon={<Eye className="h-3.5 w-3.5" />}
                         onClick={() => {
                           if (!wolfSeerTargetId || wolfSeerPending) return;
                           onSubmitWolfSeerInspect(wolfSeerTargetId);
                           setWolfSeerLocalSubmitted(true);
                         }}
                       >
-                        {wolfSeerTargetId
-                          ? `Soi ${getPlayerName(wolfSeerTargetId)}`
-                          : 'Soi vai trò'}
-                      </MysticButton>
+                        {wolfSeerTargetId ? `Soi ${getPlayerName(wolfSeerTargetId)}` : 'Soi vai'}
+                      </GameButton>
                     </div>
-
                     {renderPlayerChips(
                       inspectCandidates,
                       wolfSeerTargetId ? [wolfSeerTargetId] : [],
                       (id) => setWolfSeerTargetId((prev) => (prev === id ? null : id)),
-                      {
-                        compact: true,
-                        accentClass: 'border-violet-400 bg-violet-500/35 text-violet-100',
-                      }
+                      { compact: true, tone: 'gold' }
                     )}
                   </div>
                 )}
               </div>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_ALPHA_WOLF
       if (room.phase === 'NIGHT_ALPHA_WOLF') {
         const alphaTargetId = nightPrompt.alphaTargetId ?? null;
         return (
-          <MysticCard
-            variant="strong"
-            glow="crimson"
+          <GamePanel
+            variant="vermilion"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
-            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-amber-200">
-                <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Sói Nguyền — Quyền năng Nguyền Hóa Sói
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
+                <Flame className="h-4 w-4" aria-hidden="true" />
+                <span className="font-display text-xs sm:text-sm font-extrabold">
+                  Sói Nguyền — Nguyền Hóa Sói
                 </span>
               </div>
-              <MysticBadge variant="crimson" size="xs">
+              <GameBadge variant="vermilion" size="sm">
                 Nạn nhân: {alphaTargetId ? getPlayerName(alphaTargetId) : 'Không có'}
-              </MysticBadge>
+              </GameBadge>
             </div>
-
             {effectiveNightSubmitted ? (
-              renderSubmittedBanner('Đã đưa ra quyết định của Sói Nguyền!')
+              renderSubmittedBanner('Đã xác nhận quyết định!')
             ) : (
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <MysticButton
-                  variant="primary"
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <GameButton
+                  variant="gold"
                   size="sm"
                   disabled={!alphaTargetId}
                   loading={nightPending}
-                  icon={<Flame className="h-4 w-4" />}
+                  leftIcon={<Flame className="h-4 w-4" />}
                   onClick={() => {
                     if (!alphaTargetId || nightPending) return;
                     onSubmitAlphaCurse(true, alphaTargetId);
@@ -924,83 +858,74 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   }}
                 >
                   Nguyền hóa Sói (1 lần)
-                </MysticButton>
-
-                <MysticButton
-                  variant="secondary"
+                </GameButton>
+                <GameButton
+                  variant="lacquer"
                   size="sm"
                   disabled={nightPending}
-                  icon={<Skull className="h-4 w-4 text-rose-400" />}
+                  leftIcon={<Skull className="h-4 w-4 text-[var(--vermilion-ink)]" />}
                   onClick={() => {
                     if (nightPending) return;
                     onSubmitAlphaCurse(false, null);
                     setNightSubmitted(true);
                   }}
                 >
-                  Để bầy Sói cắn chết
-                </MysticButton>
+                  Để Sói cắn chết
+                </GameButton>
               </div>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_WHITE_WOLF
       if (room.phase === 'NIGHT_WHITE_WOLF') {
         const candidates = livingPlayers.filter((p) => p.id !== myPlayerId);
         const targetId = validSelectedTargets.find((id) => id !== myPlayerId) ?? null;
-
         return (
-          <MysticCard
-            variant="strong"
-            glow="amethyst"
+          <GamePanel
+            variant="paper"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-[#f1f5f9]">
-                <Ghost className="h-4 w-4 text-slate-200" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Sói Trắng (Đêm Chẵn) — Hạ sát 1 người chơi bất kỳ
-                </span>
-              </div>
+            <div className="mb-2 flex items-center gap-2 text-[var(--ink-primary)]">
+              <Ghost className="h-4 w-4" aria-hidden="true" />
+              <span className="font-display text-xs sm:text-sm font-extrabold">
+                Sói Trắng — Hạ Sát 1 Người
+              </span>
             </div>
-
             {effectiveNightSubmitted ? (
               renderSubmittedBanner('Đã hoàn tất lượt Sói Trắng!')
             ) : (
               <>
                 {renderTargetBanner(
                   targetId ? [targetId] : [],
-                  'Chạm nhân vật 3D hoặc chọn mục tiêu để cắn chết',
+                  'Chọn mục tiêu để cắn chết',
                   () => onSelectTarget(null)
                 )}
                 {renderPlayerChips(
                   candidates,
                   targetId ? [targetId] : [],
                   (id) => onSelectTarget(id),
-                  {
-                    disabledIds: disabledTargetSet,
-                    accentClass: 'border-slate-200 bg-slate-200/25 text-white',
-                  }
+                  { disabledIds: disabledTargetSet, tone: 'vermilion' }
                 )}
                 <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-                  <MysticButton
-                    variant="danger"
+                  <GameButton
+                    variant="vermilion"
                     size="sm"
                     disabled={!targetId}
                     loading={nightPending}
-                    icon={<Skull className="h-4 w-4" />}
+                    leftIcon={<Skull className="h-4 w-4" />}
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitWhiteWolfBite(targetId);
                       setNightSubmitted(true);
                     }}
                   >
-                    {targetId ? `Cắn chết ${getPlayerName(targetId)}` : 'Chọn mục tiêu'}
-                  </MysticButton>
-                  <MysticButton
-                    variant="secondary"
+                    {targetId ? `Cắn ${getPlayerName(targetId)}` : 'Chọn mục tiêu'}
+                  </GameButton>
+                  <GameButton
+                    variant="lacquer"
                     size="sm"
                     disabled={nightPending}
                     onClick={() => {
@@ -1009,16 +934,15 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                       setNightSubmitted(true);
                     }}
                   >
-                    Bỏ qua đêm nay
-                  </MysticButton>
+                    Bỏ qua
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_WITCH
       if (room.phase === 'NIGHT_WITCH') {
         const bittenIds = nightPrompt.bittenPlayerIds ?? [];
         const canSelfSave = nightPrompt.canSelfSave ?? true;
@@ -1026,72 +950,64 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
 
         const submitLabel =
           witchSaveTargetId && witchPoisonTargetId
-            ? 'Xác nhận Cứu & Đầu độc'
+            ? 'Cứu & Đầu độc'
             : witchSaveTargetId
               ? `Cứu ${getPlayerName(witchSaveTargetId)}`
               : witchPoisonTargetId
                 ? `Đầu độc ${getPlayerName(witchPoisonTargetId)}`
-                : 'Không dùng bình (Bỏ qua)';
+                : 'Không dùng bình';
 
         return (
-          <MysticCard
-            variant="strong"
-            glow="emerald"
+          <GamePanel
+            variant="jade"
             padding="sm"
-            className="pointer-events-auto w-full max-w-2xl max-h-[48dvh] overflow-y-auto overscroll-contain animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-2xl max-h-[46dvh] overflow-y-auto overscroll-contain custom-scrollbar animate-panel-in"
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-emerald-200">
-                <FlaskConical className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Phù Thủy — Bình Cứu &amp; Bình Độc
+              <div className="flex items-center gap-2 text-[var(--jade-ink)]">
+                <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                <span className="font-display text-xs sm:text-sm font-extrabold">
+                  Phù Thủy — Bình Cứu &amp; Độc
                 </span>
               </div>
               {witchNoFirstNightKill ? (
-                <MysticBadge variant="amethyst" size="xs" icon={<Shield className="h-3 w-3" />}>
+                <GameBadge variant="sky" size="sm" icon={<Shield className="h-3 w-3" />}>
                   Miễn tử Đêm 1
-                </MysticBadge>
+                </GameBadge>
               ) : (
                 !witchCanUseBoth && (
-                  <MysticBadge
-                    variant="gold"
-                    size="xs"
-                    icon={<AlertTriangle className="h-3 w-3" />}
-                  >
+                  <GameBadge variant="gold" size="sm" icon={<AlertTriangle className="h-3 w-3" />}>
                     Tối đa 1 bình/đêm
-                  </MysticBadge>
+                  </GameBadge>
                 )
               )}
             </div>
 
             {effectiveNightSubmitted ? (
-              renderSubmittedBanner('Đã hoàn tất hành động của Phù Thủy!')
+              renderSubmittedBanner('Đã hoàn tất lượt Phù Thủy!')
             ) : (
               <>
-                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                  {/* Heal Potion */}
-                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/25 p-2.5">
+                <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                  <div className="rounded-lg border-2 border-[var(--jade-fill)] bg-[var(--paper-cream)] p-2">
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-300">
-                        Bình Cứu Người
+                      <span className="text-[11px] font-extrabold text-[var(--jade-ink)]">
+                        Bình Cứu
                       </span>
-                      <MysticBadge
-                        variant={privateState?.witchPotions?.hasHeal ? 'emerald' : 'slate'}
-                        size="xs"
+                      <GameBadge
+                        variant={privateState?.witchPotions?.hasHeal ? 'jade' : 'paper'}
+                        size="sm"
                       >
-                        {privateState?.witchPotions?.hasHeal ? 'Còn bình' : 'Đã hết'}
-                      </MysticBadge>
+                        {privateState?.witchPotions?.hasHeal ? 'Còn' : 'Hết'}
+                      </GameBadge>
                     </div>
-
                     {!witchHasHealPotion ? (
-                      <p className="text-xs text-[#94a3b8]">
-                        {witchNoFirstNightKill
-                          ? 'Miễn tử Đêm 1 đang bật.'
-                          : 'Bạn đã sử dụng Bình Cứu trước đó.'}
+                      <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
+                        {witchNoFirstNightKill ? 'Miễn tử Đêm 1.' : 'Đã hết bình cứu.'}
                       </p>
                     ) : bittenIds.length === 0 ? (
-                      <p className="text-xs text-[#94a3b8]">
-                        Đêm nay không có nạn nhân nào bị Sói cắn.
+                      <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
+                        Không có nạn nhân bị cắn.
                       </p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
@@ -1099,79 +1015,58 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                           const isSelf = victimId === myPlayerId;
                           const selfSaveBlocked = isSelf && !canSelfSave;
                           const isSaving = witchSaveTargetId === victimId;
-
                           return (
-                            <button
+                            <GameButton
                               key={victimId}
-                              type="button"
+                              size="sm"
+                              variant={isSaving ? 'jade' : 'lacquer'}
                               disabled={selfSaveBlocked}
                               onClick={() => handleToggleWitchHeal(victimId)}
-                              className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                                selfSaveBlocked
-                                  ? 'cursor-not-allowed border-white/10 bg-[#060711]/55 text-slate-500'
-                                  : isSaving
-                                    ? 'border-emerald-400 bg-emerald-500/30 text-emerald-100'
-                                    : 'border-emerald-500/35 bg-[#13162b]/85 text-emerald-200 hover:border-emerald-400/70'
-                              }`}
+                              leftIcon={<Heart className="h-3.5 w-3.5" />}
                             >
-                              <Heart className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span>
-                                {isSaving ? 'Đang cứu: ' : 'Cứu '}
-                                {getPlayerName(victimId)}
-                                {selfSaveBlocked
-                                  ? ' (Cấm tự cứu Đêm 1)'
-                                  : isSelf
-                                    ? ' (Bạn)'
-                                    : ''}
-                              </span>
-                            </button>
+                              {isSaving ? 'Đang cứu: ' : 'Cứu '}
+                              {getPlayerName(victimId)}
+                              {selfSaveBlocked ? ' (Cấm Đ1)' : isSelf ? ' (Bạn)' : ''}
+                            </GameButton>
                           );
                         })}
                       </div>
                     )}
                   </div>
 
-                  {/* Poison Potion */}
-                  <div className="rounded-xl border border-violet-500/25 bg-violet-950/25 p-2.5">
+                  <div className="rounded-lg border-2 border-[var(--vermilion-fill)] bg-[var(--paper-cream)] p-2">
                     <div className="mb-1.5 flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-violet-300">
-                        Bình Độc (Tùy chọn)
+                      <span className="text-[11px] font-extrabold text-[var(--vermilion-ink)]">
+                        Bình Độc
                       </span>
-                      <MysticBadge
-                        variant={privateState?.witchPotions?.hasPoison ? 'amethyst' : 'slate'}
-                        size="xs"
+                      <GameBadge
+                        variant={privateState?.witchPotions?.hasPoison ? 'vermilion' : 'paper'}
+                        size="sm"
                       >
-                        {privateState?.witchPotions?.hasPoison ? 'Còn bình' : 'Đã hết'}
-                      </MysticBadge>
+                        {privateState?.witchPotions?.hasPoison ? 'Còn' : 'Hết'}
+                      </GameBadge>
                     </div>
-
                     {!witchHasPoisonPotion ? (
-                      <p className="text-xs text-[#94a3b8]">
-                        {witchNoFirstNightKill
-                          ? 'Miễn tử Đêm 1 đang bật.'
-                          : 'Bạn đã sử dụng Bình Độc trước đó.'}
+                      <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
+                        {witchNoFirstNightKill ? 'Miễn tử Đêm 1.' : 'Đã hết bình độc.'}
                       </p>
                     ) : (
                       renderPlayerChips(
                         poisonCandidates,
                         witchPoisonTargetId ? [witchPoisonTargetId] : [],
                         handleToggleWitchPoison,
-                        {
-                          disabledIds: disabledTargetSet,
-                          compact: true,
-                          accentClass: 'border-violet-400 bg-violet-500/35 text-violet-100',
-                        }
+                        { disabledIds: disabledTargetSet, compact: true, tone: 'vermilion' }
                       )
                     )}
                   </div>
                 </div>
 
                 <div className="mt-2.5 flex justify-center">
-                  <MysticButton
-                    variant={witchPoisonTargetId && !witchSaveTargetId ? 'danger' : 'emerald'}
+                  <GameButton
+                    variant={witchPoisonTargetId && !witchSaveTargetId ? 'vermilion' : 'jade'}
                     size="sm"
                     loading={nightPending}
-                    icon={<FlaskConical className="h-4 w-4" />}
+                    leftIcon={<FlaskConical className="h-4 w-4" />}
                     onClick={() => {
                       if (nightPending) return;
                       onSubmitWitchAction(
@@ -1183,76 +1078,65 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     {submitLabel}
-                  </MysticButton>
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_SERIAL_KILLER
       if (room.phase === 'NIGHT_SERIAL_KILLER') {
         const candidates = livingPlayers.filter((p) => p.id !== myPlayerId);
         const targetId = validSelectedTargets.find((id) => id !== myPlayerId) ?? null;
-
         return (
-          <MysticCard
-            variant="strong"
-            glow="crimson"
+          <GamePanel
+            variant="vermilion"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-amber-200">
-                <Skull className="h-4 w-4 text-rose-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Sát Nhân — Chọn 1 mục tiêu để hạ sát
-                </span>
-              </div>
+            <div className="mb-2 flex items-center gap-2 text-[var(--vermilion-ink)]">
+              <Skull className="h-4 w-4" aria-hidden="true" />
+              <span className="font-display text-xs sm:text-sm font-extrabold">
+                Sát Nhân — Hạ Sát 1 Mục Tiêu
+              </span>
             </div>
-
             {effectiveNightSubmitted ? (
               renderSubmittedBanner('Đã khóa mục tiêu hạ sát!')
             ) : (
               <>
-                {renderTargetBanner(
-                  targetId ? [targetId] : [],
-                  'Chạm nhân vật 3D hoặc chọn nạn nhân bên dưới',
-                  () => onSelectTarget(null)
+                {renderTargetBanner(targetId ? [targetId] : [], 'Chọn nạn nhân đêm nay', () =>
+                  onSelectTarget(null)
                 )}
                 {renderPlayerChips(
                   candidates,
                   targetId ? [targetId] : [],
                   (id) => onSelectTarget(id),
-                  {
-                    disabledIds: disabledTargetSet,
-                    accentClass: 'border-rose-400 bg-rose-600/35 text-rose-50',
-                  }
+                  { disabledIds: disabledTargetSet, tone: 'vermilion' }
                 )}
                 <div className="mt-2.5 flex justify-center">
-                  <MysticButton
-                    variant="danger"
+                  <GameButton
+                    variant="vermilion"
                     size="sm"
                     disabled={!targetId}
                     loading={nightPending}
-                    icon={<Skull className="h-4 w-4" />}
+                    leftIcon={<Skull className="h-4 w-4" />}
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitSerialKiller(targetId);
                       setNightSubmitted(true);
                     }}
                   >
-                    {targetId ? `Hạ sát ${getPlayerName(targetId)}` : 'Chọn mục tiêu hạ sát'}
-                  </MysticButton>
+                    {targetId ? `Hạ sát ${getPlayerName(targetId)}` : 'Chọn mục tiêu'}
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_ARSONIST
       if (room.phase === 'NIGHT_ARSONIST') {
         const dousedIds = nightPrompt.dousedPlayerIds ?? privateState?.dousedPlayerIds ?? [];
         const dousedSet = new Set(dousedIds);
@@ -1264,73 +1148,63 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
           validSelectedTargets.find((id) => id !== myPlayerId && !dousedSet.has(id)) ?? null;
 
         return (
-          <MysticCard
-            variant="strong"
-            glow="gold"
+          <GamePanel
+            variant="gilded"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-amber-200">
-                <Flame className="h-4 w-4 text-amber-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Kẻ Phóng Hỏa — Tẩm Xăng hoặc Châm Lửa
+              <div className="flex items-center gap-2 text-[var(--gold-text)]">
+                <Flame className="h-4 w-4" aria-hidden="true" />
+                <span className="font-display text-xs sm:text-sm font-extrabold">
+                  Kẻ Phóng Hỏa
                 </span>
               </div>
-              <MysticBadge variant="gold" size="xs" icon={<Droplets className="h-3 w-3" />}>
-                Đã tẩm: {livingDoused.length} người sống
-              </MysticBadge>
+              <GameBadge variant="gold" size="sm" icon={<Droplets className="h-3 w-3" />}>
+                Đã tẩm: {livingDoused.length}
+              </GameBadge>
             </div>
-
             {effectiveNightSubmitted ? (
-              renderSubmittedBanner('Đã hoàn tất hành động của Kẻ Phóng Hỏa!')
+              renderSubmittedBanner('Đã hoàn tất lượt Phóng Hỏa!')
             ) : (
               <>
-                {douseCandidates.length === 0 ? (
-                  <p className="py-2 text-center text-xs text-amber-200">
-                    Tất cả người chơi còn sống khác đều đã bị tẩm xăng! Hãy Châm Lửa!
-                  </p>
-                ) : (
+                {douseCandidates.length > 0 && (
                   <>
                     {renderTargetBanner(
                       targetId ? [targetId] : [],
-                      'Chọn 1 người chưa tẩm xăng hoặc nhấn Châm Lửa',
+                      'Chọn người tẩm xăng hoặc Châm lửa',
                       () => onSelectTarget(null)
                     )}
                     {renderPlayerChips(
                       douseCandidates,
                       targetId ? [targetId] : [],
                       (id) => onSelectTarget(id),
-                      {
-                        disabledIds: disabledTargetSet,
-                        accentClass: 'border-amber-400 bg-amber-500/30 text-amber-100',
-                      }
+                      { disabledIds: disabledTargetSet, tone: 'gold' }
                     )}
                   </>
                 )}
-
                 <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-                  <MysticButton
-                    variant="secondary"
+                  <GameButton
+                    variant="gold"
                     size="sm"
                     disabled={!targetId}
                     loading={nightPending}
-                    icon={<Droplets className="h-4 w-4 text-amber-400" />}
+                    leftIcon={<Droplets className="h-4 w-4" />}
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitArsonistAction('DOUSE', targetId);
                       setNightSubmitted(true);
                     }}
                   >
-                    {targetId ? `Tẩm xăng ${getPlayerName(targetId)}` : 'Tẩm xăng'}
-                  </MysticButton>
-
-                  <MysticButton
-                    variant="danger"
+                    {targetId ? `Tẩm ${getPlayerName(targetId)}` : 'Tẩm xăng'}
+                  </GameButton>
+                  <GameButton
+                    variant="vermilion"
                     size="sm"
                     disabled={livingDoused.length === 0}
                     loading={nightPending}
-                    icon={<Flame className="h-4 w-4" />}
+                    leftIcon={<Flame className="h-4 w-4" />}
                     onClick={() => {
                       if (livingDoused.length === 0 || nightPending) return;
                       onSubmitArsonistAction('IGNITE', null);
@@ -1338,15 +1212,14 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     Châm lửa ({livingDoused.length})
-                  </MysticButton>
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_PIPER
       if (room.phase === 'NIGHT_PIPER') {
         const charmedSet = new Set(
           nightPrompt.charmedPlayerIds ?? privateState?.charmedPeerIds ?? []
@@ -1360,104 +1233,95 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
           .slice(0, maxTargets);
 
         return (
-          <MysticCard
-            variant="strong"
-            glow="amethyst"
+          <GamePanel
+            variant="gilded"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
             <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-fuchsia-200">
-                <Music className="h-4 w-4 text-fuchsia-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Người Thổi Sáo — Chọn {maxTargets === 1 ? '1' : '1–2'} người để mê hoặc
+              <div className="flex items-center gap-2 text-[var(--gold-text)]">
+                <Music className="h-4 w-4" aria-hidden="true" />
+                <span className="font-display text-xs sm:text-sm font-extrabold">
+                  Người Thổi Sáo — Mê Hoặc
                 </span>
               </div>
-              <MysticBadge variant="amethyst" size="xs">
+              <GameBadge variant="gold" size="sm">
                 <span className="font-mono-code tabular-nums">
                   {picked.length}/{maxTargets}
                 </span>
-              </MysticBadge>
+              </GameBadge>
             </div>
-
             {effectiveNightSubmitted ? (
-              renderSubmittedBanner('Đã thổi sáo quyến rũ!')
+              renderSubmittedBanner('Đã thổi sáo mê hoặc!')
             ) : (
               <>
-                {renderTargetBanner(
-                  picked,
-                  'Chạm nhân vật 3D hoặc chọn người chưa bị mê hoặc',
-                  () => onSelectTarget(null)
+                {renderTargetBanner(picked, 'Chọn người chưa bị mê hoặc', () =>
+                  onSelectTarget(null)
                 )}
                 {renderPlayerChips(candidates, picked, (id) => onSelectTarget(id), {
                   disabledIds: disabledTargetSet,
-                  accentClass: 'border-fuchsia-400 bg-fuchsia-500/30 text-fuchsia-100',
+                  tone: 'gold',
                 })}
                 <div className="mt-2.5 flex justify-center">
-                  <MysticButton
-                    variant="primary"
+                  <GameButton
+                    variant="gold"
                     size="sm"
                     disabled={picked.length < 1 || picked.length > maxTargets}
                     loading={nightPending}
-                    icon={<Music className="h-4 w-4" />}
+                    leftIcon={<Music className="h-4 w-4" />}
                     onClick={() => {
                       if (picked.length < 1 || nightPending) return;
                       onSubmitPiperCharm(picked);
                       setNightSubmitted(true);
                     }}
                   >
-                    Thổi sáo ({picked.length} mục tiêu)
-                  </MysticButton>
+                    Thổi sáo ({picked.length})
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_MEDIUM (targets DEAD players)
       if (room.phase === 'NIGHT_MEDIUM') {
         const targetId = validSelectedDeadTargets[0] ?? null;
         return (
-          <MysticCard
-            variant="strong"
-            glow="amethyst"
+          <GamePanel
+            variant="paper"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-violet-200">
-                <Sparkles className="h-4 w-4 text-violet-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Cô Đồng — Chọn 1 linh hồn đã khuất để gọi hồn
-                </span>
-              </div>
+            <div className="mb-2 flex items-center gap-2 text-[var(--sky-ink)]">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <span className="font-display text-xs sm:text-sm font-extrabold">
+                Cô Đồng — Gọi Hồn
+              </span>
             </div>
-
             {effectiveNightSubmitted ? (
               renderSubmittedBanner('Đã gửi thỉnh cầu gọi hồn!')
             ) : (
               <>
                 {renderTargetBanner(
                   targetId ? [targetId] : [],
-                  'Chọn 1 người chơi đã hy sinh để biết vai trò thật',
+                  'Chọn 1 linh hồn đã hy sinh',
                   () => onSelectTarget(null)
                 )}
                 {renderPlayerChips(
                   deadPlayers,
                   targetId ? [targetId] : [],
                   (id) => onSelectTarget(id),
-                  {
-                    accentClass: 'border-violet-400 bg-violet-500/35 text-violet-100',
-                  }
+                  { tone: 'sky' }
                 )}
                 <div className="mt-2.5 flex justify-center">
-                  <MysticButton
-                    variant="primary"
+                  <GameButton
+                    variant="gold"
                     size="sm"
                     disabled={!targetId}
                     loading={nightPending}
-                    icon={<Sparkles className="h-4 w-4" />}
+                    leftIcon={<Sparkles className="h-4 w-4" />}
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitMediumInspect(targetId);
@@ -1465,60 +1329,52 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     {targetId ? `Gọi hồn ${getPlayerName(targetId)}` : 'Gọi hồn'}
-                  </MysticButton>
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_SEER
       if (room.phase === 'NIGHT_SEER') {
         const candidates = livingPlayers.filter((p) => p.id !== myPlayerId);
         const targetId = validSelectedTargets.find((id) => id !== myPlayerId) ?? null;
-
         return (
-          <MysticCard
-            variant="strong"
-            glow="amethyst"
+          <GamePanel
+            variant="gilded"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-violet-200">
-                <Eye className="h-4 w-4 text-violet-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Tiên Tri — Chọn 1 người chơi để soi danh tính
-                </span>
-              </div>
+            <div className="mb-2 flex items-center gap-2 text-[var(--gold-text)]">
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              <span className="font-display text-xs sm:text-sm font-extrabold">
+                Tiên Tri — Soi Danh Tính
+              </span>
             </div>
-
             {effectiveNightSubmitted ? (
-              renderSubmittedBanner('Đã gửi yêu cầu soi danh tính!')
+              renderSubmittedBanner('Đã gửi yêu cầu soi!')
             ) : (
               <>
                 {renderTargetBanner(
                   targetId ? [targetId] : [],
-                  'Chạm nhân vật 3D hoặc chọn người muốn soi',
+                  'Chọn 1 người để soi danh tính',
                   () => onSelectTarget(null)
                 )}
                 {renderPlayerChips(
                   candidates,
                   targetId ? [targetId] : [],
                   (id) => onSelectTarget(id),
-                  {
-                    disabledIds: disabledTargetSet,
-                    accentClass: 'border-violet-400 bg-violet-500/35 text-violet-100',
-                  }
+                  { disabledIds: disabledTargetSet, tone: 'gold' }
                 )}
                 <div className="mt-2.5 flex justify-center">
-                  <MysticButton
-                    variant="primary"
+                  <GameButton
+                    variant="gold"
                     size="sm"
                     disabled={!targetId}
                     loading={nightPending}
-                    icon={<Eye className="h-4 w-4" />}
+                    leftIcon={<Eye className="h-4 w-4" />}
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitSeerInspect(targetId);
@@ -1526,58 +1382,53 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     {targetId ? `Soi ${getPlayerName(targetId)}` : 'Soi danh tính'}
-                  </MysticButton>
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
 
-      // NIGHT_DETECTIVE (2 distinct living targets != self)
       if (room.phase === 'NIGHT_DETECTIVE') {
         const candidates = livingPlayers.filter((p) => p.id !== myPlayerId);
         const picked = validSelectedTargets.filter((id) => id !== myPlayerId).slice(0, 2);
-
         return (
-          <MysticCard
-            variant="strong"
-            glow="amethyst"
+          <GamePanel
+            variant="paper"
             padding="sm"
-            className="pointer-events-auto w-full max-w-xl animate-mystic-fade-in"
+            ornate
+            className="pointer-events-auto w-full max-w-xl animate-panel-in"
           >
             <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-sky-200">
-                <Search className="h-4 w-4 text-sky-400" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold">
-                  Thám Tử — Chọn 2 người để đối chiếu phe phái
+              <div className="flex items-center gap-2 text-[var(--sky-ink)]">
+                <Search className="h-4 w-4" aria-hidden="true" />
+                <span className="font-display text-xs sm:text-sm font-extrabold">
+                  Thám Tử — Đối Chiếu 2 Người
                 </span>
               </div>
-              <MysticBadge variant="amethyst" size="xs">
+              <GameBadge variant="sky" size="sm">
                 <span className="font-mono-code tabular-nums">{picked.length}/2</span>
-              </MysticBadge>
+              </GameBadge>
             </div>
-
             {effectiveNightSubmitted ? (
               renderSubmittedBanner('Đã gửi yêu cầu điều tra!')
             ) : (
               <>
-                {renderTargetBanner(
-                  picked,
-                  'Chạm 2 nhân vật 3D hoặc chọn 2 người để so sánh phe',
-                  () => onSelectTarget(null)
+                {renderTargetBanner(picked, 'Chọn 2 người để đối chiếu phe', () =>
+                  onSelectTarget(null)
                 )}
                 {renderPlayerChips(candidates, picked, (id) => onSelectTarget(id), {
                   disabledIds: disabledTargetSet,
-                  accentClass: 'border-sky-400 bg-sky-500/35 text-sky-100',
+                  tone: 'sky',
                 })}
                 <div className="mt-2.5 flex justify-center">
-                  <MysticButton
-                    variant="primary"
+                  <GameButton
+                    variant="gold"
                     size="sm"
                     disabled={picked.length !== 2}
                     loading={nightPending}
-                    icon={<Search className="h-4 w-4" />}
+                    leftIcon={<Search className="h-4 w-4" />}
                     onClick={() => {
                       if (picked.length !== 2 || nightPending) return;
                       onSubmitDetectiveInspect(picked);
@@ -1585,107 +1436,91 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     Đối chiếu phe
-                  </MysticButton>
+                  </GameButton>
                 </div>
               </>
             )}
-          </MysticCard>
+          </GamePanel>
         );
       }
     }
 
-    // 4. Living Sleeping Night Status
+    // 4. Sleeping Night Status
     if (me?.isAlive && isNight) {
       return (
-        <MysticCard
-          variant="default"
-          glow="amethyst"
+        <GamePanel
+          variant="paper"
           padding="sm"
-          className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 px-4 py-2.5 animate-mystic-fade-in"
+          className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 px-4 py-2 animate-panel-in"
         >
-          <div className="flex items-center gap-2.5">
-            <Moon className="h-4 w-4 shrink-0 text-violet-300" aria-hidden="true" />
-            <div className="text-left">
-              <p className="text-xs sm:text-sm font-semibold text-[#f1f5f9]">
-                Cả làng đang ngủ say...
-              </p>
-              <p className="text-[11px] text-[#94a3b8]">
-                {isFoggyNight
-                  ? 'Sương mù dày đặc đang bao phủ khu rừng.'
-                  : 'Hãy chờ các vai trò ban đêm hoàn tất hành động.'}
-              </p>
-            </div>
+          <div className="flex items-center gap-2">
+            <Moon className="h-4 w-4 shrink-0 text-[var(--sky-ink)]" aria-hidden="true" />
+            <span className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
+              {isFoggyNight ? 'Đêm Sương Mù...' : 'Cả làng đang ngủ...'}
+            </span>
           </div>
-
-          <MysticButton
-            variant="ghost"
+          <GameButton
+            variant={hasActiveAura || showMusicBanner ? 'gold' : 'lacquer'}
             size="sm"
-            icon={
-              <Sparkles
-                className={`h-3.5 w-3.5 ${
-                  hasActiveAura || showMusicBanner ? 'text-amber-300' : 'text-violet-300'
-                }`}
-              />
-            }
+            leftIcon={<Sparkles className="h-3.5 w-3.5" />}
             onClick={onToggleAura}
           >
             Aura
-          </MysticButton>
-        </MysticCard>
+          </GameButton>
+        </GamePanel>
       );
     }
 
-    // 5. DAY_DISCUSSION Controls
+    // 5. DAY_DISCUSSION
     if (me?.isAlive && room.phase === 'DAY_DISCUSSION') {
       const skipCount = room.skipDiscussionVotes?.length ?? 0;
       const alreadySkipped =
         skipRequested || room.skipDiscussionVotes?.includes(myPlayerId);
 
       return (
-        <MysticCard
-          variant="strong"
-          glow="gold"
+        <GamePanel
+          variant="gilded"
           padding="sm"
-          className="pointer-events-auto flex max-w-2xl flex-wrap items-center justify-center gap-2 px-3.5 py-2.5 animate-mystic-fade-in"
+          className="pointer-events-auto flex max-w-2xl flex-wrap items-center justify-center gap-2 px-3.5 py-2 animate-panel-in"
         >
-          <div className="flex items-center gap-2 text-amber-100">
-            <Sun className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
-            <span className="text-xs sm:text-sm font-medium">
+          <div className="flex items-center gap-1.5 text-[var(--ink-primary)]">
+            <Sun className="h-4 w-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
+            <span className="text-xs sm:text-sm font-extrabold">
               {isPeaceDay
-                ? 'Ngày Hòa Bình — Hôm nay bỏ qua bỏ phiếu'
+                ? 'Ngày Hòa Bình'
                 : isSilentDawn
-                  ? 'Bình Minh Gấp Rút — Không thể bỏ qua sớm'
-                  : 'Thảo luận tìm ra Ma Sói đang ẩn nấp'}
+                  ? 'Bình Minh Gấp Rút'
+                  : 'Thảo Luận'}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
             {canRevealMayor && (
-              <MysticButton
-                variant="primary"
+              <GameButton
+                variant="gold"
                 size="sm"
                 loading={mayorPending}
-                icon={<Award className="h-4 w-4" />}
+                leftIcon={<Award className="h-4 w-4" />}
                 onClick={() => {
                   if (mayorPending) return;
                   onMayorReveal();
                 }}
               >
-                Công khai Thị Trưởng (x2)
-              </MysticButton>
+                Thị Trưởng (x2)
+              </GameButton>
             )}
 
-            <MysticButton
-              variant="secondary"
+            <GameButton
+              variant={alreadySkipped ? 'jade' : 'lacquer'}
               size="sm"
               disabled={alreadySkipped || isSilentDawn}
               loading={skipPending}
               title={isSilentDawn ? 'Sự kiện Bình Minh Gấp Rút cấm bỏ qua sớm' : undefined}
-              icon={
+              leftIcon={
                 alreadySkipped ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <CheckCircle2 className="h-4 w-4" />
                 ) : (
-                  <FastForward className="h-4 w-4 text-amber-300" />
+                  <FastForward className="h-4 w-4 text-[var(--gold-text)]" />
                 )
               }
               onClick={() => {
@@ -1699,98 +1534,83 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                 : isSilentDawn
                   ? 'Khóa bỏ qua'
                   : `Bỏ phiếu sớm${skipCount > 0 ? ` (${skipCount})` : ''}`}
-            </MysticButton>
+            </GameButton>
 
-            <MysticButton
-              variant={auraPopoverOpen || hasActiveAura ? 'secondary' : 'ghost'}
+            <GameButton
+              variant={auraPopoverOpen || hasActiveAura ? 'gold' : 'lacquer'}
               size="sm"
-              icon={
-                <Sparkles
-                  className={`h-4 w-4 ${
-                    showMusicBanner
-                      ? 'animate-mystic-pulse motion-reduce:animate-none text-amber-300'
-                      : 'text-violet-300'
-                  }`}
-                />
-              }
+              leftIcon={<Sparkles className="h-4 w-4" />}
               onClick={onToggleAura}
             >
-              Aura &amp; Emote
-            </MysticButton>
+              Aura
+            </GameButton>
 
             {skinSignatureEmote && (
-              <MysticButton
-                variant={
-                  currentAuraEmote === skinSignatureEmote.value ? 'primary' : 'secondary'
-                }
+              <GameButton
+                variant={currentAuraEmote === skinSignatureEmote.value ? 'gold' : 'lacquer'}
                 size="sm"
-                icon={<Zap className="h-3.5 w-3.5 text-amber-300" />}
+                leftIcon={<Zap className="h-3.5 w-3.5 text-[var(--gold-text)]" />}
                 onClick={() => onSetAuraState({ auraEmote: skinSignatureEmote.value })}
                 title={skinSignatureEmote.label}
-                className="border-amber-400/50"
               >
                 Chiêu Cuối
-              </MysticButton>
+              </GameButton>
             )}
 
             {dualFormMeta && (
-              <MysticButton
-                variant="secondary"
+              <GameButton
+                variant="vermilion"
                 size="sm"
-                icon={<RefreshCw className="h-3.5 w-3.5 text-rose-300" />}
+                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
                 onClick={() => onSetAuraState({ auraEmote: dualFormMeta.toggleEmote })}
                 title={`Đổi dạng: ${dualFormMeta.forms[currentFormIndex].label}`}
               >
                 Form {currentFormIndex}
-              </MysticButton>
+              </GameButton>
             )}
           </div>
-        </MysticCard>
+        </GamePanel>
       );
     }
 
-    // 6. DAY_VOTING Controls
+    // 6. DAY_VOTING
     if (me?.isAlive && room.phase === 'DAY_VOTING') {
       const voteCandidates = livingPlayers.filter((p) => p.id !== myPlayerId);
       const targetId = validSelectedTargets.find((id) => id !== myPlayerId) ?? null;
 
       return (
-        <MysticCard
-          variant="strong"
-          glow="crimson"
+        <GamePanel
+          variant="vermilion"
           padding="sm"
-          className="pointer-events-auto w-full max-w-xl max-h-[46dvh] overflow-y-auto overscroll-contain animate-mystic-fade-in"
+          ornate
+          className="pointer-events-auto w-full max-w-xl max-h-[44dvh] overflow-y-auto overscroll-contain custom-scrollbar animate-panel-in"
         >
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-rose-200">
-              <Skull className="h-4 w-4 text-rose-400" aria-hidden="true" />
-              <span className="text-xs sm:text-sm font-bold">
-                Bỏ phiếu Ban Ngày — Chọn người bị treo cổ
+            <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
+              <Skull className="h-4 w-4" aria-hidden="true" />
+              <span className="font-display text-xs sm:text-sm font-extrabold">
+                Bỏ Phiếu Treo Cổ
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {room.settings?.rules?.anonymousVoting && (
-                <MysticBadge variant="slate" size="xs">
-                  Bỏ phiếu kín
-                </MysticBadge>
+                <GameBadge variant="paper" size="sm">
+                  Phiếu kín
+                </GameBadge>
               )}
               {submittedDayVote && (
-                <MysticBadge
-                  variant="emerald"
-                  size="xs"
-                  icon={<CheckCircle2 className="h-3 w-3" />}
-                >
+                <GameBadge variant="jade" size="sm" icon={<CheckCircle2 className="h-3 w-3" />}>
                   {submittedDayVote === 'SKIP'
-                    ? 'Đã chọn: Bỏ qua'
-                    : `Đã bầu: ${getPlayerName(submittedDayVote)}`}
-                </MysticBadge>
+                    ? 'Bỏ qua'
+                    : `Bầu ${getPlayerName(submittedDayVote)}`}
+                </GameBadge>
               )}
             </div>
           </div>
 
           {renderTargetBanner(
             targetId ? [targetId] : [],
-            'Chạm nhân vật 3D hoặc chọn người nghi vấn bên dưới',
+            'Chạm nhân vật 3D hoặc chọn bên dưới',
             () => onSelectTarget(null)
           )}
 
@@ -1798,44 +1618,42 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
             voteCandidates,
             targetId ? [targetId] : [],
             (id) => onSelectTarget(id),
-            {
-              accentClass: 'border-rose-400 bg-rose-600/35 text-rose-50',
-            }
+            { tone: 'vermilion' }
           )}
 
           <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
             {canRevealMayor && (
-              <MysticButton
-                variant="primary"
+              <GameButton
+                variant="gold"
                 size="sm"
                 loading={mayorPending}
-                icon={<Award className="h-4 w-4" />}
+                leftIcon={<Award className="h-4 w-4" />}
                 onClick={() => {
                   if (mayorPending) return;
                   onMayorReveal();
                 }}
               >
-                Công khai Thị Trưởng (x2)
-              </MysticButton>
+                Thị Trưởng (x2)
+              </GameButton>
             )}
 
-            <MysticButton
-              variant="danger"
+            <GameButton
+              variant="vermilion"
               size="sm"
               disabled={!targetId}
               loading={votePending}
-              icon={<Skull className="h-4 w-4" />}
+              leftIcon={<Skull className="h-4 w-4" />}
               onClick={() => {
                 if (!targetId || votePending) return;
                 onSubmitDayVote(targetId);
                 setSubmittedDayVote(targetId);
               }}
             >
-              {targetId ? `Treo cổ ${getPlayerName(targetId)}` : 'Chọn người treo cổ'}
-            </MysticButton>
+              {targetId ? `Treo cổ ${getPlayerName(targetId)}` : 'Chọn người'}
+            </GameButton>
 
-            <MysticButton
-              variant="secondary"
+            <GameButton
+              variant="lacquer"
               size="sm"
               disabled={votePending}
               onClick={() => {
@@ -1844,10 +1662,10 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                 setSubmittedDayVote('SKIP');
               }}
             >
-              Bỏ qua phiếu
-            </MysticButton>
+              Bỏ qua
+            </GameButton>
           </div>
-        </MysticCard>
+        </GamePanel>
       );
     }
 
@@ -1856,5 +1674,4 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
 );
 
 InGameActionDock.displayName = 'InGameActionDock';
-
 export default InGameActionDock;

@@ -1,19 +1,32 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: ['selector', '[data-theme="dark"]'],
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Be Vietnam Pro"', '"Noto Sans"', 'system-ui', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        display: ['"Baloo 2"', '"Nunito"', 'system-ui', 'sans-serif'],
+        sans: ['"Nunito"', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['"JetBrains Mono"', '"Nunito"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        campfire: {
-          canvas: '#070A14',
-          surface: 'rgba(15, 23, 42, 0.84)',
-          amber: '#F59E0B',
-          crimson: '#EF4444',
-          moonlight: '#818CF8',
+        lacquer: {
+          deep: 'var(--bg-lacquer-deep)',
+          surface: 'var(--bg-lacquer-surface)',
+          board: 'var(--bg-lacquer-board)',
+          elevated: 'var(--bg-lacquer-elevated)',
+        },
+        paper: {
+          cream: 'var(--paper-cream)',
+          ivory: 'var(--paper-ivory)',
+          parchment: 'var(--paper-parchment)',
+          gold: 'var(--paper-gold-tint)',
+        },
+        ink: {
+          primary: 'var(--ink-primary)',
+          secondary: 'var(--ink-secondary)',
+          muted: 'var(--ink-muted)',
+          hairline: 'var(--ink-hairline)',
         },
       },
     },

@@ -640,29 +640,30 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
             )}
 
             <div
-              className={`px-2.5 py-1 rounded-full backdrop-blur-md border shadow-lg flex items-center gap-1.5 text-xs font-semibold ${
+              data-keep-ink={isSelected ? 'true' : undefined}
+              className={`px-2.5 py-1 rounded-lg border-2 shadow-paper-xs flex items-center gap-1.5 text-xs font-extrabold ${
                 isSelected
-                  ? 'bg-amber-950/85 border-amber-400 text-amber-100'
+                  ? 'bg-[#FCE8A6] border-[#241C14] text-[#241C14]'
                   : isTargetable && hovered
-                    ? 'bg-amber-950/75 border-amber-300/80 text-amber-50'
+                    ? 'bg-[#FFF5D6] border-[#C9921F] text-[#241C14]'
                     : isMe
-                      ? 'bg-slate-900/85 border-sky-400/70 text-white'
-                      : 'bg-slate-950/80 border-white/15 text-slate-100'
-              } ${isGhost ? 'opacity-85' : ''}`}
+                      ? 'bg-[#DDF5E9] border-[#1F8260] text-[#145940]'
+                      : 'bg-[#FFFCF5] border-[#241C14] text-[#241C14]'
+              } ${isGhost ? 'opacity-80' : ''}`}
             >
               {player.isHost && (
-                <Crown className="h-3 w-3 shrink-0 text-amber-400" aria-hidden="true" />
+                <Crown className="h-3 w-3 shrink-0 text-[#8F5E08]" aria-hidden="true" />
               )}
-              <span className={isGhost ? 'line-through text-sky-200/90' : ''}>
+              <span className={isGhost ? 'line-through text-[#786753]' : ''}>
                 {player.name}
               </span>
               {isMe && (
-                <span className="px-1.5 py-0.5 rounded bg-sky-500/25 text-sky-300 text-[9px] font-bold uppercase tracking-wide border border-sky-400/40 leading-none">
+                <span className="px-1.5 py-0.5 rounded bg-[#1F8260] text-white text-[9px] font-extrabold uppercase tracking-wide leading-none">
                   Bạn
                 </span>
               )}
               {player.isBot && (
-                <span className="px-1 py-0.5 rounded bg-slate-700/80 text-slate-300 text-[9px] font-bold uppercase tracking-wider leading-none">
+                <span className="px-1 py-0.5 rounded border border-[#241C14] bg-[#EDE1C9] text-[#584836] text-[9px] font-extrabold uppercase tracking-wider leading-none">
                   BOT
                 </span>
               )}

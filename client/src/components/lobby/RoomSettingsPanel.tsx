@@ -1,22 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { Clock, Globe, Lock, Minus, Plus, Save, Shield, Sparkles } from 'lucide-react';
 import {
-  Clock,
-  Globe,
-  Lock,
-  Minus,
-  Plus,
-  Save,
-  Shield,
-  Sparkles,
-} from 'lucide-react';
-import {
-  MysticBadge,
-  MysticButton,
-  MysticCard,
-  MysticFoilCard,
-  useMysticApp,
-} from '../ui/MysticPrimitives';
+  GameBadge,
+  GameButton,
+  GameInput,
+  GamePanel,
+  GameSlider,
+  ToggleSwitch,
+} from '../ui';
+import { useGameApp } from '../../stores/gameAppContext';
 import {
   EVENT_FREQUENCY_OPTIONS,
   RULE_OPTIONS,
@@ -44,13 +36,12 @@ const VOTING_PRESETS = [15, 30, 45, 60] as const;
 interface TimerSliderControlProps {
   id: string;
   label: string;
-  description: string;
+  tooltip: string;
   value: number;
   min: number;
   max: number;
   step?: number;
   presets: readonly number[];
-  accentClass: string;
   isHost: boolean;
   onCommit: (nextSeconds: number) => void;
 }
@@ -59,13 +50,12 @@ const TimerSliderControl: React.FC<TimerSliderControlProps> = React.memo(
   function TimerSliderControl({
     id,
     label,
-    description,
+    tooltip,
     value,
     min,
     max,
     step = 5,
     presets,
-    accentClass,
     isHost,
     onCommit,
   }) {
@@ -81,101 +71,76 @@ const TimerSliderControl: React.FC<TimerSliderControlProps> = React.memo(
       if (!isHost) return;
       const next = clamp(draftValue + delta);
       setDraftValue(next);
-      if (next !== value) {
-        onCommit(next);
-      }
+      if (next !== value) onCommit(next);
     };
 
     const handlePreset = (sec: number) => {
       if (!isHost) return;
       const next = clamp(sec);
       setDraftValue(next);
-      if (next !== value) {
-        onCommit(next);
-      }
-    };
-
-    const commitDraft = () => {
-      if (!isHost) return;
-      const next = clamp(draftValue);
-      if (next !== value) {
-        onCommit(next);
-      }
+      if (next !== value) onCommit(next);
     };
 
     return (
-      <div className="rounded-xl border border-violet-500/20 bg-[#060711]/70 p-3.5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <label htmlFor={id} className="text-sm font-semibold text-[#f1f5f9]">
-              {label}
-            </label>
-            <p className="text-[11px] text-[#94a3b8]">{description}</p>
-          </div>
-          <span
-            className={`font-mono-code text-base font-bold tabular-nums ${accentClass}`}
-          >
-            {draftValue}s
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
+      <div
+        title={tooltip}
+        className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 space-y-2"
+      >
+        <div className="flex items-center gap-2">
+          <GameButton
+            variant="lacquer"
+            size="xs"
             disabled={!isHost || draftValue <= min}
             onClick={() => handleStep(-step)}
-            aria-label={`Giảm ${label} ${step} giây`}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-violet-500/25 bg-[#13162b] text-[#f1f5f9] transition hover:border-violet-400/50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            aria-label={`Giảm ${label}`}
+            className="h-8 w-8 px-0 shrink-0"
           >
-            <Minus className="h-4 w-4" aria-hidden="true" />
-          </button>
+            <Minus className="h-3.5 w-3.5" />
+          </GameButton>
 
-          <input
-            id={id}
-            type="range"
-            min={min}
-            max={max}
-            step={step}
-            disabled={!isHost}
-            value={draftValue}
-            onChange={(e) => setDraftValue(Number(e.target.value))}
-            onMouseUp={commitDraft}
-            onTouchEnd={commitDraft}
-            onKeyUp={commitDraft}
-            onBlur={commitDraft}
-            className="h-2 flex-1 cursor-pointer appearance-none rounded-full bg-violet-950/80 accent-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
-          />
+          <div className="flex-1 min-w-0">
+            <GameSlider
+              id={id}
+              label={label}
+              value={draftValue}
+              min={min}
+              max={max}
+              step={step}
+              disabled={!isHost}
+              valueDisplay={`${draftValue}s`}
+              onChange={setDraftValue}
+              onCommit={(v) => {
+                const clamped = clamp(v);
+                if (clamped !== value) onCommit(clamped);
+              }}
+            />
+          </div>
 
-          <button
-            type="button"
+          <GameButton
+            variant="lacquer"
+            size="xs"
             disabled={!isHost || draftValue >= max}
             onClick={() => handleStep(step)}
-            aria-label={`Tăng ${label} ${step} giây`}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-violet-500/25 bg-[#13162b] text-[#f1f5f9] transition hover:border-violet-400/50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            aria-label={`Tăng ${label}`}
+            className="h-8 w-8 px-0 shrink-0"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-          </button>
+            <Plus className="h-3.5 w-3.5" />
+          </GameButton>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {presets.map((sec) => {
-            const active = value === sec;
-            return (
-              <button
-                key={sec}
-                type="button"
-                disabled={!isHost}
-                onClick={() => handlePreset(sec)}
-                className={`min-h-[36px] flex-1 min-w-[52px] rounded-lg border px-2 py-1 font-mono-code text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                  active
-                    ? 'border-amber-400/75 bg-amber-500/20 text-amber-200'
-                    : 'border-violet-500/20 bg-[#0c0e1d] text-[#cbd5e1] hover:border-violet-400/45 hover:text-white'
-                } ${!isHost ? 'cursor-not-allowed opacity-65' : ''}`}
-              >
-                {sec}s
-              </button>
-            );
-          })}
+          {presets.map((sec) => (
+            <GameButton
+              key={sec}
+              variant={value === sec ? 'gold' : 'lacquer'}
+              size="xs"
+              disabled={!isHost}
+              onClick={() => handlePreset(sec)}
+              className="flex-1 min-w-[48px] font-mono-code tabular-nums"
+            >
+              {sec}s
+            </GameButton>
+          ))}
         </div>
       </div>
     );
@@ -184,8 +149,7 @@ const TimerSliderControl: React.FC<TimerSliderControlProps> = React.memo(
 
 export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
   function RoomSettingsPanel({ room, isHost, onUpdateSettings }) {
-    const { onUpdateVisibility, isActionPending } = useMysticApp();
-    const reducedMotion = useReducedMotion();
+    const { onUpdateVisibility, isActionPending } = useGameApp();
 
     const [draftRoomName, setDraftRoomName] = useState(room.roomName);
     const [draftPublic, setDraftPublic] = useState(room.isPublic);
@@ -232,418 +196,238 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
     const ruleToggles = RULE_OPTIONS.filter((rule) => rule.key !== 'eventsEnabled');
 
     return (
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left Column: Room Name/Visibility + Phase Timers */}
-        <div className="space-y-5 lg:col-span-6">
-          <MysticCard
-            as="section"
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+        {/* Left: Room Info & Phase Timers */}
+        <div className="space-y-3.5 lg:col-span-6">
+          <GamePanel
             variant="elevated"
-            glow="amethyst"
-            padding="lg"
-            aria-labelledby="room-visibility-heading"
-          >
-            <form onSubmit={handleSaveRoomMeta} className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-violet-400/35 bg-violet-500/15 text-violet-300">
-                    {room.isPublic ? (
-                      <Globe className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Lock className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </div>
-                  <div>
-                    <h2
-                      id="room-visibility-heading"
-                      className="font-mystic text-base font-bold text-[#f1f5f9]"
-                    >
-                      Thông Tin &amp; Hiển Thị Phòng
-                    </h2>
-                    <p className="text-xs text-[#94a3b8]">
-                      Đặt tên phòng và chọn Công Khai / Riêng Tư
-                    </p>
-                  </div>
-                </div>
-                {!isHost && (
-                  <MysticBadge variant="slate" size="xs" icon={<Lock className="h-3 w-3" />}>
-                    Chỉ chủ phòng sửa
-                  </MysticBadge>
-                )}
+            header={
+              <div className="flex items-center gap-2">
+                {room.isPublic ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+                <span>Hiển thị phòng</span>
               </div>
-
-              <div>
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="settings-room-name"
-                    className="text-xs font-semibold uppercase tracking-wider text-[#cbd5e1]"
-                  >
-                    Tên phòng
-                  </label>
-                  <span className="font-mono-code text-[11px] text-[#94a3b8]">
+            }
+            headerRight={
+              !isHost && (
+                <GameBadge variant="neutral" size="xs" icon={<Lock className="h-3 w-3" />}>
+                  Chỉ xem
+                </GameBadge>
+              )
+            }
+          >
+            <form onSubmit={handleSaveRoomMeta} className="space-y-3">
+              <GameInput
+                label="Tên phòng"
+                maxLength={40}
+                disabled={!isHost}
+                value={draftRoomName}
+                onChange={(e) => setDraftRoomName(e.target.value)}
+                placeholder="Tên phòng..."
+                rightSlot={
+                  <span className="font-mono-code text-[11px] tabular-nums text-[#786753] dark:text-[#988B77]">
                     {draftRoomName.length}/40
                   </span>
-                </div>
-                <input
-                  id="settings-room-name"
-                  type="text"
-                  maxLength={40}
+                }
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <GameButton
+                  variant={draftPublic ? 'jade' : 'lacquer'}
+                  size="sm"
                   disabled={!isHost}
-                  value={draftRoomName}
-                  onChange={(e) => setDraftRoomName(e.target.value)}
-                  placeholder="Nhập tên phòng..."
-                  className="min-h-[44px] w-full rounded-xl border border-violet-500/30 bg-[#060711]/85 px-3.5 py-2 text-sm text-[#f1f5f9] placeholder:text-[#94a3b8]/65 outline-none transition focus:border-amber-400/75 disabled:cursor-not-allowed disabled:opacity-65"
-                />
-              </div>
-
-              <div>
-                <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#cbd5e1]">
-                  Chế độ hiển thị
-                </span>
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-violet-500/25 bg-[#060711]/85 p-1">
-                  <button
-                    type="button"
-                    disabled={!isHost}
-                    aria-pressed={draftPublic}
-                    onClick={() => setDraftPublic(true)}
-                    className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                      draftPublic
-                        ? 'border border-emerald-400/55 bg-emerald-500/20 text-emerald-100'
-                        : 'border border-transparent text-[#cbd5e1] hover:bg-violet-500/15'
-                    } ${!isHost ? 'cursor-not-allowed opacity-65' : ''}`}
-                  >
-                    <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Công Khai</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={!isHost}
-                    aria-pressed={!draftPublic}
-                    onClick={() => setDraftPublic(false)}
-                    className={`min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                      !draftPublic
-                        ? 'border border-amber-400/55 bg-amber-500/20 text-amber-100'
-                        : 'border border-transparent text-[#cbd5e1] hover:bg-violet-500/15'
-                    } ${!isHost ? 'cursor-not-allowed opacity-65' : ''}`}
-                  >
-                    <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Riêng Tư</span>
-                  </button>
-                </div>
+                  onClick={() => setDraftPublic(true)}
+                  icon={<Globe className="h-3.5 w-3.5" />}
+                >
+                  Công khai
+                </GameButton>
+                <GameButton
+                  variant={!draftPublic ? 'gold' : 'lacquer'}
+                  size="sm"
+                  disabled={!isHost}
+                  onClick={() => setDraftPublic(false)}
+                  icon={<Lock className="h-3.5 w-3.5" />}
+                >
+                  Riêng tư
+                </GameButton>
               </div>
 
               {isHost && (
-                <MysticButton
+                <GameButton
                   type="submit"
-                  variant="primary"
-                  size="md"
+                  variant="gold"
+                  size="sm"
                   fullWidth
                   loading={isUpdatingVisibility}
                   disabled={isUpdatingVisibility || !visibilityDirty}
-                  icon={<Save className="h-4 w-4" />}
+                  icon={<Save className="h-3.5 w-3.5" />}
                 >
-                  Lưu tên &amp; chế độ phòng
-                </MysticButton>
+                  Lưu thay đổi
+                </GameButton>
               )}
             </form>
-          </MysticCard>
+          </GamePanel>
 
-          <MysticFoilCard
-            as="section"
+          <GamePanel
             variant="elevated"
-            glow="gold"
-            foilTone="gold"
-            padding="lg"
-            maxTiltDeg={2.4}
-            aria-labelledby="phase-timers-heading"
-            className="space-y-3.5"
-          >
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-500/15 text-amber-300">
-                  <Clock className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div>
-                  <h2
-                    id="phase-timers-heading"
-                    className="font-mystic text-base font-bold text-[#f1f5f9]"
-                  >
-                    Thời Gian Các Pha
-                  </h2>
-                  <p className="text-xs text-[#94a3b8]">
-                    Điều chỉnh tốc độ diễn biến ngày và đêm
-                  </p>
-                </div>
+            header={
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-[#8F5E08] dark:text-[#F3CA68]" />
+                <span>Thời gian pha</span>
               </div>
-              {!isHost && (
-                <MysticBadge variant="slate" size="xs" icon={<Lock className="h-3 w-3" />}>
-                  Chỉ xem
-                </MysticBadge>
-              )}
-            </div>
-
-            <div className="relative z-10 space-y-3.5">
+            }
+          >
+            <div className="space-y-2.5">
               <TimerSliderControl
                 id="timer-discussion"
-                label="Thảo luận ban ngày"
-                description="Thời gian tranh luận tìm Ma Sói mỗi sáng (30s – 300s)"
+                label="Thảo luận ngày"
+                tooltip="30s – 300s"
                 value={settings.discussionTimeSec}
                 min={TIMER_BOUNDS.discussionTimeSec.min}
                 max={TIMER_BOUNDS.discussionTimeSec.max}
                 presets={DISCUSSION_PRESETS}
-                accentClass="text-amber-300"
                 isHost={isHost}
                 onCommit={(discussionTimeSec) => onUpdateSettings({ discussionTimeSec })}
               />
-
               <TimerSliderControl
                 id="timer-night"
-                label="Hành động ban đêm"
-                description="Thời gian mỗi pha đêm cho vai trò đặc biệt (10s – 90s)"
+                label="Hành động đêm"
+                tooltip="10s – 90s"
                 value={settings.nightActionTimeSec}
                 min={TIMER_BOUNDS.nightActionTimeSec.min}
                 max={TIMER_BOUNDS.nightActionTimeSec.max}
                 presets={NIGHT_PRESETS}
-                accentClass="text-violet-300"
                 isHost={isHost}
                 onCommit={(nightActionTimeSec) => onUpdateSettings({ nightActionTimeSec })}
               />
-
               <TimerSliderControl
                 id="timer-voting"
-                label="Bỏ phiếu treo cổ"
-                description="Thời gian chốt phiếu treo cổ cuối ngày (15s – 120s)"
+                label="Bỏ phiếu"
+                tooltip="15s – 120s"
                 value={settings.votingTimeSec}
                 min={TIMER_BOUNDS.votingTimeSec.min}
                 max={TIMER_BOUNDS.votingTimeSec.max}
                 presets={VOTING_PRESETS}
-                accentClass="text-rose-300"
                 isHost={isHost}
                 onCommit={(votingTimeSec) => onUpdateSettings({ votingTimeSec })}
               />
             </div>
-          </MysticFoilCard>
+          </GamePanel>
         </div>
 
-        {/* Right Column: Rules, Tie Vote, Events Frequency */}
-        <div className="space-y-5 lg:col-span-6">
-          <MysticCard
-            as="section"
-            variant="default"
-            glow="amethyst"
-            padding="lg"
-            aria-labelledby="game-rules-heading"
-            className="space-y-4"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 text-emerald-300">
-                  <Shield className="h-4 w-4" aria-hidden="true" />
-                </div>
-                <div>
-                  <h2
-                    id="game-rules-heading"
-                    className="font-mystic text-base font-bold text-[#f1f5f9]"
-                  >
-                    Luật Chơi &amp; Biến Thể
-                  </h2>
-                  <p className="text-xs text-[#94a3b8]">
-                    Tùy chỉnh quy tắc phán quyết và kỹ năng vai trò
-                  </p>
-                </div>
+        {/* Right: Rules, Tie Vote & Events */}
+        <div className="lg:col-span-6">
+          <GamePanel
+            variant="elevated"
+            header={
+              <div className="flex items-center gap-2">
+                <Shield className="h-4 w-4 text-[#1F8260] dark:text-[#4ED1A0]" />
+                <span>Luật chơi</span>
               </div>
-              {!isHost && (
-                <MysticBadge variant="slate" size="xs" icon={<Lock className="h-3 w-3" />}>
+            }
+            headerRight={
+              !isHost && (
+                <GameBadge variant="neutral" size="xs" icon={<Lock className="h-3 w-3" />}>
                   Chỉ xem
-                </MysticBadge>
-              )}
-            </div>
-
-            {/* Reveal Role On Death */}
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-violet-500/25 bg-[#060711]/70 px-3.5 py-3">
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-[#f1f5f9]">
-                  Tiết lộ vai trò khi bị loại
-                </div>
-                <p className="mt-0.5 text-xs text-[#94a3b8]">
-                  {settings.revealRoleOnDeath
-                    ? 'Hiển thị vai trò thật của người chết vào sáng hôm sau'
-                    : 'Ẩn bí mật vai trò cho đến khi trận đấu kết thúc'}
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.revealRoleOnDeath}
-                aria-label="Tiết lộ vai trò khi bị loại"
-                disabled={!isHost}
-                onClick={() =>
-                  isHost &&
-                  onUpdateSettings({ revealRoleOnDeath: !settings.revealRoleOnDeath })
-                }
-                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                  settings.revealRoleOnDeath
-                    ? 'border-amber-400/70 bg-amber-500'
-                    : 'border-violet-500/30 bg-[#13162b]'
-                } ${!isHost ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                </GameBadge>
+              )
+            }
+          >
+            <div className="space-y-2.5">
+              <div
+                title="Hiển thị vai trò thật của người chết vào sáng hôm sau"
+                className="flex items-center justify-between gap-3 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-3 py-2"
               >
-                <motion.span
-                  animate={{ x: settings.revealRoleOnDeath ? 24 : 4 }}
-                  transition={
-                    reducedMotion
-                      ? { duration: 0.01 }
-                      : { type: 'spring', stiffness: 520, damping: 32 }
-                  }
-                  className="inline-block h-5 w-5 rounded-full bg-white shadow"
-                />
-              </button>
-            </div>
-
-            {/* Tie Vote Behavior */}
-            <div className="rounded-xl border border-violet-500/20 bg-[#060711]/70 p-3.5 space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#cbd5e1]">
-                Xử lý khi hòa phiếu
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {TIE_VOTE_BEHAVIOR_OPTIONS.map((opt) => {
-                  const active = currentTieBehavior === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      disabled={!isHost}
-                      onClick={() => handleTieVoteChange(opt.value)}
-                      className={`min-h-[44px] flex flex-col items-start rounded-xl border p-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                        active
-                          ? 'border-amber-400/65 bg-amber-500/20 text-amber-100'
-                          : 'border-violet-500/20 bg-[#0c0e1d] text-[#cbd5e1] hover:border-violet-400/45'
-                      } ${!isHost ? 'cursor-not-allowed opacity-65' : ''}`}
-                    >
-                      <span className="text-xs font-semibold">{opt.label}</span>
-                      <span className="mt-0.5 text-[11px] leading-snug text-[#94a3b8]">
-                        {opt.description}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Random Day/Night Events Toggle & Frequency */}
-            <div className="rounded-xl border border-violet-500/25 bg-violet-950/20 p-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-[#f1f5f9]">
-                    <Sparkles className="h-4 w-4 text-violet-300 shrink-0" aria-hidden="true" />
-                    <span>Sự kiện Ngày / Đêm ngẫu nhiên</span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-[#94a3b8]">
-                    9 sự kiện biến động (Trăng Máu, Đêm Sương Mù, Ngày Phán Quyết...)
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={eventsEnabled}
-                  aria-label="Sự kiện Ngày / Đêm ngẫu nhiên"
+                <span className="text-xs font-extrabold sm:text-sm">
+                  Lộ vai khi chết
+                </span>
+                <ToggleSwitch
+                  checked={settings.revealRoleOnDeath}
                   disabled={!isHost}
-                  onClick={() => handleToggleRule('eventsEnabled')}
-                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                    eventsEnabled
-                      ? 'border-violet-400/70 bg-violet-500'
-                      : 'border-violet-500/30 bg-[#13162b]'
-                  } ${!isHost ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-                >
-                  <motion.span
-                    animate={{ x: eventsEnabled ? 24 : 4 }}
-                    transition={
-                      reducedMotion
-                        ? { duration: 0.01 }
-                        : { type: 'spring', stiffness: 520, damping: 32 }
-                    }
-                    className="inline-block h-5 w-5 rounded-full bg-white shadow"
-                  />
-                </button>
+                  ariaLabel="Lộ vai khi chết"
+                  onChange={(revealRoleOnDeath) => onUpdateSettings({ revealRoleOnDeath })}
+                />
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
-                {EVENT_FREQUENCY_OPTIONS.map((opt) => {
-                  const active = currentEventFreq === opt.value;
-                  return (
-                    <button
+              <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 space-y-2">
+                <span className="block font-display text-xs font-extrabold uppercase tracking-wider text-[#584836] dark:text-[#C6B9A4]">
+                  Hòa phiếu
+                </span>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {TIE_VOTE_BEHAVIOR_OPTIONS.map((opt) => (
+                    <GameButton
                       key={opt.value}
-                      type="button"
-                      disabled={!isHost || !eventsEnabled}
-                      onClick={() => handleEventFrequencyChange(opt.value)}
+                      variant={currentTieBehavior === opt.value ? 'gold' : 'lacquer'}
+                      size="xs"
+                      disabled={!isHost}
                       title={opt.description}
-                      className={`min-h-[40px] rounded-xl border px-2 py-1.5 text-center text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                        active
-                          ? 'border-violet-400/65 bg-violet-500/25 text-violet-100'
-                          : 'border-violet-500/20 bg-[#060711]/70 text-[#cbd5e1] hover:border-violet-400/45'
-                      } ${!isHost || !eventsEnabled ? 'cursor-not-allowed opacity-55' : ''}`}
+                      onClick={() => handleTieVoteChange(opt.value)}
                     >
                       {opt.label}
-                    </button>
-                  );
-                })}
+                    </GameButton>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            {/* Individual Role & Gameplay Rule Modifiers */}
-            <div className="space-y-2">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#cbd5e1]">
-                Quy tắc chi tiết ({ruleToggles.length})
-              </div>
-              <div className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
-                {ruleToggles.map((rule) => {
-                  const enabled = Boolean(settings.rules?.[rule.key]);
-                  return (
-                    <div
-                      key={rule.key}
-                      className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors ${
-                        enabled
-                          ? 'border-amber-400/45 bg-amber-500/10'
-                          : 'border-violet-500/20 bg-[#060711]/65'
-                      }`}
+              <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold sm:text-sm">
+                    <Sparkles className="h-3.5 w-3.5 text-[#8F5E08] dark:text-[#F3CA68]" />
+                    <span>Sự kiện ngẫu nhiên</span>
+                  </span>
+                  <ToggleSwitch
+                    checked={eventsEnabled}
+                    disabled={!isHost}
+                    ariaLabel="Sự kiện ngẫu nhiên"
+                    onChange={() => handleToggleRule('eventsEnabled')}
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {EVENT_FREQUENCY_OPTIONS.map((opt) => (
+                    <GameButton
+                      key={opt.value}
+                      variant={currentEventFreq === opt.value ? 'gold' : 'lacquer'}
+                      size="xs"
+                      disabled={!isHost || !eventsEnabled}
+                      title={opt.description}
+                      onClick={() => handleEventFrequencyChange(opt.value)}
                     >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-[#f1f5f9] sm:text-sm">
-                          {rule.title}
-                        </div>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-[#94a3b8]">
-                          {rule.description}
-                        </p>
-                      </div>
+                      {opt.label}
+                    </GameButton>
+                  ))}
+                </div>
+              </div>
 
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={enabled}
-                        aria-label={rule.title}
-                        disabled={!isHost}
-                        onClick={() => handleToggleRule(rule.key)}
-                        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
+              <div className="space-y-1.5">
+                <span className="block font-display text-xs font-extrabold uppercase tracking-wider text-[#584836] dark:text-[#C6B9A4]">
+                  Quy tắc ({ruleToggles.length})
+                </span>
+                <div className="max-h-[290px] space-y-1.5 overflow-y-auto overscroll-contain custom-scrollbar pr-1">
+                  {ruleToggles.map((rule) => {
+                    const enabled = Boolean(settings.rules?.[rule.key]);
+                    return (
+                      <div
+                        key={rule.key}
+                        title={rule.description}
+                        className={`flex items-center justify-between gap-2 rounded-[8px] border-2 px-3 py-2 ${
                           enabled
-                            ? 'border-amber-400/70 bg-amber-500'
-                            : 'border-violet-500/30 bg-[#13162b]'
-                        } ${!isHost ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                            ? 'border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114]'
+                            : 'border-[#CFC0A6] dark:border-[#3F3528] bg-[#FFFCF5] dark:bg-[#1A1612]'
+                        }`}
                       >
-                        <motion.span
-                          animate={{ x: enabled ? 24 : 4 }}
-                          transition={
-                            reducedMotion
-                              ? { duration: 0.01 }
-                              : { type: 'spring', stiffness: 520, damping: 32 }
-                          }
-                          className="inline-block h-5 w-5 rounded-full bg-white shadow"
+                        <span className="truncate text-xs font-bold">{rule.title}</span>
+                        <ToggleSwitch
+                          checked={enabled}
+                          disabled={!isHost}
+                          ariaLabel={rule.title}
+                          onChange={() => handleToggleRule(rule.key)}
                         />
-                      </button>
-                    </div>
-                  );
-                })}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-          </MysticCard>
+          </GamePanel>
         </div>
       </div>
     );

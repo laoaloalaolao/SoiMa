@@ -366,7 +366,7 @@ export const ROLE_INFO: Record<Role, RoleMetadata> = {
     isWolfPack: true,
     iconKey: 'ghost',
     color: '#e2e8f0',
-    badgeClass: 'bg-slate-200/15 text-slate-100 border-slate-300/50',
+    badgeClass: 'bg-[#EDE1C9] text-[#241C14] border-[#241C14]',
     description:
       'Thức dậy cùng bầy Sói mỗi đêm, nhưng vào các đêm chẵn (Đêm 2, 4, 6...) có thể thức dậy riêng để cắn chết 1 người — kể cả Ma Sói! Chỉ thắng khi sống sót một mình cuối cùng.',
     nightInstruction: 'Săn cùng bầy Sói; vào đêm chẵn có thể phản bội hạ sát thêm 1 người.',
@@ -576,7 +576,7 @@ export const GAME_EVENTS: Record<GameEventId, GameEventMetadata> = {
     description: 'Sương dày che phủ tầm nhìn — Tiên Tri, Sói Tiên Tri và Thám Tử mất khả năng soi đêm nay.',
     visualTheme: 'FOG',
     color: '#94a3b8',
-    badgeClass: 'bg-slate-500/25 text-slate-200 border-slate-400/40',
+    badgeClass: 'bg-[#DFF0FC] text-[#194E78] border-[#256FA8]',
     iconKey: 'cloud-fog',
   },
   FULL_MOON_HOWL: {
