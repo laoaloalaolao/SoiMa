@@ -355,7 +355,7 @@ describe('Public & Private Room Management', () => {
     expect(joinList).toHaveLength(1);
     expect(joinList[0].playerCount).toBe(2);
 
-    // Non-host rejected on room:update_visibility
+    // Non-host rejected on room:update_visibility (ack cb receives error without duplicate error:toast)
     guestSock.received.length = 0;
     let nonHostAck: { ok: boolean; error?: string } | undefined;
     guestSock.trigger(
@@ -366,6 +366,12 @@ describe('Public & Private Room Management', () => {
       }
     );
     expect(nonHostAck?.ok).toBe(false);
+    expect(guestSock.received.some((e) => e.event === 'error:toast')).toBe(
+      false
+    );
+
+    // Without ack cb, error:toast IS emitted
+    guestSock.trigger('room:update_visibility', { isPublic: false, roomName: 'No' });
     expect(guestSock.received.some((e) => e.event === 'error:toast')).toBe(
       true
     );

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Moon, SkipForward, Sparkles, Users } from 'lucide-react';
 import { ANIME_ART_URLS } from '../../config/animeArt';
+import { ESC_PRIORITY, useEscapeHandler } from '../../hooks/useEscapeManager';
 import { useUiPreferences } from '../../stores/uiPreferences';
 import { GameBadge, GameButton } from './index';
 
@@ -35,6 +36,8 @@ export const AnimeIntroCutscene: React.FC<AnimeIntroCutsceneProps> = React.memo(
       onCompleteRef.current();
     }, []);
 
+    useEscapeHandler(!reducedEffects, ESC_PRIORITY.MODAL + 20, finish);
+
     useEffect(() => {
       completedRef.current = false;
 
@@ -45,11 +48,20 @@ export const AnimeIntroCutscene: React.FC<AnimeIntroCutsceneProps> = React.memo(
 
       const timerId = window.setTimeout(finish, durationMs);
       const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === 'Escape' || event.key === ' ') {
-          event.preventDefault();
-          event.stopPropagation();
-          finish();
+        if (event.key !== ' ') return;
+        const target = event.target;
+        if (
+          target instanceof HTMLElement &&
+          (target.tagName === 'BUTTON' ||
+            target.tagName === 'INPUT' ||
+            target.tagName === 'TEXTAREA' ||
+            target.isContentEditable)
+        ) {
+          return;
         }
+        event.preventDefault();
+        event.stopPropagation();
+        finish();
       };
 
       window.addEventListener('keydown', handleKeyDown);

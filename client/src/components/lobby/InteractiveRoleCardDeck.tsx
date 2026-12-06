@@ -241,12 +241,21 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
     const scrollEndTimerRef = useRef<number | null>(null);
 
     // Mouse drag refs
+    const dragResetTimerRef = useRef<number | null>(null);
     const dragStateRef = useRef<{
       active: boolean;
       startX: number;
       startScrollLeft: number;
       moved: boolean;
     }>({ active: false, startX: 0, startScrollLeft: 0, moved: false });
+
+    useEffect(() => {
+      return () => {
+        if (dragResetTimerRef.current !== null) {
+          window.clearTimeout(dragResetTimerRef.current);
+        }
+      };
+    }, []);
 
     const computeNearestIndex = useCallback((): number => {
       const track = trackRef.current;
@@ -471,7 +480,11 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
       if (wasDragged) {
         const nearest = computeNearestIndex();
         scrollToIndex(nearest);
-        window.setTimeout(() => {
+        if (dragResetTimerRef.current !== null) {
+          window.clearTimeout(dragResetTimerRef.current);
+        }
+        dragResetTimerRef.current = window.setTimeout(() => {
+          dragResetTimerRef.current = null;
           dragStateRef.current.moved = false;
         }, 60);
       }
@@ -1023,7 +1036,7 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
                 <img
                   src={characterPortraitUrl}
                   alt={characterLabel ?? 'Nhân vật'}
-                  className="h-full w-full object-cover object-top"
+                  className="h-full w-full object-cover object-[50%_20%]"
                 />
               </span>
               <div className="min-w-0">

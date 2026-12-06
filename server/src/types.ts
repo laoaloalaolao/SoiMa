@@ -401,6 +401,7 @@ export interface NightState {
   silencerTargetId: string | null;
   silencerSubmitted: boolean;
   wolfVotes: Map<string, string[]>;
+  wolfTargetsComputed?: boolean;
   bittenPlayerIds: string[];
   wolfSeerTargetId: string | null;
   wolfSeerSubmitted: boolean;
@@ -436,6 +437,7 @@ export interface RoomStateInternal {
   roomName: string;
   isPublic: boolean;
   createdAt: number;
+  lastActivityAt?: number;
   hostId: string;
   phase: GamePhase;
   dayNumber: number;
@@ -481,7 +483,7 @@ export interface PublicPlayer {
   isMayorRevealed: boolean;
   hasVoted: boolean;
   votesReceived: number;
-  votedForId: string | null;
+  votedForId: string | 'SKIP' | null;
   isSilenced: boolean;
 }
 
@@ -585,8 +587,19 @@ export interface RoomUpdateVisibilityPayload {
   roomName?: string;
 }
 
+export interface PlayerAuraDelta {
+  roomCode: string;
+  playerId: string;
+  auraPose?: AuraPoseId;
+  auraEmote?: AuraEmoteId;
+  characterForm?: CharacterFormIndex;
+}
+
 export interface PublicRoomSocketEvents {
   'room:list_public': (
+    payloadOrCb?:
+      | Record<string, unknown>
+      | ((res: { ok: boolean; rooms: PublicRoomSummary[] }) => void),
     cb?: (res: { ok: boolean; rooms: PublicRoomSummary[] }) => void,
   ) => void;
   'room:public_list': (rooms: PublicRoomSummary[]) => void;

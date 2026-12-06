@@ -114,14 +114,11 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
   }) {
     const { isActionPending } = useGameApp();
 
-    const [nightSubmitted, setNightSubmitted] = useState(false);
     const [wolfSeerTargetId, setWolfSeerTargetId] = useState<string | null>(null);
-    const [wolfSeerLocalSubmitted, setWolfSeerLocalSubmitted] = useState(false);
+    const [alphaSelectedTargetId, setAlphaSelectedTargetId] = useState<string | null>(null);
     const [witchSaveTargetId, setWitchSaveTargetId] = useState<string | null>(null);
     const [witchPoisonTargetId, setWitchPoisonTargetId] = useState<string | null>(null);
     const [hunterTargetId, setHunterTargetId] = useState<string | null>(null);
-    const [hunterSubmitted, setHunterSubmitted] = useState(false);
-    const [skipRequested, setSkipRequested] = useState(false);
     const [submittedDayVote, setSubmittedDayVote] = useState<string | 'SKIP' | null>(null);
 
     const isNight = room.phase.startsWith('NIGHT_');
@@ -157,20 +154,23 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
     );
 
     useEffect(() => {
-      setNightSubmitted(false);
       setWolfSeerTargetId(null);
-      setWolfSeerLocalSubmitted(false);
+      setAlphaSelectedTargetId(null);
       setWitchSaveTargetId(null);
       setWitchPoisonTargetId(null);
       setHunterTargetId(null);
-      setHunterSubmitted(false);
-      setSkipRequested(false);
       setSubmittedDayVote(null);
     }, [room.phase, room.dayNumber]);
 
     useEffect(() => {
-      if (room.phase === 'HUNTER_SHOT' && selectedTargetIds[0]) {
-        setHunterTargetId(selectedTargetIds[0]);
+      if (room.phase === 'DAY_VOTING' && me?.votedForId) {
+        setSubmittedDayVote(me.votedForId);
+      }
+    }, [room.phase, me?.votedForId]);
+
+    useEffect(() => {
+      if (room.phase === 'HUNTER_SHOT') {
+        setHunterTargetId(selectedTargetIds[0] ?? null);
       }
     }, [room.phase, selectedTargetIds]);
 
@@ -188,8 +188,11 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
         return;
       }
       const picked = selectedTargetIds[0];
+      if (!picked) {
+        setWitchPoisonTargetId(null);
+        return;
+      }
       if (
-        picked &&
         picked !== myPlayerId &&
         !disabledTargetSet.has(picked) &&
         livingPlayers.some((p) => p.id === picked)
@@ -208,8 +211,8 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       livingPlayers,
     ]);
 
-    const effectiveNightSubmitted = nightSubmitted || Boolean(nightPrompt?.submitted);
-    const wolfSeerDone = Boolean(nightPrompt?.wolfSeerSubmitted) || wolfSeerLocalSubmitted;
+    const effectiveNightSubmitted = Boolean(nightPrompt?.submitted);
+    const wolfSeerDone = Boolean(nightPrompt?.wolfSeerSubmitted);
 
     const getPlayerName = (id: string | null | undefined): string =>
       id ? playerNameMap.get(id) ?? 'Không rõ' : 'Không rõ';
@@ -440,59 +443,52 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               </GameBadge>
             </div>
 
-            {hunterSubmitted ? (
-              renderSubmittedBanner('Đã bóp cò! Đang xử lý...')
-            ) : (
-              <>
-                {renderTargetBanner(
-                  activeHunterTargetId ? [activeHunterTargetId] : [],
-                  'Chạm nhân vật 3D hoặc chọn bên dưới',
-                  () => {
-                    setHunterTargetId(null);
-                    onSelectTarget(null);
-                  }
-                )}
-                {renderPlayerChips(
-                  livingPlayers.filter((p) => p.id !== myPlayerId),
-                  activeHunterTargetId ? [activeHunterTargetId] : [],
-                  (id) => {
-                    setHunterTargetId(id);
-                    onSelectTarget(id);
-                  },
-                  { tone: 'vermilion' }
-                )}
-                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
-                  <GameButton
-                    variant="vermilion"
-                    size="sm"
-                    disabled={!activeHunterTargetId}
-                    loading={hunterPending}
-                    leftIcon={<Crosshair className="h-4 w-4" />}
-                    onClick={() => {
-                      if (!activeHunterTargetId || hunterPending) return;
-                      onSubmitHunterShot(activeHunterTargetId);
-                      setHunterSubmitted(true);
-                    }}
-                  >
-                    {activeHunterTargetId
-                      ? `Bắn ${getPlayerName(activeHunterTargetId)}`
-                      : 'Chọn mục tiêu'}
-                  </GameButton>
-                  <GameButton
-                    variant="lacquer"
-                    size="sm"
-                    disabled={hunterPending}
-                    onClick={() => {
-                      if (hunterPending) return;
-                      onSubmitHunterShot(null);
-                      setHunterSubmitted(true);
-                    }}
-                  >
-                    Không bắn
-                  </GameButton>
-                </div>
-              </>
+            {renderTargetBanner(
+              activeHunterTargetId ? [activeHunterTargetId] : [],
+              'Chạm nhân vật 3D hoặc chọn bên dưới',
+              () => {
+                setHunterTargetId(null);
+                onSelectTarget(null);
+              }
             )}
+            {renderPlayerChips(
+              livingPlayers.filter((p) => p.id !== myPlayerId),
+              activeHunterTargetId ? [activeHunterTargetId] : [],
+              (id) => {
+                setHunterTargetId(id);
+                onSelectTarget(id);
+              },
+              { tone: 'vermilion' }
+            )}
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+              <GameButton
+                variant="vermilion"
+                size="sm"
+                disabled={!activeHunterTargetId || hunterPending}
+                loading={hunterPending}
+                leftIcon={<Crosshair className="h-4 w-4" />}
+                onClick={() => {
+                  if (!activeHunterTargetId || hunterPending) return;
+                  onSubmitHunterShot(activeHunterTargetId);
+                }}
+              >
+                {activeHunterTargetId
+                  ? `Bắn ${getPlayerName(activeHunterTargetId)}`
+                  : 'Chọn mục tiêu'}
+              </GameButton>
+              <GameButton
+                variant="lacquer"
+                size="sm"
+                disabled={hunterPending}
+                loading={hunterPending}
+                onClick={() => {
+                  if (hunterPending) return;
+                  onSubmitHunterShot(null);
+                }}
+              >
+                Không bắn
+              </GameButton>
+            </div>
           </GamePanel>
         );
       }
@@ -580,7 +576,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (picked.length !== 2 || nightPending) return;
                       onSubmitCupidLink(picked);
-                      setNightSubmitted(true);
                     }}
                   >
                     Se duyên Cặp Đôi
@@ -632,7 +627,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitBodyguard(targetId);
-                      setNightSubmitted(true);
                     }}
                   >
                     {targetId ? `Bảo vệ ${getPlayerName(targetId)}` : 'Chọn mục tiêu'}
@@ -684,7 +678,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitSilencer(targetId);
-                      setNightSubmitted(true);
                     }}
                   >
                     {targetId ? `Yểm bùa ${getPlayerName(targetId)}` : 'Yểm bùa câm'}
@@ -765,7 +758,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                 onClick={() => {
                   if (picked.length === 0 || nightPending) return;
                   onSubmitWerewolfVote(picked);
-                  setNightSubmitted(true);
                 }}
               >
                 {picked.length === 1
@@ -801,7 +793,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                         onClick={() => {
                           if (!wolfSeerTargetId || wolfSeerPending) return;
                           onSubmitWolfSeerInspect(wolfSeerTargetId);
-                          setWolfSeerLocalSubmitted(true);
                         }}
                       >
                         {wolfSeerTargetId ? `Soi ${getPlayerName(wolfSeerTargetId)}` : 'Soi vai'}
@@ -822,7 +813,19 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       }
 
       if (room.phase === 'NIGHT_ALPHA_WOLF') {
-        const alphaTargetId = nightPrompt.alphaTargetId ?? null;
+        const alphaCandidateIds =
+          nightPrompt.bittenPlayerIds && nightPrompt.bittenPlayerIds.length > 0
+            ? nightPrompt.bittenPlayerIds
+            : nightPrompt.alphaTargetId
+              ? [nightPrompt.alphaTargetId]
+              : [];
+        const alphaCandidatePlayers = livingPlayers.filter((p) =>
+          alphaCandidateIds.includes(p.id)
+        );
+        const alphaTargetId =
+          alphaSelectedTargetId && alphaCandidateIds.includes(alphaSelectedTargetId)
+            ? alphaSelectedTargetId
+            : alphaCandidateIds[0] ?? null;
         return (
           <GamePanel
             variant="vermilion"
@@ -844,35 +847,48 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
             {effectiveNightSubmitted ? (
               renderSubmittedBanner('Đã xác nhận quyết định!')
             ) : (
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <GameButton
-                  variant="gold"
-                  size="sm"
-                  disabled={!alphaTargetId}
-                  loading={nightPending}
-                  leftIcon={<Flame className="h-4 w-4" />}
-                  onClick={() => {
-                    if (!alphaTargetId || nightPending) return;
-                    onSubmitAlphaCurse(true, alphaTargetId);
-                    setNightSubmitted(true);
-                  }}
-                >
-                  Nguyền hóa Sói (1 lần)
-                </GameButton>
-                <GameButton
-                  variant="lacquer"
-                  size="sm"
-                  disabled={nightPending}
-                  leftIcon={<Skull className="h-4 w-4 text-[var(--vermilion-ink)]" />}
-                  onClick={() => {
-                    if (nightPending) return;
-                    onSubmitAlphaCurse(false, null);
-                    setNightSubmitted(true);
-                  }}
-                >
-                  Để Sói cắn chết
-                </GameButton>
-              </div>
+              <>
+                {alphaCandidatePlayers.length > 1 && (
+                  <div className="mb-2.5">
+                    {renderPlayerChips(
+                      alphaCandidatePlayers,
+                      alphaTargetId ? [alphaTargetId] : [],
+                      (id) => setAlphaSelectedTargetId(id),
+                      { compact: true, tone: 'vermilion' }
+                    )}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <GameButton
+                    variant="gold"
+                    size="sm"
+                    disabled={!alphaTargetId || nightPending}
+                    loading={nightPending}
+                    leftIcon={<Flame className="h-4 w-4" />}
+                    onClick={() => {
+                      if (!alphaTargetId || nightPending) return;
+                      onSubmitAlphaCurse(true, alphaTargetId);
+                    }}
+                  >
+                    {alphaCandidatePlayers.length > 1 && alphaTargetId
+                      ? `Nguyền ${getPlayerName(alphaTargetId)}`
+                      : 'Nguyền hóa Sói (1 lần)'}
+                  </GameButton>
+                  <GameButton
+                    variant="lacquer"
+                    size="sm"
+                    disabled={nightPending}
+                    loading={nightPending}
+                    leftIcon={<Skull className="h-4 w-4 text-[var(--vermilion-ink)]" />}
+                    onClick={() => {
+                      if (nightPending) return;
+                      onSubmitAlphaCurse(false, null);
+                    }}
+                  >
+                    Để Sói cắn chết
+                  </GameButton>
+                </div>
+              </>
             )}
           </GamePanel>
         );
@@ -919,7 +935,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitWhiteWolfBite(targetId);
-                      setNightSubmitted(true);
                     }}
                   >
                     {targetId ? `Cắn ${getPlayerName(targetId)}` : 'Chọn mục tiêu'}
@@ -928,10 +943,10 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     variant="lacquer"
                     size="sm"
                     disabled={nightPending}
+                    loading={nightPending}
                     onClick={() => {
                       if (nightPending) return;
                       onSubmitWhiteWolfBite(null);
-                      setNightSubmitted(true);
                     }}
                   >
                     Bỏ qua
@@ -1074,7 +1089,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                         witchSaveTargetId,
                         witchPoisonTargetId
                       );
-                      setNightSubmitted(true);
                     }}
                   >
                     {submitLabel}
@@ -1125,7 +1139,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitSerialKiller(targetId);
-                      setNightSubmitted(true);
                     }}
                   >
                     {targetId ? `Hạ sát ${getPlayerName(targetId)}` : 'Chọn mục tiêu'}
@@ -1194,7 +1207,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitArsonistAction('DOUSE', targetId);
-                      setNightSubmitted(true);
                     }}
                   >
                     {targetId ? `Tẩm ${getPlayerName(targetId)}` : 'Tẩm xăng'}
@@ -1208,7 +1220,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (livingDoused.length === 0 || nightPending) return;
                       onSubmitArsonistAction('IGNITE', null);
-                      setNightSubmitted(true);
                     }}
                   >
                     Châm lửa ({livingDoused.length})
@@ -1273,7 +1284,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (picked.length < 1 || nightPending) return;
                       onSubmitPiperCharm(picked);
-                      setNightSubmitted(true);
                     }}
                   >
                     Thổi sáo ({picked.length})
@@ -1325,7 +1335,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitMediumInspect(targetId);
-                      setNightSubmitted(true);
                     }}
                   >
                     {targetId ? `Gọi hồn ${getPlayerName(targetId)}` : 'Gọi hồn'}
@@ -1378,7 +1387,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (!targetId || nightPending) return;
                       onSubmitSeerInspect(targetId);
-                      setNightSubmitted(true);
                     }}
                   >
                     {targetId ? `Soi ${getPlayerName(targetId)}` : 'Soi danh tính'}
@@ -1432,7 +1440,6 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     onClick={() => {
                       if (picked.length !== 2 || nightPending) return;
                       onSubmitDetectiveInspect(picked);
-                      setNightSubmitted(true);
                     }}
                   >
                     Đối chiếu phe
@@ -1473,9 +1480,18 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
 
     // 5. DAY_DISCUSSION
     if (me?.isAlive && room.phase === 'DAY_DISCUSSION') {
-      const skipCount = room.skipDiscussionVotes?.length ?? 0;
-      const alreadySkipped =
-        skipRequested || room.skipDiscussionVotes?.includes(myPlayerId);
+      const livingHumanPlayers = room.players.filter(
+        (p) => p.isAlive && !p.isBot && p.isConnected
+      );
+      const livingHumanIdSet = new Set(livingHumanPlayers.map((p) => p.id));
+      const skipCount = (room.skipDiscussionVotes ?? []).filter((id) =>
+        livingHumanIdSet.has(id)
+      ).length;
+      const requiredSkipCount =
+        livingHumanPlayers.length > 0
+          ? Math.ceil((livingHumanPlayers.length * 2) / 3)
+          : 0;
+      const alreadySkipped = Boolean(room.skipDiscussionVotes?.includes(myPlayerId));
 
       return (
         <GamePanel
@@ -1513,9 +1529,15 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
             <GameButton
               variant={alreadySkipped ? 'jade' : 'lacquer'}
               size="sm"
-              disabled={alreadySkipped || isSilentDawn}
+              disabled={isSilentDawn || skipPending || requiredSkipCount === 0}
               loading={skipPending}
-              title={isSilentDawn ? 'Sự kiện Bình Minh Gấp Rút cấm bỏ qua sớm' : undefined}
+              title={
+                isSilentDawn
+                  ? 'Sự kiện Bình Minh Gấp Rút cấm bỏ qua sớm'
+                  : alreadySkipped
+                    ? 'Bấm lại để hủy phiếu bỏ qua thảo luận (cần đủ 2/3 người chơi thật còn sống, không tính Bot)'
+                    : 'Đề nghị bỏ qua thảo luận — cần đủ 2/3 người chơi thật còn sống (không tính Bot)'
+              }
               leftIcon={
                 alreadySkipped ? (
                   <CheckCircle2 className="h-4 w-4" />
@@ -1524,16 +1546,15 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                 )
               }
               onClick={() => {
-                if (isSilentDawn || alreadySkipped || skipPending) return;
+                if (isSilentDawn || skipPending || requiredSkipCount === 0) return;
                 onSkipDiscussion();
-                setSkipRequested(true);
               }}
             >
-              {alreadySkipped
-                ? `Đã đề nghị${skipCount > 0 ? ` (${skipCount})` : ''}`
-                : isSilentDawn
-                  ? 'Khóa bỏ qua'
-                  : `Bỏ phiếu sớm${skipCount > 0 ? ` (${skipCount})` : ''}`}
+              {isSilentDawn
+                ? 'Khóa bỏ qua'
+                : alreadySkipped
+                  ? `Hủy bỏ qua (${skipCount}/${requiredSkipCount})`
+                  : `Bỏ qua thảo luận (${skipCount}/${requiredSkipCount})`}
             </GameButton>
 
             <GameButton
@@ -1577,6 +1598,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
     if (me?.isAlive && room.phase === 'DAY_VOTING') {
       const voteCandidates = livingPlayers.filter((p) => p.id !== myPlayerId);
       const targetId = validSelectedTargets.find((id) => id !== myPlayerId) ?? null;
+      const effectiveDayVote = me?.votedForId ?? submittedDayVote;
 
       return (
         <GamePanel
@@ -1598,11 +1620,13 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   Phiếu kín
                 </GameBadge>
               )}
-              {submittedDayVote && (
+              {(effectiveDayVote || me?.hasVoted) && (
                 <GameBadge variant="jade" size="sm" icon={<CheckCircle2 className="h-3 w-3" />}>
-                  {submittedDayVote === 'SKIP'
+                  {effectiveDayVote === 'SKIP'
                     ? 'Bỏ qua'
-                    : `Bầu ${getPlayerName(submittedDayVote)}`}
+                    : effectiveDayVote
+                      ? `Bầu ${getPlayerName(effectiveDayVote)}`
+                      : 'Đã bỏ phiếu'}
                 </GameBadge>
               )}
             </div>

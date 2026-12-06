@@ -413,10 +413,6 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
       () => CHARACTER_MODEL_OPTIONS.find((i) => i.value === currentModelId) ?? CHARACTER_MODEL_OPTIONS[0],
       [currentModelId]
     );
-    const activeSkinMeta = useMemo(
-      () => CHARACTER_SKIN_OPTIONS.find((i) => i.value === currentSkinId) ?? CHARACTER_SKIN_OPTIONS[0],
-      [currentSkinId]
-    );
     const activeEmoteMeta = useMemo(
       () => AURA_EMOTE_OPTIONS.find((i) => i.value === currentAuraEmote) ?? AURA_EMOTE_OPTIONS[0],
       [currentAuraEmote]
@@ -499,8 +495,18 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
       onChangePreviewMode(tab === 'wolf' ? 'wolf' : 'human');
     };
 
+    const handleStopEmote = useCallback(() => {
+      emoteVoiceService.stop();
+      onSelectEmote?.('none');
+      onAppearanceChange({ ...appearance, auraEmote: 'none' });
+    }, [appearance, onAppearanceChange, onSelectEmote]);
+
     const handleActivateSignatureEmote = useCallback(
       (spec: SignatureEmoteSpec) => {
+        if (currentSkinId === spec.skinId && currentAuraEmote === spec.emoteId) {
+          handleStopEmote();
+          return;
+        }
         const targetSkin = CHARACTER_SKIN_OPTIONS.find((i) => i.value === spec.skinId);
         if (targetSkin && currentSkinId !== targetSkin.value) {
           onAppearanceChange({
@@ -525,7 +531,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
           void emoteVoiceService.playSignatureEmote(spec.emoteId);
         }
       },
-      [appearance, currentSkinColor, currentSkinId, displayName, onAppearanceChange, onChangePreviewMode, onSelectEmote, triggerCutIn]
+      [appearance, currentAuraEmote, currentSkinColor, currentSkinId, displayName, handleStopEmote, onAppearanceChange, onChangePreviewMode, onSelectEmote, triggerCutIn]
     );
 
     const handleTriggerEmote = (option: (typeof AURA_EMOTE_OPTIONS)[number]) => {
@@ -533,6 +539,9 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
         const nextForm: CharacterFormIndex = (appearance.characterForm ?? 0) === 0 ? 1 : 0;
         onAppearanceChange({ ...appearance, characterForm: nextForm, auraEmote: 'none' });
         onSelectEmote?.(option.value);
+      } else if (option.value !== 'none' && currentAuraEmote === option.value) {
+        handleStopEmote();
+        return;
       } else {
         onAppearanceChange({ ...appearance, auraEmote: option.value });
         if (onSelectEmote) {
@@ -543,12 +552,6 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
         }
       }
       onChangePreviewMode('human');
-    };
-
-    const handleStopEmote = () => {
-      emoteVoiceService.stop();
-      onSelectEmote?.('none');
-      onAppearanceChange({ ...appearance, auraEmote: 'none' });
     };
 
     const handlePickSkin = (skin: (typeof CHARACTER_SKIN_OPTIONS)[number]) => {
@@ -598,11 +601,15 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
             />
           </div>
 
-          {showMusicBanner && activeMusicTrack && (
+          {((showMusicBanner && activeMusicTrack) || currentAuraEmote !== 'none') && (
             <div className="flex items-center justify-between gap-2 rounded-[8px] border-2 border-[#1F8260] bg-[#DDF5E9] dark:bg-[#13251F] px-2.5 py-1.5">
               <div className="flex min-w-0 items-center gap-2">
                 <Music className="h-4 w-4 shrink-0 text-[#1F8260] dark:text-[#4ED1A0]" />
-                <span className="truncate text-xs font-extrabold">{activeMusicTrack.title}</span>
+                <span className="truncate text-xs font-extrabold">
+                  {showMusicBanner && activeMusicTrack
+                    ? activeMusicTrack.title
+                    : activeEmoteMeta.label}
+                </span>
               </div>
               <GameButton
                 variant="vermilion"
@@ -707,21 +714,30 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
 
     const customizationColumn = (
       <div className="min-w-0 space-y-3">
-        <GamePanel variant="default" noPadding className="p-3">
+        <GamePanel variant="default" noPadding className="p-3 space-y-1.5">
           <GameInput
             ref={nameInputRef}
             label="Tên hiển thị"
             maxLength={18}
-            value={playerName}
-            onChange={(e) => onPlayerNameChange(e.target.value)}
+            disabled={inRoom}
+            value={inRoom && roomPlayerName ? roomPlayerName : playerName}
+            onChange={(e) => {
+              if (inRoom) return;
+              onPlayerNameChange(e.target.value);
+            }}
             placeholder="VD: Thợ Săn Đêm"
-            error={nameError}
+            error={inRoom ? null : nameError}
             rightSlot={
               <span className="font-mono-code text-[11px] tabular-nums text-[#786753] dark:text-[#988B77]">
-                {playerName.length}/18
+                {(inRoom && roomPlayerName ? roomPlayerName : playerName).length}/18
               </span>
             }
           />
+          {inRoom && (
+            <p className="text-[11px] font-semibold text-[#786753] dark:text-[#988B77]">
+              Tên trong phòng hiện tại đã khóa (rời phòng để đổi tên cho ván mới).
+            </p>
+          )}
         </GamePanel>
 
         <GameTabs
@@ -761,8 +777,8 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
             </div>
 
             <div
-              className={`grid gap-2 max-h-[340px] overflow-y-auto overscroll-contain custom-scrollbar pr-1 ${
-                compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'
+              className={`grid gap-2 max-h-[380px] overflow-y-auto overscroll-contain custom-scrollbar pr-1 ${
+                compact ? 'grid-cols-3' : 'grid-cols-3 sm:grid-cols-4'
               }`}
             >
               {filteredSkins.map((skin) => {
@@ -783,15 +799,15 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                         : 'border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914]'
                     }`}
                   >
-                    <div className={`relative w-full overflow-hidden bg-[#251F18] ${compact ? 'h-20' : 'h-24'}`}>
+                    <div className="relative aspect-square w-full overflow-hidden bg-[#251F18]">
                       <img
                         src={portraitUrl}
                         alt={skin.label}
                         loading="lazy"
                         decoding="async"
-                        className="h-full w-full object-cover object-top"
+                        className="h-full w-full object-cover object-[50%_20%]"
                       />
-                      <span className="absolute left-1 top-1 rounded-[4px] border border-[#241C14] bg-[#FFFCF5] px-1 py-0.5 text-[9px] font-extrabold text-[#241C14] leading-none">
+                      <span className="absolute left-1 top-1 max-w-[calc(100%-26px)] truncate rounded-[4px] border border-[#241C14] bg-[#FFFCF5] px-1 py-0.5 text-[8.5px] font-extrabold text-[#241C14] leading-none">
                         {skin.tag}
                       </span>
                       {active && (
@@ -800,8 +816,8 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                         </span>
                       )}
                     </div>
-                    <div className="px-2 py-1.5">
-                      <div className="truncate font-display text-xs font-extrabold">
+                    <div className="px-1.5 py-1">
+                      <div className="truncate font-display text-[11px] font-extrabold">
                         {skin.label}
                       </div>
                     </div>
@@ -1006,7 +1022,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                           src={getCharacterPortraitUrl(spec.skinId, 0)}
                           alt=""
                           loading="lazy"
-                          className="h-full w-full object-cover object-top"
+                          className="h-full w-full object-cover object-[50%_20%]"
                         />
                       </span>
                       <div className="min-w-0 flex-1">

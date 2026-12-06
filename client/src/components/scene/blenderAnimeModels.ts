@@ -177,10 +177,10 @@ export const AURA_EMOTE_TO_CLIP: Record<
   saber_excalibur_oath: 'AN_Emote_Excalibur',
   makima_bang: 'AN_Emote_StandPoint',
   raiden_musou_slash: 'AN_Emote_UltimateSlash',
-  yor_thorn_dance: 'AN_Emote_UltimateSlash',
-  frieren_zoltraak: 'AN_Emote_ExplosionChant',
-  asuna_starburst_flash: 'AN_Emote_UltimateSlash',
-  hu_tao_spirit_march: 'AN_Emote_SpinDance',
+  yor_thorn_dance: 'AN_Emote_SpinDance',
+  frieren_zoltraak: 'AN_Emote_CastSpell',
+  asuna_starburst_flash: 'AN_Emote_SwordSlash',
+  hu_tao_spirit_march: 'AN_Emote_IdolWave',
   astolfo_bunny_hop: 'AN_Emote_BunnyHop',
 };
 

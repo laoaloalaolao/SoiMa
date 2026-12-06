@@ -28,7 +28,9 @@ import {
   resolveHatAccessoryId,
 } from './BlenderAccessories3D';
 import { AuraEffects3D } from './AuraEffects3D';
+import type { SkillBoneAnchors } from './SignatureSummons3D';
 import { applyRealtimeClothWind } from './clothWindPhysics';
+import { KurumiWeaponProp3D } from './KurumiWeapons3D';
 
 export interface BlenderAvatar3DProps {
   modelUrl: string;
@@ -40,6 +42,7 @@ export interface BlenderAvatar3DProps {
   isSilenced?: boolean;
   isSpeaking?: boolean;
   reducedMotion?: boolean;
+  simplifySkillVfx?: boolean;
   seatPhase?: number;
   previewMode?: boolean;
 }
@@ -49,6 +52,54 @@ const FADE_DURATION = 0.22;
 // Module-level scratch math objects for zero-allocation world angularVelocityY tracking
 const _avatarWorldQuat = new THREE.Quaternion();
 const _avatarWorldFwd = new THREE.Vector3();
+
+const CROSSED_ARMS_CLIPS = new Set<string>([
+  'AN_Pose_Crossed',
+  'AN_Emote_SwagWalk',
+  'AN_Emote_PiccoloFlex',
+  'AN_Emote_HeartburnFloat',
+  'AN_Emote_MonarchDomain',
+  'AN_Emote_TsundereStomp',
+  'AN_Emote_DomainSeal',
+]);
+
+function isHandHeldWeaponMesh(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (
+    lower.includes('saya') ||
+    lower.includes('sheath') ||
+    lower.includes('scabbard') ||
+    lower.includes('staff')
+  ) {
+    return false;
+  }
+  return (
+    lower.includes('kyokasuigetsu') ||
+    lower.includes('kusanagi') ||
+    lower.includes('dagger') ||
+    lower.includes('sword') ||
+    lower.includes('rapier') ||
+    lower.includes('katana') ||
+    lower.includes('excalibur') ||
+    lower.includes('stiletto') ||
+    lower.includes('flail') ||
+    lower.includes('pole') ||
+    lower.includes('homa') ||
+    lower.includes('narukami') ||
+    lower.includes('spear') ||
+    lower.includes('naginata')
+  );
+}
+
+// Emotes whose SignatureSummons3D VFX track live hand/head bone positions via skillAnchors
+const BONE_ANCHORED_SKILL_EMOTES = new Set<AuraEmoteId>([
+  'gojo_infinite_void',
+  'piccolo_special_beam',
+  'gohan_beast_cannon',
+  'saber_excalibur_oath',
+  'makima_bang',
+  'frieren_zoltraak',
+]);
 
 const GALE_WIND_EMOTES = new Set<string>([
   'piccolo_flex',
@@ -83,18 +134,26 @@ const STRONG_WIND_EMOTES = new Set<string>([
 function resolveClothWindIntensity(
   auraEmote: AuraEmoteId,
   auraPose: AuraPoseId,
-  isGhost: boolean
+  isGhost: boolean,
+  characterSkin: CharacterSkinId
 ): number {
   if (isGhost) return 0.42;
   if (auraEmote && auraEmote !== 'none') {
-    if (GALE_WIND_EMOTES.has(auraEmote)) return 1.25;
-    if (STRONG_WIND_EMOTES.has(auraEmote)) return 1.0;
-    return 0.55;
+    if (
+      characterSkin === 'piccolo' &&
+      (auraEmote === 'piccolo_flex' || auraEmote === 'piccolo_special_beam')
+    ) {
+      return 1.65;
+    }
+    if (GALE_WIND_EMOTES.has(auraEmote)) return 1.45;
+    if (STRONG_WIND_EMOTES.has(auraEmote)) return 1.2;
+    return characterSkin === 'piccolo' ? 1.15 : 0.65;
   }
   if (auraPose && auraPose !== 'none') {
+    if (characterSkin === 'piccolo') return 1.55;
     return auraPose === 'piccolo_aura' || auraPose === 'monarch_arise'
-      ? 1.05
-      : 0.85;
+      ? 1.35
+      : 1.15;
   }
   return 0.28;
 }
@@ -181,6 +240,7 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
     isSilenced = false,
     isSpeaking = false,
     reducedMotion = false,
+    simplifySkillVfx = false,
     seatPhase = 0,
   }) => {
     const gltf = useGLTF(modelUrl);
@@ -212,18 +272,29 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
       [modelUrl, gltf.scene, targetHeight]
     );
 
-    // Cache attachment bones for bone-parented Blender accessories via createPortal
-    const { headBone, upperChestBone } = useMemo(() => {
+    // Cache attachment bones for bone-parented Blender accessories & live skill VFX anchors
+    const { headBone, upperChestBone, rightHandBone, leftHandBone } = useMemo(() => {
       let head: THREE.Object3D | null = null;
       let upperChest: THREE.Object3D | null = null;
+      let rightHand: THREE.Object3D | null = null;
+      let leftHand: THREE.Object3D | null = null;
       normalized.scene.traverse((obj) => {
         if (!head && obj.name === 'J_Bip_C_Head') {
           head = obj;
         } else if (!upperChest && obj.name === 'J_Bip_C_UpperChest') {
           upperChest = obj;
+        } else if (!rightHand && obj.name === 'J_Bip_R_Hand') {
+          rightHand = obj;
+        } else if (!leftHand && obj.name === 'J_Bip_L_Hand') {
+          leftHand = obj;
         }
       });
-      return { headBone: head, upperChestBone: upperChest };
+      return {
+        headBone: head,
+        upperChestBone: upperChest,
+        rightHandBone: rightHand,
+        leftHandBone: leftHand,
+      };
     }, [normalized.scene]);
 
     const capeColor = useMemo(() => deriveScarfColor(shirtColor), [shirtColor]);
@@ -297,8 +368,11 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
 
         const isAnimeFaceOrSkin =
           !isVillager &&
-          /_face_00_skin|_skin|_face$/i.test(matName) &&
-          !/eyelash|eyeline|brow|mouth|eyewhite|eyeiris|eyehighlight/i.test(
+          (/_face_00_skin|_skin|_face(?:$|\d|_)|cf_m_face|cf_m_body|head_0001|body_head|body_body|fce000|skn000|zerotwo_11|zerotwo_8/i.test(
+            matName
+          ) ||
+            /^face(?:-t)?(?:\.\d+)?$/i.test(matName)) &&
+          !/eyelash|eyeline|brow|mouth|eyewhite|eyeiris|eyehighlight|eye_shade|noseline/i.test(
             matName
           );
         const hasAlphaCutout = (std.alphaTest ?? 0) > 0;
@@ -307,6 +381,10 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
           name: srcMat.name,
           color: baseColor,
           map: std.map ?? null,
+          normalMap: std.normalMap ?? null,
+          normalScale: std.normalMap
+            ? new THREE.Vector2(0.55, 0.55)
+            : undefined,
           gradientMap: toonGradient,
           emissive: isAnimeFaceOrSkin
             ? new THREE.Color('#201614')
@@ -316,7 +394,7 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
           emissiveIntensity: isAnimeFaceOrSkin
             ? 0.2
             : (std.emissiveIntensity ?? 0),
-          transparent: std.transparent ?? false,
+          transparent: hasAlphaCutout ? false : (std.transparent ?? false),
           opacity: std.opacity ?? 1,
           alphaTest: hasAlphaCutout ? std.alphaTest : 0,
           side: hasAlphaCutout
@@ -359,7 +437,7 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
         }
       });
 
-      return () => {
+    return () => {
         originalMaterials.forEach((mat, mesh) => {
           mesh.material = mat;
         });
@@ -392,7 +470,7 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
       activeClipNameRef.current = null;
       prevYawRef.current = null;
 
-      return () => {
+    return () => {
         mixer.stopAllAction();
         mixer.uncacheRoot(normalized.scene);
         mixerRef.current = null;
@@ -412,6 +490,16 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
         }),
       [auraEmote, auraPose, isSpeaking, isGhost]
     );
+
+    // Hide hand-held swords/daggers during crossed-arms Aura Farming poses so weapons never clip sideways
+    useLayoutEffect(() => {
+      const hideWeapons = CROSSED_ARMS_CLIPS.has(targetClipName);
+      normalized.scene.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh && isHandHeldWeaponMesh(obj.name)) {
+          obj.visible = !hideWeapons;
+        }
+      });
+    }, [normalized.scene, targetClipName]);
 
     // Smooth crossfade between clips
     useEffect(() => {
@@ -466,9 +554,19 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
     }, [gltf.animations, targetClipName, auraEmote, seatPhase, reducedMotion]);
 
     const clothWindIntensity = useMemo(
-      () => resolveClothWindIntensity(auraEmote, auraPose, isGhost),
-      [auraEmote, auraPose, isGhost]
+      () =>
+        resolveClothWindIntensity(auraEmote, auraPose, isGhost, characterSkin),
+      [auraEmote, auraPose, isGhost, characterSkin]
     );
+
+    const capeDramaBoost = useMemo(() => {
+      if (isGhost) return 1.0;
+      const isAuraOrEmote =
+        (auraEmote && auraEmote !== 'none') ||
+        (auraPose && auraPose !== 'none');
+      if (!isAuraOrEmote) return 1.0;
+      return characterSkin === 'piccolo' ? 1.85 : 1.25;
+    }, [auraEmote, auraPose, isGhost, characterSkin]);
 
     useFrame((state, rawDelta) => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -504,8 +602,30 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
         angularVelocityY,
         seatPhase,
         reducedMotion,
+        capeDramaBoost,
       });
+      // Only refresh world matrices mid-frame when a bone-anchored skill summon is active
+      if (!simplifySkillVfx && BONE_ANCHORED_SKILL_EMOTES.has(auraEmote)) {
+        normalized.scene.updateMatrixWorld(true);
+      }
     });
+
+    const skillAnchors = useMemo<SkillBoneAnchors>(
+      () => ({
+        rootRef: rootGroupRef,
+        rightHand: rightHandBone,
+        leftHand: leftHandBone,
+        head: headBone,
+        upperChest: upperChestBone,
+        targetHeight,
+      }),
+      [rightHandBone, leftHandBone, headBone, upperChestBone, targetHeight]
+    );
+
+    const showKurumiWeapons =
+      characterSkin === 'kurumi_tokisaki' &&
+      characterForm === 0 &&
+      (auraEmote === 'kurumi_zafkiel_time' || auraEmote === 'kurumi_form_shift');
 
     return (
       <group ref={rootGroupRef}>
@@ -620,6 +740,34 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
             headBone
           )}
 
+        {/* Kurumi Form 0 (Linh Phục) official Zafkiel Flintlock (L) + Musket (R) on Ultimate / Form Shift */}
+        {showKurumiWeapons &&
+          leftHandBone &&
+          createPortal(
+            <KurumiWeaponProp3D
+              weapon="flintlock"
+              isGhost={isGhost}
+              reducedMotion={reducedMotion}
+              position={[0.055, 0.025, 0]}
+              rotation={[Math.PI, 0, 0]}
+              scale={1}
+            />,
+            leftHandBone
+          )}
+        {showKurumiWeapons &&
+          rightHandBone &&
+          createPortal(
+            <KurumiWeaponProp3D
+              weapon="musket"
+              isGhost={isGhost}
+              reducedMotion={reducedMotion}
+              position={[0.055, 0.025, 0]}
+              rotation={[0, 0, Math.PI]}
+              scale={1}
+            />,
+            rightHandBone
+          )}
+
         {/* Aura & Cinematic 1.1s Transformation FX (suppressed in Idle for pure huaxu.app Kurumi F0) */}
         {!(
           characterSkin === 'kurumi_tokisaki' &&
@@ -634,9 +782,11 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
             auraEmote={auraEmote}
             isGhost={isGhost}
             reducedMotion={reducedMotion}
+            simplifySkillVfx={simplifySkillVfx}
             seatPhase={seatPhase}
             mode="classic"
             showSkinCape={false}
+            skillAnchors={skillAnchors}
           />
         )}
       </group>

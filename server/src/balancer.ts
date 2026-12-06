@@ -301,6 +301,18 @@ export function evaluateSetup(
   }
 
   const warnings: string[] = [];
+  let hasRoleOverLimit = false;
+  for (const roleId of ALL_ROLE_IDS) {
+    const rawCount = roleCounts[roleId] ?? 0;
+    const count = Number.isFinite(rawCount) && rawCount > 0 ? Math.floor(rawCount) : 0;
+    const def = ROLE_REGISTRY[roleId];
+    if (count > def.maxCount) {
+      hasRoleOverLimit = true;
+      warnings.push(
+        `Vai trò ${def.name} vượt quá số lượng tối đa cho phép (${def.maxCount}).`,
+      );
+    }
+  }
   if (factionCounts.WEREWOLF < 1) {
     warnings.push('Cảnh báo: Chưa có Ma Sói nào trong bàn chơi!');
   }
@@ -316,6 +328,7 @@ export function evaluateSetup(
   }
 
   const isValidToStart =
+    !hasRoleOverLimit &&
     totalSlots === targetPlayers &&
     factionCounts.WEREWOLF >= 1 &&
     targetPlayers >= MIN_PLAYERS &&

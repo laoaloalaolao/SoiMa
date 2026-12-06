@@ -71,11 +71,22 @@ export const GameModal = React.memo<GameModalProps>(function GameModal({
 
     const panel = panelRef.current;
     if (panel) {
-      const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-      if (focusables.length > 0) {
-        focusables[0].focus();
-      } else {
-        panel.focus();
+      const alreadyFocusedInside =
+        document.activeElement instanceof HTMLElement &&
+        panel.contains(document.activeElement) &&
+        document.activeElement !== panel;
+      if (!alreadyFocusedInside) {
+        const autoFocusTarget = panel.querySelector<HTMLElement>('[data-autofocus="true"], [autofocus]');
+        if (autoFocusTarget) {
+          autoFocusTarget.focus();
+        } else {
+          const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
+          if (focusables.length > 0) {
+            focusables[0].focus();
+          } else {
+            panel.focus();
+          }
+        }
       }
     }
 

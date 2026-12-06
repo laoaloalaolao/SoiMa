@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -286,6 +286,20 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
       [setupSummary.targetPlayers, setupSummary.totalSlots]
     );
 
+    const copyTimerRef = useRef<number | null>(null);
+    const importFeedbackTimerRef = useRef<number | null>(null);
+
+    useEffect(() => {
+      return () => {
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        if (importFeedbackTimerRef.current !== null) {
+          window.clearTimeout(importFeedbackTimerRef.current);
+        }
+      };
+    }, []);
+
     const handleCopy = async (text: string, target: 'CODE' | 'JSON') => {
       try {
         if (navigator.clipboard?.writeText) {
@@ -301,7 +315,13 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
           document.body.removeChild(textarea);
         }
         setCopiedTarget(target);
-        window.setTimeout(() => setCopiedTarget((p) => (p === target ? null : p)), 1800);
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current);
+        }
+        copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null;
+          setCopiedTarget((p) => (p === target ? null : p));
+        }, 1800);
       } catch {
         setCopiedTarget(null);
       }
@@ -334,7 +354,13 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
       }
       onImportConfig(trimmed);
       setImportFeedback('Đã gửi yêu cầu nạp.');
-      window.setTimeout(() => setImportFeedback(null), 2500);
+      if (importFeedbackTimerRef.current !== null) {
+        window.clearTimeout(importFeedbackTimerRef.current);
+      }
+      importFeedbackTimerRef.current = window.setTimeout(() => {
+        importFeedbackTimerRef.current = null;
+        setImportFeedback(null);
+      }, 2500);
     };
 
     const eventsEnabled = Boolean(settings.rules?.eventsEnabled ?? true);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Clock,
@@ -67,9 +67,6 @@ export interface GameHUDProps {
   voiceSnapshot: VoiceAudioSnapshot;
   gameVolume: number;
   emoteMusicSnapshot?: EmoteMusicSnapshot;
-  chatOpen?: boolean;
-  chatUnreadCount?: number;
-  onToggleChat?: () => void;
   onUnreadCountChange?: (count: number) => void;
   onOpenPauseMenu: () => void;
   onSetAuraState: (state: {
@@ -106,7 +103,6 @@ export interface GameHUDProps {
   onChangeVoiceVolume: (volume: number) => void;
   onChangeGameVolume: (volume: number) => void;
   onTogglePeerLocalMute: (playerId: string) => void;
-  onLeaveRoom?: () => void;
   focusedPlayerId?: string | null;
   onFocusPlayer?: (playerId: string | null) => void;
   children?: React.ReactNode;
@@ -162,7 +158,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return false;
 }
 
-export const GameHUD: React.FC<GameHUDProps> = ({
+const GameHUDInner: React.FC<GameHUDProps> = ({
   room,
   privateState,
   myPlayerId,
@@ -219,6 +215,15 @@ export const GameHUD: React.FC<GameHUDProps> = ({
   const [unreadCount, setUnreadCount] = useState(0);
   const [eventExpanded, setEventExpanded] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -268,11 +273,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
     }
   }, [isDesktop]);
 
-  // Global keyboard shortcuts (guarded against inputs)
+  // Global keyboard shortcuts (guarded against inputs and active modals)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isEditableTarget(event.target)) return;
+      if (typeof document !== 'undefined' && document.querySelector('[aria-modal="true"]')) {
+        return;
+      }
 
       const key = event.key.toLowerCase();
       if (key === 'c') {
@@ -303,11 +311,47 @@ export const GameHUD: React.FC<GameHUDProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [openRightPanelTab, handleTogglePlayers, onToggleMic]);
 
-  const handleCopyCode = () => {
-    void navigator.clipboard?.writeText(room.roomCode);
+  const markCopied = useCallback(() => {
     setCopiedCode(true);
-    window.setTimeout(() => setCopiedCode(false), 1600);
-  };
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      copyTimerRef.current = null;
+      setCopiedCode(false);
+    }, 1600);
+  }, []);
+
+  const handleCopyCode = useCallback(async () => {
+    const text = room.roomCode;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        markCopied();
+        return;
+      }
+    } catch {
+      // Fall back to hidden textarea copy (e.g. non-HTTPS LAN hosts)
+    }
+
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', 'true');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      textarea.style.pointerEvents = 'none';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      if (ok) {
+        markCopied();
+      }
+    } catch {
+      // Ignore clipboard restriction silently
+    }
+  }, [room.roomCode, markCopied]);
 
   const isNight = room.phase.startsWith('NIGHT_');
   const isDay = !isNight && room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER';
@@ -452,7 +496,7 @@ export const GameHUD: React.FC<GameHUDProps> = ({
               title={`Vai trò: ${myRoleInfo.name} [R]`}
               leftIcon={renderRoleIconByKey(myRoleInfo.iconKey, 'h-3.5 w-3.5')}
             >
-              <span className="max-w-[82px] truncate sm:max-w-[110px]">{myRoleInfo.name}</span>
+              <span className="hidden sm:inline max-w-[110px] truncate">{myRoleInfo.name}</span>
               {intelCount > 0 && (
                 <span className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#241C14] bg-[var(--vermilion-fill)] px-1 font-mono-code text-[9px] font-extrabold text-white">
                   {intelCount}
@@ -561,15 +605,14 @@ export const GameHUD: React.FC<GameHUDProps> = ({
         <main className="relative flex-1 min-w-0 min-h-0 overflow-hidden">
           {children}
 
-          {/* Phase Transition Banner */}
-          <PhaseTransitionBanner
-            phase={room.phase}
-            dayNumber={room.dayNumber}
-            activeEvent={room.activeEvent}
-          />
-
-          {/* Top Center Overlays (Active Event + Dramatic Banners) */}
+          {/* Top Center Overlays (Active Event + Phase Banner + Dramatic Banners) */}
           <div className="pointer-events-none absolute inset-x-2 top-2.5 z-20 flex flex-col items-center gap-2">
+            <PhaseTransitionBanner
+              inline
+              phase={room.phase}
+              dayNumber={room.dayNumber}
+              activeEvent={room.activeEvent}
+            />
             {room.activeEvent && (
               <div className="pointer-events-auto flex max-w-full flex-col items-center">
                 <button
@@ -776,5 +819,8 @@ export const GameHUD: React.FC<GameHUDProps> = ({
     </div>
   );
 };
+
+export const GameHUD = React.memo(GameHUDInner);
+GameHUD.displayName = 'GameHUD';
 
 export default GameHUD;

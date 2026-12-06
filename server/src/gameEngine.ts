@@ -60,6 +60,8 @@ export interface GameEngineOptions {
 
 const NOOP = () => {};
 
+type NightStateInternal = NightState & { wolfTargetsComputed?: boolean };
+
 export class GameEngine {
   private roomManager?: RoomManager;
   private onRoomState: (room: RoomStateInternal, publicState: PublicRoomState) => void;
@@ -89,13 +91,14 @@ export class GameEngine {
   }
 
   createEmptyNightState(): NightState {
-    return {
+    const ns: NightStateInternal = {
       cupidSubmitted: false,
       bodyguardTargetId: null,
       bodyguardSubmitted: false,
       silencerTargetId: null,
       silencerSubmitted: false,
       wolfVotes: new Map(),
+      wolfTargetsComputed: false,
       bittenPlayerIds: [],
       wolfSeerTargetId: null,
       wolfSeerSubmitted: false,
@@ -119,13 +122,31 @@ export class GameEngine {
       detectiveSubmitted: false,
       pendingTurnedNoticeIds: [],
     };
+    return ns;
   }
 
-  private ensureNightState(room: RoomStateInternal): NightState {
+  private ensureNightState(room: RoomStateInternal): NightStateInternal {
     if (!room.nightState) {
       room.nightState = this.createEmptyNightState();
     }
-    return room.nightState;
+    return room.nightState as NightStateInternal;
+  }
+
+  private ensureWolfTargetsComputed(room: RoomStateInternal): string[] {
+    const ns = this.ensureNightState(room);
+    if (!ns.wolfTargetsComputed) {
+      ns.bittenPlayerIds = this.computeWolfTargets(room);
+      ns.wolfTargetsComputed = true;
+    }
+    return ns.bittenPlayerIds;
+  }
+
+  private buildPlayerMap(room: RoomStateInternal): Map<string, PlayerState> {
+    const map = new Map<string, PlayerState>();
+    for (const p of room.players) {
+      map.set(p.id, p);
+    }
+    return map;
   }
 
   private buildActionContext(room: RoomStateInternal): RoleActionContext {
@@ -190,9 +211,13 @@ export class GameEngine {
     if (this.roomManager) {
       this.onRoomState(room, this.roomManager.getPublicRoomState(room));
     }
+    const playerMap = this.buildPlayerMap(room);
     for (const player of room.players) {
       if (!player.isBot && player.socketId) {
-        this.onPrivateState(player.socketId, this.getPrivateState(room, player.id));
+        this.onPrivateState(
+          player.socketId,
+          this.getPrivateState(room, player.id, playerMap)
+        );
       }
     }
   }
@@ -245,7 +270,10 @@ export class GameEngine {
   }
 
   private getLivingPlayersByRole(room: RoomStateInternal, role: RoleId): PlayerState[] {
-    return room.players.filter((p) => p.isAlive && p.role === role);
+    const isWolfRole = Boolean(ROLE_REGISTRY[role].isWolfPack);
+    return room.players.filter(
+      (p) => p.isAlive && p.role === role && (isWolfRole || !p.turnedWerewolf)
+    );
   }
 
   private getLivingWolves(room: RoomStateInternal): PlayerState[] {
@@ -345,7 +373,10 @@ export class GameEngine {
       );
     }
 
-    if (room.settings.setupMode === 'AUTO') {
+    if (
+      room.settings.setupMode === 'AUTO' &&
+      !evaluateSetup(room.settings.roleCounts, playerCount).isValidToStart
+    ) {
       const balanced = balanceRoles({
         playerCount,
         mode: 'AUTO',
@@ -473,27 +504,38 @@ export class GameEngine {
 
     // Pre-hooks before entering specific phases
     if (phase === 'NIGHT_ALPHA_WOLF') {
-      ns.bittenPlayerIds = this.computeWolfTargets(room);
-      const activeAlpha = this.getLivingPlayersByRole(room, 'ALPHA_WOLF').find(
-        (p) => p.hasAlphaCurse
-      );
-      if (!activeAlpha || ns.bittenPlayerIds.length === 0) {
+      this.ensureWolfTargetsComputed(room);
+      const isNoFirstNightKill =
+        room.dayNumber === 1 && room.settings.rules.noFirstNightKill;
+      if (
+        isNoFirstNightKill ||
+        !room.players.some((p) => p.role === 'ALPHA_WOLF') ||
+        ns.bittenPlayerIds.length === 0
+      ) {
         this.enterNightPhase(room, ordered, index + 1);
         return;
       }
-      const dur = PHASE_FIXED_DURATIONS.ALPHA_WOLF;
-      this.setPhase(room, 'NIGHT_ALPHA_WOLF', dur);
+      const activeAlpha = this.getLivingPlayersByRole(room, 'ALPHA_WOLF').find(
+        (p) => p.hasAlphaCurse
+      );
+      const advertisedDur = PHASE_FIXED_DURATIONS.ALPHA_WOLF;
+      const actualDur = activeAlpha
+        ? advertisedDur
+        : this.getDeadRoleDelaySeconds();
+      this.setPhase(room, 'NIGHT_ALPHA_WOLF', advertisedDur);
       this.emitSystem(room, 'Sói Nguyền thức dậy cân nhắc lời nguyền bóng tối...');
       this.broadcastState(room);
-      this.schedulePhaseTransition(room, dur * 1000, () => {
+      this.schedulePhaseTransition(room, actualDur * 1000, () => {
         this.enterNightPhase(room, ordered, index + 1);
       });
-      this.scheduleBotActionsForPhase(room, 'NIGHT_ALPHA_WOLF');
+      if (activeAlpha) {
+        this.scheduleBotActionsForPhase(room, 'NIGHT_ALPHA_WOLF');
+      }
       return;
     }
 
-    if (phase === 'NIGHT_WITCH' && ns.bittenPlayerIds.length === 0) {
-      ns.bittenPlayerIds = this.computeWolfTargets(room);
+    if (phase === 'NIGHT_WITCH') {
+      this.ensureWolfTargetsComputed(room);
     }
 
     const roleHasAnyoneInGame = (role: RoleId) =>
@@ -715,13 +757,14 @@ export class GameEngine {
     onDone: () => void
   ): void {
     this.emitSystem(room, announcement);
-    const durationSec = hasActiveRole
-      ? room.settings.nightActionTimeSec || 25
+    const advertisedSec = room.settings.nightActionTimeSec || 25;
+    const actualSec = hasActiveRole
+      ? advertisedSec
       : this.getDeadRoleDelaySeconds();
 
-    this.setPhase(room, phase, durationSec);
+    this.setPhase(room, phase, advertisedSec);
     this.broadcastState(room);
-    this.schedulePhaseTransition(room, durationSec * 1000, onDone);
+    this.schedulePhaseTransition(room, actualSec * 1000, onDone);
     if (hasActiveRole) {
       this.scheduleBotActionsForPhase(room, phase);
     }
@@ -731,17 +774,14 @@ export class GameEngine {
     const ns = this.ensureNightState(room);
     const maxTargets = this.getWolfMaxTargets(room);
     const counts = new Map<string, number>();
+    const playerMap = this.buildPlayerMap(room);
 
     for (const [wolfId, targetIds] of ns.wolfVotes.entries()) {
-      const wolf = room.players.find(
-        (p) => p.id === wolfId && p.isAlive && isWolfPackMember(p)
-      );
-      if (!wolf) continue;
+      const wolf = playerMap.get(wolfId);
+      if (!wolf || !wolf.isAlive || !isWolfPackMember(wolf)) continue;
       for (const tid of targetIds.slice(0, maxTargets)) {
-        const target = room.players.find(
-          (p) => p.id === tid && p.isAlive && !isWolfPackMember(p)
-        );
-        if (!target) continue;
+        const target = playerMap.get(tid);
+        if (!target || !target.isAlive || isWolfPackMember(target)) continue;
         counts.set(tid, (counts.get(tid) ?? 0) + 1);
       }
     }
@@ -790,7 +830,7 @@ export class GameEngine {
       throw new Error('Chức năng phe Dân đã bị vô hiệu hóa do Già Làng bị hại.');
     }
     const player = room.players.find((p) => p.id === playerId);
-    if (!player || !player.isAlive || player.role !== 'BODYGUARD') {
+    if (!player || !player.isAlive || player.role !== 'BODYGUARD' || player.turnedWerewolf) {
       throw new Error('Bạn không có quyền sử dụng kỹ năng Bảo Vệ.');
     }
     const ns = this.ensureNightState(room);
@@ -823,7 +863,7 @@ export class GameEngine {
       throw new Error('Chức năng phe Dân đã bị vô hiệu hóa do Già Làng bị hại.');
     }
     const player = room.players.find((p) => p.id === playerId);
-    if (!player || !player.isAlive || player.role !== 'SILENCER') {
+    if (!player || !player.isAlive || player.role !== 'SILENCER' || player.turnedWerewolf) {
       throw new Error('Bạn không có quyền sử dụng kỹ năng Pháp Sư Câm.');
     }
     const ns = this.ensureNightState(room);
@@ -955,6 +995,9 @@ export class GameEngine {
 
     const chosenTarget = targetId ?? ns.bittenPlayerIds[0] ?? null;
     if (curse) {
+      if (room.dayNumber === 1 && room.settings.rules.noFirstNightKill) {
+        throw new Error('Luật Miễn tử Đêm 1 đang bật — Sói Nguyền không thể nguyền trong Đêm 1.');
+      }
       if (!player.hasAlphaCurse) {
         throw new Error('Sói Nguyền đã sử dụng hết quyền nguyền rủa.');
       }
@@ -965,7 +1008,9 @@ export class GameEngine {
       if (!target) {
         throw new Error('Mục tiêu nguyền rủa không hợp lệ hoặc đã chết.');
       }
-      if (chosenTarget === ns.bodyguardTargetId) {
+      const blockedBySkImmunity =
+        target.role === 'SERIAL_KILLER' && room.settings.rules.serialKillerImmuneToWolf;
+      if (chosenTarget === ns.bodyguardTargetId || blockedBySkImmunity) {
         player.hasAlphaCurse = false;
         ns.alphaSubmitted = true;
       } else {
@@ -1044,7 +1089,7 @@ export class GameEngine {
       throw new Error('Chức năng phe Dân đã bị vô hiệu hóa do Già Làng bị hại.');
     }
     const player = room.players.find((p) => p.id === playerId);
-    if (!player || !player.isAlive || player.role !== 'WITCH') {
+    if (!player || !player.isAlive || player.role !== 'WITCH' || player.turnedWerewolf) {
       throw new Error('Bạn không có quyền sử dụng kỹ năng Phù Thủy.');
     }
     const ns = this.ensureNightState(room);
@@ -1078,7 +1123,7 @@ export class GameEngine {
       throw new Error('Hiện không phải lượt của Sát Nhân Hàng Loạt.');
     }
     const player = room.players.find((p) => p.id === playerId);
-    if (!player || !player.isAlive || player.role !== 'SERIAL_KILLER') {
+    if (!player || !player.isAlive || player.role !== 'SERIAL_KILLER' || player.turnedWerewolf) {
       throw new Error('Bạn không có quyền sử dụng kỹ năng Sát Nhân.');
     }
     const ns = this.ensureNightState(room);
@@ -1112,7 +1157,7 @@ export class GameEngine {
       throw new Error('Hiện không phải lượt của Kẻ Phóng Hỏa.');
     }
     const player = room.players.find((p) => p.id === playerId);
-    if (!player || !player.isAlive || player.role !== 'ARSONIST') {
+    if (!player || !player.isAlive || player.role !== 'ARSONIST' || player.turnedWerewolf) {
       throw new Error('Bạn không có quyền sử dụng kỹ năng Kẻ Phóng Hỏa.');
     }
     const ns = this.ensureNightState(room);
@@ -1145,7 +1190,7 @@ export class GameEngine {
       throw new Error('Hiện không phải lượt của Người Thổi Sáo.');
     }
     const player = room.players.find((p) => p.id === playerId);
-    if (!player || !player.isAlive || player.role !== 'PIPER') {
+    if (!player || !player.isAlive || player.role !== 'PIPER' || player.turnedWerewolf) {
       throw new Error('Bạn không có quyền sử dụng kỹ năng Người Thổi Sáo.');
     }
     const ns = this.ensureNightState(room);
@@ -1180,7 +1225,7 @@ export class GameEngine {
       throw new Error('Chức năng phe Dân đã bị vô hiệu hóa do Già Làng bị hại.');
     }
     const player = room.players.find((p) => p.id === playerId);
-    if (!player || !player.isAlive || player.role !== 'MEDIUM') {
+    if (!player || !player.isAlive || player.role !== 'MEDIUM' || player.turnedWerewolf) {
       throw new Error('Bạn không có quyền sử dụng kỹ năng Cô Đồng.');
     }
     const ns = this.ensureNightState(room);
@@ -1218,7 +1263,7 @@ export class GameEngine {
       throw new Error('Chức năng phe Dân đã bị vô hiệu hóa do Già Làng bị hại.');
     }
     const player = room.players.find((p) => p.id === playerId);
-    if (!player || !player.isAlive || player.role !== 'SEER') {
+    if (!player || !player.isAlive || player.role !== 'SEER' || player.turnedWerewolf) {
       throw new Error('Bạn không có quyền sử dụng kỹ năng Tiên Tri.');
     }
     const ns = this.ensureNightState(room);
@@ -1259,7 +1304,7 @@ export class GameEngine {
       throw new Error('Không đủ người chơi còn sống để Thám Tử điều tra.');
     }
     const player = room.players.find((p) => p.id === playerId);
-    if (!player || !player.isAlive || player.role !== 'DETECTIVE') {
+    if (!player || !player.isAlive || player.role !== 'DETECTIVE' || player.turnedWerewolf) {
       throw new Error('Bạn không có quyền sử dụng kỹ năng Thám Tử.');
     }
     const ns = this.ensureNightState(room);
@@ -1292,7 +1337,7 @@ export class GameEngine {
       throw new Error('Chức năng phe Dân đã bị vô hiệu hóa do Già Làng bị hại.');
     }
     const player = room.players.find((p) => p.id === playerId && p.isAlive);
-    if (!player || player.role !== 'MAYOR') {
+    if (!player || player.role !== 'MAYOR' || player.turnedWerewolf) {
       throw new Error('Chỉ Thị Trưởng còn sống mới có thể công khai thân phận.');
     }
     if (room.revealedMayorId !== null) {
@@ -1311,13 +1356,11 @@ export class GameEngine {
   resolveNight(room: RoomStateInternal): void {
     this.clearRoomTimers(room);
     const ns = this.ensureNightState(room);
+    const playerMap = this.buildPlayerMap(room);
     const isNoFirstNightKill =
       room.dayNumber === 1 && room.settings.rules.noFirstNightKill;
 
-    const bittenIds =
-      ns.bittenPlayerIds.length > 0
-        ? ns.bittenPlayerIds
-        : this.computeWolfTargets(room);
+    const bittenIds = this.ensureWolfTargetsComputed(room);
 
     const initialDeaths: DeathEvent[] = [];
 
@@ -1328,8 +1371,8 @@ export class GameEngine {
       ) {
         continue;
       }
-      const victim = room.players.find((p) => p.id === bittenId && p.isAlive);
-      if (!victim) continue;
+      const victim = playerMap.get(bittenId);
+      if (!victim || !victim.isAlive) continue;
 
       if (
         victim.role === 'SERIAL_KILLER' &&
@@ -1338,15 +1381,15 @@ export class GameEngine {
         continue;
       }
 
+      if (isNoFirstNightKill) {
+        continue;
+      }
+
       if (victim.role === 'CURSED' && !victim.turnedWerewolf) {
         victim.turnedWerewolf = true;
         victim.privateNotices.push(
           'Bạn đã bị Ma Sói cắn nhưng không chết — bạn đã thức tỉnh và gia nhập phe Ma Sói từ đêm tới!'
         );
-        continue;
-      }
-
-      if (isNoFirstNightKill) {
         continue;
       }
 
@@ -1364,10 +1407,8 @@ export class GameEngine {
       !isNoFirstNightKill &&
       ns.whiteWolfTargetId !== ns.bodyguardTargetId
     ) {
-      const whiteWolfVictim = room.players.find(
-        (p) => p.id === ns.whiteWolfTargetId && p.isAlive
-      );
-      if (whiteWolfVictim) {
+      const whiteWolfVictim = playerMap.get(ns.whiteWolfTargetId);
+      if (whiteWolfVictim && whiteWolfVictim.isAlive) {
         const skBlocked =
           whiteWolfVictim.role === 'SERIAL_KILLER' &&
           room.settings.rules.serialKillerImmuneToWolf;
@@ -1408,8 +1449,8 @@ export class GameEngine {
       const arsonist = room.players.find((p) => p.role === 'ARSONIST');
       const burnedIds = new Set<string>();
       for (const dousedId of room.dousedPlayerIds) {
-        const victim = room.players.find((p) => p.id === dousedId && p.isAlive);
-        if (victim) {
+        const victim = playerMap.get(dousedId);
+        if (victim && victim.isAlive) {
           burnedIds.add(victim.id);
           initialDeaths.push({
             playerId: victim.id,
@@ -1423,22 +1464,19 @@ export class GameEngine {
       );
     }
 
-    // Deliver Alpha Wolf turned notices
-    for (const turnedId of ns.pendingTurnedNoticeIds) {
-      const p = room.players.find((pl) => pl.id === turnedId);
-      if (p) {
-        p.privateNotices.push(
-          'Bạn đã bị Sói Nguyền biến thành Ma Sói! Từ đêm sau bạn sẽ hành động cùng bầy Sói.'
-        );
+    // Apply deferred Alpha Wolf turn at night resolution & deliver notices
+    if (ns.alphaCurseUsedTonight && ns.alphaCurseTargetId && !isNoFirstNightKill) {
+      const turnedTarget = playerMap.get(ns.alphaCurseTargetId);
+      if (turnedTarget && turnedTarget.isAlive) {
+        turnedTarget.turnedWerewolf = true;
       }
     }
 
-    // Run onDayStart hooks (e.g., Silencer)
-    for (const p of room.players) {
-      if (p.isAlive && p.role) {
-        ROLE_REGISTRY[p.role].onDayStart?.(
-          { room, nightState: ns, rules: room.settings.rules },
-          p
+    for (const turnedId of ns.pendingTurnedNoticeIds) {
+      const p = playerMap.get(turnedId);
+      if (p) {
+        p.privateNotices.push(
+          'Bạn đã bị Sói Nguyền biến thành Ma Sói! Từ đêm sau bạn sẽ hành động cùng bầy Sói.'
         );
       }
     }
@@ -1463,13 +1501,15 @@ export class GameEngine {
     const result = queue.drain(room);
     accumulated.push(...result.processedDeaths);
 
+    const playerMap = this.buildPlayerMap(room);
+
     if (result.status === 'PAUSED_FOR_HUNTER' && result.hunterId) {
       room.pendingHunter = {
         hunterId: result.hunterId,
         resumeFlow,
         accumulatedDeaths: accumulated,
       };
-      const hunter = room.players.find((p) => p.id === result.hunterId);
+      const hunter = playerMap.get(result.hunterId);
       const dur = PHASE_FIXED_DURATIONS.HUNTER_SHOT;
       this.setPhase(room, 'HUNTER_SHOT', dur);
       this.emitSystem(
@@ -1488,9 +1528,26 @@ export class GameEngine {
     room.pendingHunter = null;
 
     if (resumeFlow === 'MORNING') {
+      // Run onDayStart hooks (e.g., Silencer) AFTER all night/hunter deaths so dead players are never silenced
+      const ns = room.nightState;
+      for (const p of room.players) {
+        if (p.isAlive && p.role && !p.turnedWerewolf) {
+          ROLE_REGISTRY[p.role].onDayStart?.(
+            { room, nightState: ns, rules: room.settings.rules },
+            p
+          );
+        }
+      }
+      if (room.silencedPlayerId) {
+        const silenced = playerMap.get(room.silencedPlayerId);
+        if (!silenced || !silenced.isAlive) {
+          room.silencedPlayerId = null;
+        }
+      }
+
       const killedIds = accumulated.map((e) => e.playerId);
       const killedNames = killedIds
-        .map((id) => room.players.find((p) => p.id === id)?.name)
+        .map((id) => playerMap.get(id)?.name)
         .filter((n): n is string => Boolean(n));
 
       let message =
@@ -1506,7 +1563,6 @@ export class GameEngine {
           const revealed = innocentPool[randomInt(0, innocentPool.length)];
           const moonNote = `Trăng Tròn Chiếu Rọi: Ánh trăng xác nhận ${revealed.name} KHÔNG thuộc phe Ma Sói!`;
           message += ` ${moonNote}`;
-          this.emitSystem(room, moonNote);
         }
       }
 
@@ -1535,7 +1591,7 @@ export class GameEngine {
     const extraDeaths = accumulated.filter((e) => e.cause !== 'DAY_LYNCH');
     if (extraDeaths.length > 0 && room.voteResult) {
       const extraNames = extraDeaths
-        .map((e) => room.players.find((p) => p.id === e.playerId)?.name)
+        .map((e) => playerMap.get(e.playerId)?.name)
         .filter((n): n is string => Boolean(n));
       if (extraNames.length > 0) {
         room.voteResult.message += ` Kéo theo: ${extraNames.join(', ')} cũng đã ra đi!`;
@@ -1566,17 +1622,22 @@ export class GameEngine {
       throw new Error('Chỉ Thợ Săn vừa bị hạ mới có thể bắn.');
     }
 
+    let target: PlayerState | null = null;
+    if (targetId) {
+      target =
+        room.players.find(
+          (p) => p.id === targetId && p.isAlive && p.id !== playerId
+        ) ?? null;
+      if (!target) {
+        throw new Error('Mục tiêu bắn của Thợ Săn không hợp lệ.');
+      }
+    }
+
     const resumeFlow = room.pendingHunter.resumeFlow;
     this.clearRoomTimers(room);
 
     const newEvents: DeathEvent[] = [];
-    if (targetId) {
-      const target = room.players.find(
-        (p) => p.id === targetId && p.isAlive && p.id !== playerId
-      );
-      if (!target) {
-        throw new Error('Mục tiêu bắn của Thợ Săn không hợp lệ.');
-      }
+    if (target) {
       const effect: HunterShotEffect = {
         hunterId: playerId,
         targetId: target.id,
@@ -1632,7 +1693,15 @@ export class GameEngine {
         ? Math.max(20, Math.floor(baseDur / 2))
         : baseDur;
 
-    this.setPhase(room, 'DAY_DISCUSSION', dur);
+    const livingHumans = this.getLivingHumanPlayers(room);
+    const autoSkipMs = this.fastTestMode ? 50 : 2000;
+    if (livingHumans.length === 0) {
+      this.setPhase(room, 'DAY_DISCUSSION', Math.ceil(autoSkipMs / 1000));
+      room.phaseEndsAt = Date.now() + autoSkipMs;
+    } else {
+      this.setPhase(room, 'DAY_DISCUSSION', dur);
+    }
+
     this.emitSystem(
       room,
       `Ngày thứ ${room.dayNumber} bắt đầu! Hãy thảo luận để tìm ra Ma Sói.`
@@ -1669,17 +1738,42 @@ export class GameEngine {
 
     this.broadcastState(room);
 
-    this.schedulePhaseTransition(room, dur * 1000, () => {
-      if (room.activeEvent?.id === 'PEACE_DAY') {
+    if (livingHumans.length === 0) {
+      this.schedulePhaseTransition(room, autoSkipMs, () => {
         this.emitSystem(
           room,
-          'Ngày Hòa Bình: Hôm nay làng không tổ chức bỏ phiếu treo cổ!'
+          room.activeEvent?.id === 'PEACE_DAY'
+            ? 'Không còn người chơi thật nào còn sống — tự động kết thúc ngày hòa bình.'
+            : 'Không còn người chơi thật nào còn sống — tự động chuyển sang giai đoạn bỏ phiếu.'
         );
-        this.afterVoteResult(room);
-      } else {
-        this.startDayVoting(room);
-      }
-    });
+        this.advanceFromDayDiscussion(room);
+      });
+    } else {
+      this.schedulePhaseTransition(room, dur * 1000, () => {
+        this.advanceFromDayDiscussion(room);
+      });
+    }
+  }
+
+  private getLivingHumanPlayers(room: RoomStateInternal): PlayerState[] {
+    return room.players.filter((p) => p.isAlive && !p.isBot && p.isConnected);
+  }
+
+  private getRequiredSkipDiscussionVotes(livingHumanCount: number): number {
+    return livingHumanCount <= 0 ? 0 : Math.ceil((livingHumanCount * 2) / 3);
+  }
+
+  private advanceFromDayDiscussion(room: RoomStateInternal): void {
+    if (room.phase !== 'DAY_DISCUSSION') return;
+    if (room.activeEvent?.id === 'PEACE_DAY') {
+      this.emitSystem(
+        room,
+        'Ngày Hòa Bình: Hôm nay làng không tổ chức bỏ phiếu treo cổ!'
+      );
+      this.afterVoteResult(room);
+    } else {
+      this.startDayVoting(room);
+    }
   }
 
   skipDiscussion(room: RoomStateInternal, playerId: string): { ok: true } {
@@ -1691,9 +1785,13 @@ export class GameEngine {
         'Không thể bỏ qua thảo luận khi sự kiện Bình Minh Gấp Rút đang diễn ra.'
       );
     }
-    const player = room.players.find((p) => p.id === playerId && p.isAlive);
+    const player = room.players.find(
+      (p) => p.id === playerId && p.isAlive && !p.isBot && p.isConnected
+    );
     if (!player) {
-      throw new Error('Chỉ người chơi còn sống mới có thể bỏ qua thảo luận.');
+      throw new Error(
+        'Chỉ người chơi thật còn sống mới có thể bỏ qua thảo luận.'
+      );
     }
     if (room.skipDiscussionVotes.has(playerId)) {
       room.skipDiscussionVotes.delete(playerId);
@@ -1701,20 +1799,69 @@ export class GameEngine {
       room.skipDiscussionVotes.add(playerId);
     }
 
-    const livingCount = this.getLivingPlayers(room).length;
-    this.broadcastState(room);
-    if (room.skipDiscussionVotes.size > livingCount / 2) {
-      if (room.activeEvent?.id === 'PEACE_DAY') {
-        this.emitSystem(
-          room,
-          'Ngày Hòa Bình: Hôm nay làng không tổ chức bỏ phiếu treo cổ!'
-        );
-        this.afterVoteResult(room);
-      } else {
-        this.startDayVoting(room);
+    const livingHumans = this.getLivingHumanPlayers(room);
+    const livingHumanIds = new Set(livingHumans.map((p) => p.id));
+    for (const id of Array.from(room.skipDiscussionVotes)) {
+      if (!livingHumanIds.has(id)) {
+        room.skipDiscussionVotes.delete(id);
       }
     }
+
+    const requiredVotes = this.getRequiredSkipDiscussionVotes(
+      livingHumans.length
+    );
+    this.broadcastState(room);
+    if (
+      livingHumans.length > 0 &&
+      room.skipDiscussionVotes.size >= requiredVotes
+    ) {
+      this.advanceFromDayDiscussion(room);
+    }
     return { ok: true };
+  }
+
+  onPlayerDisconnected(room: RoomStateInternal, playerId: string): void {
+    room.skipDiscussionVotes.delete(playerId);
+
+    if (room.phase !== 'DAY_DISCUSSION') {
+      return;
+    }
+
+    const livingHumans = this.getLivingHumanPlayers(room);
+    const livingHumanIds = new Set(livingHumans.map((p) => p.id));
+    for (const id of Array.from(room.skipDiscussionVotes)) {
+      if (!livingHumanIds.has(id)) {
+        room.skipDiscussionVotes.delete(id);
+      }
+    }
+
+    if (livingHumans.length === 0) {
+      const autoSkipMs = this.fastTestMode ? 50 : 2000;
+      this.scheduleEarlyAdvance(room, autoSkipMs, () => {
+        this.emitSystem(
+          room,
+          room.activeEvent?.id === 'PEACE_DAY'
+            ? 'Không còn người chơi thật nào còn sống — tự động kết thúc ngày hòa bình.'
+            : 'Không còn người chơi thật nào còn sống — tự động chuyển sang giai đoạn bỏ phiếu.'
+        );
+        this.advanceFromDayDiscussion(room);
+      });
+      this.broadcastState(room);
+      return;
+    }
+
+    if (room.activeEvent?.id !== 'SILENT_DAWN') {
+      const requiredVotes = this.getRequiredSkipDiscussionVotes(
+        livingHumans.length
+      );
+      if (room.skipDiscussionVotes.size >= requiredVotes) {
+        this.broadcastState(room);
+        this.advanceFromDayDiscussion(room);
+        return;
+      }
+    }
+
+    this.broadcastState(room);
   }
 
   startDayVoting(room: RoomStateInternal): void {
@@ -1748,6 +1895,9 @@ export class GameEngine {
       throw new Error('Chỉ người chơi còn sống mới có thể bỏ phiếu.');
     }
     if (targetId !== 'SKIP') {
+      if (targetId === playerId) {
+        throw new Error('Bạn không thể tự bỏ phiếu treo cổ chính mình.');
+      }
       const target = room.players.find((p) => p.id === targetId && p.isAlive);
       if (!target) {
         throw new Error('Người chơi được bỏ phiếu không hợp lệ hoặc đã chết.');
@@ -1773,18 +1923,19 @@ export class GameEngine {
   resolveVoting(room: RoomStateInternal): void {
     this.clearRoomTimers(room);
 
+    const playerMap = this.buildPlayerMap(room);
     const tally: Record<string, number> = {};
     let skipVotes = 0;
 
     for (const [voterId, targetId] of room.dayVotes.entries()) {
-      const voter = room.players.find((p) => p.id === voterId && p.isAlive);
-      if (!voter) continue;
+      const voter = playerMap.get(voterId);
+      if (!voter || !voter.isAlive) continue;
       const weight = getPlayerVoteWeight(room, voter);
       if (targetId === 'SKIP') {
         skipVotes += weight;
       } else {
-        const target = room.players.find((p) => p.id === targetId && p.isAlive);
-        if (target) {
+        const target = playerMap.get(targetId);
+        if (target && target.isAlive) {
           tally[targetId] = (tally[targetId] ?? 0) + weight;
         }
       }
@@ -1822,16 +1973,14 @@ export class GameEngine {
     }
 
     if (chosenVictimId) {
-      const victim = room.players.find(
-        (p) => p.id === chosenVictimId && p.isAlive
-      );
-      if (victim) {
+      const victim = playerMap.get(chosenVictimId);
+      if (victim && victim.isAlive) {
         const roleName = victim.role ? ROLE_REGISTRY[victim.role].name : '';
         const tiePrefix = wasRandomTie ? 'Hòa phiếu — chọn ngẫu nhiên: ' : '';
         room.voteResult = {
           lynchedId: victim.id,
           lynchedName: victim.name,
-          lynchedRole: victim.role,
+          lynchedRole: room.settings.revealRoleOnDeath ? victim.role : null,
           isTie: false,
           tally,
           skipVotes,
@@ -1895,6 +2044,18 @@ export class GameEngine {
     this.clearRoomTimers(room);
     this.deathQueues.delete(room.roomCode);
 
+    const removedIds = new Set<string>();
+    room.players = room.players.filter((p) => {
+      if (!p.isBot && !p.isConnected) {
+        removedIds.add(p.id);
+        return false;
+      }
+      return true;
+    });
+    for (const id of removedIds) {
+      room.voicePeerIds.delete(id);
+    }
+
     room.phase = 'LOBBY';
     room.phaseEndsAt = null;
     room.phaseDurationSec = 0;
@@ -1919,7 +2080,8 @@ export class GameEngine {
     room.dayVotes = new Map();
     room.skipDiscussionVotes = new Set();
 
-    for (const p of room.players) {
+    room.players.forEach((p, idx) => {
+      p.seatIndex = idx;
       p.isAlive = true;
       p.role = null;
       p.turnedWerewolf = false;
@@ -1939,6 +2101,10 @@ export class GameEngine {
       } else {
         delete p.appearance.characterForm;
       }
+    });
+
+    if (removedIds.size > 0) {
+      this.roomManager?.rebalanceIfAuto(room);
     }
 
     this.emitSystem(room, 'Phòng đã trở lại sảnh chờ. Sẵn sàng cho ván mới!');
@@ -1946,8 +2112,13 @@ export class GameEngine {
     return { ok: true };
   }
 
-  getPrivateState(room: RoomStateInternal, playerId: string): PrivatePlayerState {
-    const player = room.players.find((p) => p.id === playerId);
+  getPrivateState(
+    room: RoomStateInternal,
+    playerId: string,
+    existingPlayerMap?: Map<string, PlayerState>
+  ): PrivatePlayerState {
+    const playerMap = existingPlayerMap ?? this.buildPlayerMap(room);
+    const player = playerMap.get(playerId);
     if (!player) {
       throw new Error('Không tìm thấy người chơi.');
     }
@@ -1963,17 +2134,17 @@ export class GameEngine {
     let loverName: string | null = null;
     if (room.lovers && (room.lovers[0] === playerId || room.lovers[1] === playerId)) {
       loverId = room.lovers[0] === playerId ? room.lovers[1] : room.lovers[0];
-      loverName = room.players.find((p) => p.id === loverId)?.name ?? null;
+      loverName = playerMap.get(loverId)?.name ?? null;
     }
 
     const isCharmed = room.charmedPlayerIds.includes(playerId);
-    const canSeeCharmedPeers = isCharmed || player.role === 'PIPER';
+    const canSeeCharmedPeers = isCharmed || (player.role === 'PIPER' && !player.turnedWerewolf);
     const charmedPeerIds = canSeeCharmedPeers
       ? room.charmedPlayerIds.filter((id) => id !== playerId)
       : [];
     const charmedPeerNames = canSeeCharmedPeers
       ? charmedPeerIds
-          .map((id) => room.players.find((p) => p.id === id)?.name)
+          .map((id) => playerMap.get(id)?.name)
           .filter((n): n is string => Boolean(n))
       : [];
 
@@ -2041,6 +2212,7 @@ export class GameEngine {
     if (
       room.phase === 'NIGHT_BODYGUARD' &&
       player.role === 'BODYGUARD' &&
+      !player.turnedWerewolf &&
       !villagerDisabled
     ) {
       const disabled: string[] = [];
@@ -2058,6 +2230,7 @@ export class GameEngine {
     if (
       room.phase === 'NIGHT_SILENCER' &&
       player.role === 'SILENCER' &&
+      !player.turnedWerewolf &&
       !villagerDisabled
     ) {
       return {
@@ -2115,6 +2288,7 @@ export class GameEngine {
     if (
       room.phase === 'NIGHT_WITCH' &&
       player.role === 'WITCH' &&
+      !player.turnedWerewolf &&
       !villagerDisabled
     ) {
       const noFirstNightKillActive =
@@ -2135,7 +2309,11 @@ export class GameEngine {
       };
     }
 
-    if (room.phase === 'NIGHT_SERIAL_KILLER' && player.role === 'SERIAL_KILLER') {
+    if (
+      room.phase === 'NIGHT_SERIAL_KILLER' &&
+      player.role === 'SERIAL_KILLER' &&
+      !player.turnedWerewolf
+    ) {
       return {
         active: true,
         role: 'SERIAL_KILLER',
@@ -2145,7 +2323,11 @@ export class GameEngine {
       };
     }
 
-    if (room.phase === 'NIGHT_ARSONIST' && player.role === 'ARSONIST') {
+    if (
+      room.phase === 'NIGHT_ARSONIST' &&
+      player.role === 'ARSONIST' &&
+      !player.turnedWerewolf
+    ) {
       return {
         active: true,
         role: 'ARSONIST',
@@ -2156,7 +2338,11 @@ export class GameEngine {
       };
     }
 
-    if (room.phase === 'NIGHT_PIPER' && player.role === 'PIPER') {
+    if (
+      room.phase === 'NIGHT_PIPER' &&
+      player.role === 'PIPER' &&
+      !player.turnedWerewolf
+    ) {
       const uncharmed = this.getLivingPlayers(room).filter(
         (p) => p.id !== player.id && !room.charmedPlayerIds.includes(p.id)
       );
@@ -2176,6 +2362,7 @@ export class GameEngine {
     if (
       room.phase === 'NIGHT_MEDIUM' &&
       player.role === 'MEDIUM' &&
+      !player.turnedWerewolf &&
       !villagerDisabled &&
       room.players.some((p) => !p.isAlive)
     ) {
@@ -2191,6 +2378,7 @@ export class GameEngine {
     if (
       room.phase === 'NIGHT_SEER' &&
       player.role === 'SEER' &&
+      !player.turnedWerewolf &&
       !villagerDisabled &&
       !isFoggyNight
     ) {
@@ -2206,6 +2394,7 @@ export class GameEngine {
     if (
       room.phase === 'NIGHT_DETECTIVE' &&
       player.role === 'DETECTIVE' &&
+      !player.turnedWerewolf &&
       !villagerDisabled &&
       !isFoggyNight &&
       this.getLivingPlayers(room).length >= 3
@@ -2242,12 +2431,14 @@ export class GameEngine {
       } else if (
         phase === 'NIGHT_BODYGUARD' &&
         bot.role === 'BODYGUARD' &&
+        !bot.turnedWerewolf &&
         !villagerDisabled
       ) {
         shouldAct = true;
       } else if (
         phase === 'NIGHT_SILENCER' &&
         bot.role === 'SILENCER' &&
+        !bot.turnedWerewolf &&
         !villagerDisabled
       ) {
         shouldAct = true;
@@ -2264,17 +2455,27 @@ export class GameEngine {
       } else if (
         phase === 'NIGHT_WITCH' &&
         bot.role === 'WITCH' &&
+        !bot.turnedWerewolf &&
         !villagerDisabled
       ) {
         shouldAct = true;
       } else if (
         phase === 'NIGHT_SERIAL_KILLER' &&
-        bot.role === 'SERIAL_KILLER'
+        bot.role === 'SERIAL_KILLER' &&
+        !bot.turnedWerewolf
       ) {
         shouldAct = true;
-      } else if (phase === 'NIGHT_ARSONIST' && bot.role === 'ARSONIST') {
+      } else if (
+        phase === 'NIGHT_ARSONIST' &&
+        bot.role === 'ARSONIST' &&
+        !bot.turnedWerewolf
+      ) {
         shouldAct = true;
-      } else if (phase === 'NIGHT_PIPER' && bot.role === 'PIPER') {
+      } else if (
+        phase === 'NIGHT_PIPER' &&
+        bot.role === 'PIPER' &&
+        !bot.turnedWerewolf
+      ) {
         const uncharmed = this.getLivingPlayers(room).filter(
           (p) => p.id !== bot.id && !room.charmedPlayerIds.includes(p.id)
         );
@@ -2282,6 +2483,7 @@ export class GameEngine {
       } else if (
         phase === 'NIGHT_MEDIUM' &&
         bot.role === 'MEDIUM' &&
+        !bot.turnedWerewolf &&
         !villagerDisabled &&
         room.players.some((p) => !p.isAlive)
       ) {
@@ -2289,6 +2491,7 @@ export class GameEngine {
       } else if (
         phase === 'NIGHT_SEER' &&
         bot.role === 'SEER' &&
+        !bot.turnedWerewolf &&
         !villagerDisabled &&
         !isFoggy
       ) {
@@ -2296,6 +2499,7 @@ export class GameEngine {
       } else if (
         phase === 'NIGHT_DETECTIVE' &&
         bot.role === 'DETECTIVE' &&
+        !bot.turnedWerewolf &&
         !villagerDisabled &&
         !isFoggy &&
         this.getLivingPlayers(room).length >= 3
@@ -2309,6 +2513,10 @@ export class GameEngine {
 
       const delayMs = this.fastTestMode ? 40 : randomInt(900, 2200);
       const timerId = setTimeout(() => {
+        const timerIdx = room.botTimers.indexOf(timerId);
+        if (timerIdx !== -1) {
+          room.botTimers.splice(timerIdx, 1);
+        }
         if (room.phase !== phase || room.dayNumber !== expectedDay) return;
         try {
           this.executeBotAction(room, bot, phase);
@@ -2541,6 +2749,7 @@ export class GameEngine {
     if (phase === 'DAY_VOTING') {
       if (
         bot.role === 'MAYOR' &&
+        !bot.turnedWerewolf &&
         room.revealedMayorId === null &&
         !areVillagerPowersDisabled(room) &&
         room.dayNumber >= 2 &&

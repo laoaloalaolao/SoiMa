@@ -47,7 +47,7 @@ import {
   createEmptyRoleCounts,
   isDualFormSkin,
 } from './constants.js';
-import { areVillagerPowersDisabled, getPlayerVoteWeight } from './roles.js';
+import { ROLE_REGISTRY, areVillagerPowersDisabled, getPlayerVoteWeight } from './roles.js';
 import {
   balanceRoles,
   evaluateSetup,
@@ -57,6 +57,32 @@ import {
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_CODE_LENGTH = 5;
+const MAX_ROOMS = 500;
+const STALE_ROOM_GC_INTERVAL_MS = 5 * 60 * 1000;
+const STALE_ROOM_IDLE_TTL_MS = 2 * 60 * 60 * 1000;
+
+const ALLOWED_APPEARANCE_KEYS: ReadonlyArray<keyof PlayerAppearance> = [
+  'shirtColor',
+  'hatStyle',
+  'hatColor',
+  'characterModel',
+  'wolfStyle',
+  'skinColor',
+  'accessory',
+  'characterSkin',
+  'characterForm',
+  'auraPose',
+  'auraEmote',
+];
+
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(bufA, bufB);
+}
 
 export interface CreateRoomParams {
   socketId: string;
@@ -91,6 +117,58 @@ export interface RemovePlayerResult {
 export class RoomManager {
   public rooms = new Map<string, RoomStateInternal>();
   public socketToRoom = new Map<string, string>();
+  private gcTimer: ReturnType<typeof setInterval> | null = null;
+
+  constructor() {
+    this.gcTimer = setInterval(() => {
+      this.sweepStaleRooms();
+    }, STALE_ROOM_GC_INTERVAL_MS);
+    this.gcTimer.unref?.();
+  }
+
+  public dispose(): void {
+    if (this.gcTimer) {
+      clearInterval(this.gcTimer);
+      this.gcTimer = null;
+    }
+  }
+
+  public touchRoom(room: RoomStateInternal): void {
+    room.lastActivityAt = Date.now();
+  }
+
+  public sweepStaleRooms(
+    now = Date.now(),
+    idleTtlMs = STALE_ROOM_IDLE_TTL_MS,
+  ): string[] {
+    const deleted: string[] = [];
+    for (const [code, room] of this.rooms.entries()) {
+      if (room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER') {
+        continue;
+      }
+      const lastActive = room.lastActivityAt ?? room.createdAt;
+      if (now - lastActive < idleTtlMs) {
+        continue;
+      }
+      if (room.timer) {
+        clearTimeout(room.timer);
+        room.timer = null;
+      }
+      for (const t of room.botTimers) {
+        clearTimeout(t);
+      }
+      room.botTimers = [];
+      room.voicePeerIds.clear();
+      for (const p of room.players) {
+        if (p.socketId) {
+          this.socketToRoom.delete(p.socketId);
+        }
+      }
+      this.rooms.delete(code);
+      deleted.push(code);
+    }
+    return deleted;
+  }
 
   public generateRoomCode(): string {
     let code = '';
@@ -221,10 +299,15 @@ export class RoomManager {
     isPublic = false,
     roomName,
   }: CreateRoomParams): { room: RoomStateInternal; player: PlayerState } {
+    if (this.rooms.size >= MAX_ROOMS && !this.socketToRoom.has(socketId)) {
+      throw new Error('Máy chủ đã đạt giới hạn số lượng phòng tối đa.');
+    }
+
     if (this.socketToRoom.has(socketId)) {
       this.removePlayer(socketId);
     }
 
+    const now = Date.now();
     const roomCode = this.generateRoomCode();
     const sanitizedPlayerName = this.sanitizePlayerName(playerName, 'Chủ phòng');
     const player = this.createPlayerState({
@@ -240,7 +323,8 @@ export class RoomManager {
       roomCode,
       roomName: this.sanitizeRoomName(roomName, sanitizedPlayerName),
       isPublic: isPublic === true,
-      createdAt: Date.now(),
+      createdAt: now,
+      lastActivityAt: now,
       hostId: player.id,
       phase: 'LOBBY',
       dayNumber: 0,
@@ -281,12 +365,7 @@ export class RoomManager {
     return { room, player };
   }
 
-  public joinRoom({
-    roomCode,
-    socketId,
-    playerName,
-    appearance,
-  }: JoinRoomParams): { room: RoomStateInternal; player: PlayerState } {
+  public assertCanJoinRoom(roomCode: string, socketId: string): RoomStateInternal {
     const normalizedCode = roomCode.trim().toUpperCase();
     const room = this.rooms.get(normalizedCode);
 
@@ -299,12 +378,25 @@ export class RoomManager {
     }
 
     const existingInRoom = room.players.find((p) => p.socketId === socketId);
-    if (existingInRoom) {
-      return { room, player: existingInRoom };
+    if (!existingInRoom && room.players.length >= MAX_PLAYERS) {
+      throw new Error(`Phòng đã đầy (tối đa ${MAX_PLAYERS} người chơi).`);
     }
 
-    if (room.players.length >= MAX_PLAYERS) {
-      throw new Error(`Phòng đã đầy (tối đa ${MAX_PLAYERS} người chơi).`);
+    return room;
+  }
+
+  public joinRoom({
+    roomCode,
+    socketId,
+    playerName,
+    appearance,
+  }: JoinRoomParams): { room: RoomStateInternal; player: PlayerState } {
+    const room = this.assertCanJoinRoom(roomCode, socketId);
+
+    const existingInRoom = room.players.find((p) => p.socketId === socketId);
+    if (existingInRoom) {
+      this.touchRoom(room);
+      return { room, player: existingInRoom };
     }
 
     if (this.socketToRoom.has(socketId)) {
@@ -327,6 +419,7 @@ export class RoomManager {
     this.socketToRoom.set(socketId, room.roomCode);
 
     this.rebalanceIfAuto(room);
+    this.touchRoom(room);
 
     return { room, player };
   }
@@ -340,6 +433,7 @@ export class RoomManager {
     room: RoomStateInternal;
     player: PlayerState;
     prevRoomResult: RemovePlayerResult | null;
+    prevSocketId: string | null;
   } {
     const normalizedCode = roomCode.trim().toUpperCase();
     const room = this.rooms.get(normalizedCode);
@@ -349,7 +443,11 @@ export class RoomManager {
     }
 
     const player = room.players.find((p) => p.id === playerId && !p.isBot);
-    if (!player || !sessionToken || player.sessionToken !== sessionToken) {
+    if (
+      !player ||
+      !sessionToken ||
+      !timingSafeStringEqual(player.sessionToken, sessionToken)
+    ) {
       throw new Error('Phiên kết nối lại không hợp lệ.');
     }
 
@@ -359,15 +457,18 @@ export class RoomManager {
       prevRoomResult = this.removePlayer(socketId);
     }
 
-    if (player.socketId && player.socketId !== socketId) {
-      this.socketToRoom.delete(player.socketId);
+    const prevSocketId =
+      player.socketId && player.socketId !== socketId ? player.socketId : null;
+    if (prevSocketId) {
+      this.socketToRoom.delete(prevSocketId);
     }
 
     player.socketId = socketId;
     player.isConnected = true;
     this.socketToRoom.set(socketId, room.roomCode);
+    this.touchRoom(room);
 
-    return { room, player, prevRoomResult };
+    return { room, player, prevRoomResult, prevSocketId };
   }
 
   public removePlayer(socketId: string): RemovePlayerResult {
@@ -452,9 +553,13 @@ export class RoomManager {
     const prevSkin = player.appearance.characterSkin ?? 'none';
     const merged: Partial<PlayerAppearance> = { ...player.appearance };
     if (appearance && typeof appearance === 'object') {
-      for (const [key, value] of Object.entries(appearance)) {
-        if (value !== undefined) {
-          (merged as Record<string, unknown>)[key] = value;
+      const source = appearance as Record<string, unknown>;
+      for (const key of ALLOWED_APPEARANCE_KEYS) {
+        if (
+          Object.prototype.hasOwnProperty.call(source, key) &&
+          source[key] !== undefined
+        ) {
+          (merged as Record<string, unknown>)[key] = source[key];
         }
       }
     }
@@ -464,7 +569,7 @@ export class RoomManager {
     const hasExplicitCharacterForm =
       appearance !== null &&
       typeof appearance === 'object' &&
-      'characterForm' in appearance &&
+      Object.prototype.hasOwnProperty.call(appearance, 'characterForm') &&
       appearance.characterForm !== undefined;
 
     if (nextSkinCandidate !== prevSkin && !hasExplicitCharacterForm) {
@@ -472,6 +577,7 @@ export class RoomManager {
     }
 
     player.appearance = this.sanitizeAppearance(merged);
+    this.touchRoom(room);
 
     return room;
   }
@@ -549,6 +655,7 @@ export class RoomManager {
     }
 
     player.appearance = nextAppearance;
+    this.touchRoom(room);
 
     return room;
   }
@@ -588,8 +695,11 @@ export class RoomManager {
         const rawValue = partialSettings.roleCounts[roleId];
         if (rawValue !== undefined) {
           const parsed = Math.floor(Number(rawValue));
+          const maxAllowed = Math.min(ROLE_REGISTRY[roleId].maxCount, MAX_PLAYERS);
           nextRoleCounts[roleId] =
-            Number.isFinite(parsed) && parsed >= 0 ? Math.min(parsed, MAX_PLAYERS) : 0;
+            Number.isFinite(parsed) && parsed >= 0
+              ? Math.min(parsed, maxAllowed)
+              : 0;
         }
       }
 
@@ -680,6 +790,7 @@ export class RoomManager {
       this.rebalanceIfAuto(room);
     }
 
+    this.touchRoom(room);
     return room;
   }
 
@@ -902,12 +1013,12 @@ export class RoomManager {
     const evaluationCount =
       room.players.length >= MIN_PLAYERS ? room.players.length : MIN_PLAYERS;
     const setupSummary = evaluateSetup(room.settings.roleCounts, evaluationCount);
+    const isActiveGame = room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER';
 
     const shouldMaskRoleList = Boolean(
       room.settings.rules.hideExactRoleList &&
-        viewerPlayerId &&
-        viewerPlayerId !== room.hostId &&
-        room.phase !== 'GAME_OVER',
+        room.phase !== 'GAME_OVER' &&
+        (isActiveGame || (viewerPlayerId && viewerPlayerId !== room.hostId)),
     );
 
     const publicSettings: RoomSettings = {
@@ -921,15 +1032,31 @@ export class RoomManager {
       rules: { ...room.settings.rules },
     };
 
+    const publicSetupSummary = shouldMaskRoleList
+      ? {
+          ...setupSummary,
+          totalWeight: 0,
+          balanceStatus: 'BALANCED' as const,
+          factionCounts: { VILLAGER: 0, WEREWOLF: 0, NEUTRAL: 0 },
+          warnings: [],
+        }
+      : setupSummary;
+
+    const playersById = new Map<string, PlayerState>();
+    for (const p of room.players) {
+      playersById.set(p.id, p);
+    }
+
     const showVotes = room.phase === 'DAY_VOTING' || room.phase === 'VOTE_RESULT';
-    const isAnonymousLiveVoting =
-      room.settings.rules.anonymousVoting && room.phase === 'DAY_VOTING';
+    const isAnonymousVoting = room.settings.rules.anonymousVoting;
+    const isAnonymousLiveVoting = isAnonymousVoting && room.phase === 'DAY_VOTING';
     const voteCounts = new Map<string, number>();
     if (showVotes && !isAnonymousLiveVoting && room.dayVotes instanceof Map) {
       for (const [voterId, targetId] of room.dayVotes.entries()) {
         if (targetId && targetId !== 'SKIP') {
-          const voter = room.players.find((pl) => pl.id === voterId && pl.isAlive);
-          const weight = voter ? getPlayerVoteWeight(room, voter) : 1;
+          const voter = playersById.get(voterId);
+          const weight =
+            voter && voter.isAlive ? getPlayerVoteWeight(room, voter) : 1;
           voteCounts.set(targetId, (voteCounts.get(targetId) ?? 0) + weight);
         }
       }
@@ -958,9 +1085,28 @@ export class RoomManager {
         hasVoted,
         votesReceived: showVotes && !isAnonymousLiveVoting ? voteCounts.get(p.id) ?? 0 : 0,
         votedForId:
-          hasVoted && !isAnonymousLiveVoting ? room.dayVotes.get(p.id) ?? null : null,
+          hasVoted && !isAnonymousVoting ? (room.dayVotes.get(p.id) ?? null) : null,
       };
     });
+
+    const viewer = viewerPlayerId ? playersById.get(viewerPlayerId) ?? null : null;
+    const visibleVoicePeerIds =
+      isActiveGame && viewer
+        ? Array.from(room.voicePeerIds).filter((peerId) => {
+            const peer = playersById.get(peerId);
+            return Boolean(peer && peer.isAlive === viewer.isAlive);
+          })
+        : Array.from(room.voicePeerIds);
+
+    const publicVoteResult = room.voteResult
+      ? {
+          ...room.voteResult,
+          lynchedRole:
+            room.settings.revealRoleOnDeath || room.phase === 'GAME_OVER'
+              ? room.voteResult.lynchedRole
+              : null,
+        }
+      : null;
 
     return {
       roomCode: room.roomCode,
@@ -974,7 +1120,7 @@ export class RoomManager {
       players: publicPlayers,
       settings: publicSettings,
       morningAnnouncement: room.morningAnnouncement,
-      voteResult: room.voteResult,
+      voteResult: publicVoteResult,
       skipDiscussionVotes: Array.from(room.skipDiscussionVotes),
       winner: room.winner,
       silencedPlayerId: room.silencedPlayerId,
@@ -983,8 +1129,8 @@ export class RoomManager {
       activeHunterShotEffect: room.activeHunterShotEffect,
       villagerPowersDisabled: areVillagerPowersDisabled(room),
       activeEvent: room.activeEvent,
-      voicePeerIds: Array.from(room.voicePeerIds),
-      setupSummary,
+      voicePeerIds: visibleVoicePeerIds,
+      setupSummary: publicSetupSummary,
     };
   }
 

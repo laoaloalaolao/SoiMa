@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import type {
   AuraEmoteId,
+  CharacterFormIndex,
   CreateRoomOptions,
   PlayerAppearance,
   PublicRoomSummary,
@@ -151,6 +152,7 @@ export interface GameCutInState {
   emoteId: AuraEmoteId;
   playerName: string;
   triggerId: number;
+  characterForm?: CharacterFormIndex;
 }
 
 export interface GameAppContextValue {
@@ -171,7 +173,11 @@ export interface GameAppContextValue {
     customTimeoutMs?: number
   ) => Promise<T | undefined>;
   activeCutIn?: GameCutInState | null;
-  triggerCutIn?: (emoteId: AuraEmoteId, playerName: string) => void;
+  triggerCutIn?: (
+    emoteId: AuraEmoteId,
+    playerName: string,
+    characterForm?: CharacterFormIndex
+  ) => void;
   voiceLinesEnabled?: boolean;
   onToggleVoiceLines?: () => void;
   emoteMusicVolume?: number;
@@ -257,19 +263,27 @@ export const GameAppProvider: React.FC<{
     };
   }, []);
 
-  const fallbackTriggerCutIn = useCallback((emoteId: AuraEmoteId, playerName: string) => {
-    if (!emoteId || emoteId === 'none') return;
-    cutInCounterRef.current += 1;
-    const triggerId = Date.now() * 100 + (cutInCounterRef.current % 100);
-    setFallbackCutIn({ emoteId, playerName: playerName || 'Người chơi', triggerId });
-    if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
-    if (typeof window !== 'undefined') {
-      cutInTimerRef.current = window.setTimeout(() => {
-        setFallbackCutIn((prev) => (prev?.triggerId === triggerId ? null : prev));
-        cutInTimerRef.current = null;
-      }, 2900);
-    }
-  }, []);
+  const fallbackTriggerCutIn = useCallback(
+    (emoteId: AuraEmoteId, playerName: string, characterForm?: CharacterFormIndex) => {
+      if (!emoteId || emoteId === 'none') return;
+      cutInCounterRef.current += 1;
+      const triggerId = Date.now() * 100 + (cutInCounterRef.current % 100);
+      setFallbackCutIn({
+        emoteId,
+        playerName: playerName || 'Người chơi',
+        triggerId,
+        characterForm,
+      });
+      if (cutInTimerRef.current !== null) window.clearTimeout(cutInTimerRef.current);
+      if (typeof window !== 'undefined') {
+        cutInTimerRef.current = window.setTimeout(() => {
+          setFallbackCutIn((prev) => (prev?.triggerId === triggerId ? null : prev));
+          cutInTimerRef.current = null;
+        }, 2900);
+      }
+    },
+    []
+  );
 
   const fallbackToggleVoiceLines = useCallback(() => {
     setFallbackVoiceEnabled((prev) => {

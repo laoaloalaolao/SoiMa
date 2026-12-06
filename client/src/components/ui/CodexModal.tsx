@@ -114,11 +114,15 @@ export const CodexModal = React.memo<CodexModalProps>(function CodexModal({
                   <GamePanel
                     key={roleId}
                     noPadding
-                    className="px-3 py-2 cursor-pointer"
-                    onClick={() => setExpandedRole(isOpen ? null : roleId)}
-                    title={info.description}
+                    className="overflow-hidden"
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => setExpandedRole(isOpen ? null : roleId)}
+                      title={info.description}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-[var(--paper-gold-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gold-main)]"
+                    >
                       <div className="flex items-center gap-2 min-w-0">
                         <span style={{ color: info.color }} className="shrink-0">
                           {renderRoleIconByKey(info.iconKey, 'h-4 w-4')}
@@ -143,9 +147,9 @@ export const CodexModal = React.memo<CodexModalProps>(function CodexModal({
                           {info.weight > 0 ? `+${info.weight}` : info.weight}
                         </GameBadge>
                       </div>
-                    </div>
+                    </button>
                     {isOpen && (
-                      <p className="mt-2 border-t border-[#CFC0A6] dark:border-[#3F3528] pt-1.5 text-xs text-[#584836] dark:text-[#C6B9A4] leading-snug">
+                      <p className="border-t border-[#CFC0A6] dark:border-[#3F3528] px-3 pb-2.5 pt-1.5 text-xs text-[#584836] dark:text-[#C6B9A4] leading-snug">
                         {info.description}
                       </p>
                     )}

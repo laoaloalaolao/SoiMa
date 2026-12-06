@@ -19,6 +19,7 @@ const ICE_SERVERS: RTCIceServer[] = [
 
 const METER_INTERVAL_MS = 85;
 const SPEAKING_THRESHOLD = 7; // 0..100 scale
+const MAX_PENDING_ICE_CANDIDATES = 64;
 
 function clampNumber(value: number, min: number, max: number, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;
@@ -115,6 +116,7 @@ export class WebRTCVoiceService {
   private micDestination: MediaStreamAudioDestinationNode | null = null;
 
   private peers: Map<string, PeerConnectionEntry> = new Map();
+  private activeVoicePeerIds: Set<string> = new Set();
   private locallyMutedPeers: Set<string> = new Set();
   private cachedPeerMuted: Map<string, boolean> = new Map();
   private listeners: Set<VoiceSnapshotListener> = new Set();
@@ -488,8 +490,9 @@ export class WebRTCVoiceService {
 
       this.peers.forEach((entry) => {
         const ghostMuted = this.isPeerGhostMuted(entry.peerId);
+        const silencedMuted = this.isPeerSilencedMuted(entry.peerId);
         const level =
-          !entry.muted && !ghostMuted && !entry.locallyMuted
+          !entry.muted && !ghostMuted && !silencedMuted && !entry.locallyMuted
             ? computeAnalyserLevel(entry.analyser, entry.analyserBuffer)
             : 0;
         const nextSpeaking = level > SPEAKING_THRESHOLD;
@@ -542,6 +545,11 @@ export class WebRTCVoiceService {
     if (!this.enabled) {
       this.enabled = true;
       this.socket.emit('webrtc:join_voice');
+      for (const peerId of this.activeVoicePeerIds) {
+        if (!this.isPeerGhostMuted(peerId)) {
+          this.ensurePeer(peerId);
+        }
+      }
     }
 
     if (this.micStatus !== 'granted' && this.micStatus !== 'denied') {
@@ -590,6 +598,11 @@ export class WebRTCVoiceService {
       this.enabled = true;
       this.muted = false;
       this.socket.emit('webrtc:join_voice');
+      for (const peerId of this.activeVoicePeerIds) {
+        if (!this.isPeerGhostMuted(peerId)) {
+          this.ensurePeer(peerId);
+        }
+      }
 
       const micResult = await this.acquireMicStream(this.selectedDeviceId);
       if (!micResult.ok) {
@@ -702,6 +715,21 @@ export class WebRTCVoiceService {
       this.myPlayerId = myPlayerId;
     }
 
+    if (!room) {
+      this.activeVoicePeerIds.clear();
+    } else if (Array.isArray(room.voicePeerIds)) {
+      this.activeVoicePeerIds = new Set(
+        room.voicePeerIds.filter(
+          (id) => typeof id === 'string' && id.trim().length > 0 && id !== this.myPlayerId
+        )
+      );
+      for (const existingId of Array.from(this.peers.keys())) {
+        if (!this.activeVoicePeerIds.has(existingId)) {
+          this.disposePeer(existingId);
+        }
+      }
+    }
+
     if (room && this.myPlayerId) {
       const me = room.players.find((p) => p.id === this.myPlayerId);
       if (me?.isSilenced && !this.muted) {
@@ -725,11 +753,23 @@ export class WebRTCVoiceService {
     return me.isAlive && !peer.isAlive;
   }
 
+  private isPeerSilencedMuted(peerId: string): boolean {
+    if (!this.room) return false;
+    if (this.room.phase === 'LOBBY' || this.room.phase === 'GAME_OVER') {
+      return false;
+    }
+    if (this.room.silencedPlayerId === peerId) return true;
+    const peer = this.room.players.find((p) => p.id === peerId);
+    return Boolean(peer?.isSilenced);
+  }
+
   private applyPeerAudioPolicy(entry: PeerConnectionEntry): void {
     if (!entry.audioEl) return;
     const ghostMuted = this.isPeerGhostMuted(entry.peerId);
+    const silencedMuted = this.isPeerSilencedMuted(entry.peerId);
     entry.audioEl.volume = this.voiceVolume;
-    entry.audioEl.muted = ghostMuted || entry.locallyMuted || this.voiceVolume <= 0.001;
+    entry.audioEl.muted =
+      ghostMuted || silencedMuted || entry.locallyMuted || this.voiceVolume <= 0.001;
   }
 
   private applyAudioPolicies(): void {
@@ -737,6 +777,7 @@ export class WebRTCVoiceService {
   }
 
   connectToPeers(peerIds: string[]): void {
+    const selfIncluded = Boolean(this.myPlayerId && peerIds.includes(this.myPlayerId));
     const cleanIds = Array.from(
       new Set(
         peerIds.filter(
@@ -746,6 +787,7 @@ export class WebRTCVoiceService {
     );
 
     const activeSet = new Set(cleanIds);
+    this.activeVoicePeerIds = activeSet;
 
     // Tear down peers that left voice
     for (const existingId of Array.from(this.peers.keys())) {
@@ -754,13 +796,21 @@ export class WebRTCVoiceService {
       }
     }
 
-    if (cleanIds.length > 0 && !this.enabled) {
+    if (!this.enabled && !selfIncluded) {
+      this.syncPeerStatesMap();
+      this.emitSnapshot();
+      return;
+    }
+
+    if (!this.enabled && selfIncluded) {
       this.enabled = true;
       this.startMeterLoop();
     }
 
     for (const peerId of cleanIds) {
-      this.ensurePeer(peerId);
+      if (!this.isPeerGhostMuted(peerId)) {
+        this.ensurePeer(peerId);
+      }
     }
 
     this.syncPeerStatesMap();
@@ -933,11 +983,13 @@ export class WebRTCVoiceService {
     type: 'offer' | 'answer' | 'ice-candidate',
     payload: unknown
   ): Promise<void> {
+    if (!this.enabled) return;
     if (!fromPlayerId || fromPlayerId === this.myPlayerId || !payload) return;
-    if (!this.enabled) {
-      this.enabled = true;
-      this.startMeterLoop();
-    }
+    if (type !== 'offer' && type !== 'answer' && type !== 'ice-candidate') return;
+    const isSenderInVoice =
+      this.activeVoicePeerIds.has(fromPlayerId) ||
+      Boolean(this.room?.voicePeerIds?.includes(fromPlayerId));
+    if (!isSenderInVoice || this.isPeerGhostMuted(fromPlayerId)) return;
 
     const entry = this.ensurePeer(fromPlayerId);
     if (!entry) return;
@@ -997,7 +1049,9 @@ export class WebRTCVoiceService {
       if (type === 'ice-candidate') {
         const candidate = payload as RTCIceCandidateInit;
         if (!pc.remoteDescription) {
-          entry.pendingCandidates.push(candidate);
+          if (entry.pendingCandidates.length < MAX_PENDING_ICE_CANDIDATES) {
+            entry.pendingCandidates.push(candidate);
+          }
           return;
         }
         try {
@@ -1111,6 +1165,7 @@ export class WebRTCVoiceService {
     this.muted = true;
     this.micStatus = 'idle';
     this.micLevel = 0;
+    this.activeVoicePeerIds.clear();
     this.cachedPeerMuted.clear();
     this.speakingPeers = {};
     this.peerStates = {};

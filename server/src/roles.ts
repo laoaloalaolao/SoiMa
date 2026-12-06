@@ -217,7 +217,11 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     onlyFirstNight: false,
     maxCount: 1,
     onDeath(ctx, player) {
-      if (areVillagerPowersDisabled(ctx.room)) {
+      if (
+        areVillagerPowersDisabled(ctx.room) ||
+        ctx.room.tannerWinnerId !== null ||
+        player.turnedWerewolf
+      ) {
         return;
       }
       const hasOtherLiving = ctx.room.players.some((p) => p.isAlive && p.id !== player.id);
@@ -515,7 +519,11 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     maxCount: 1,
     minRecommendedPlayers: 7,
     onDeath(ctx, player, event) {
-      if (event.cause !== 'WOLF_BITE' || areVillagerPowersDisabled(ctx.room)) {
+      if (
+        event.cause !== 'WOLF_BITE' ||
+        areVillagerPowersDisabled(ctx.room) ||
+        player.turnedWerewolf
+      ) {
         return;
       }
       const livingWolves = ctx.room.players.filter((p) => p.isAlive && isWolfPackMember(p));
@@ -633,7 +641,6 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
       ctx.nightState.bittenPlayerIds = ctx.nightState.bittenPlayerIds.filter(
         (id) => id !== target.id,
       );
-      target.turnedWerewolf = true;
       if (!ctx.nightState.pendingTurnedNoticeIds.includes(target.id)) {
         ctx.nightState.pendingTurnedNoticeIds.push(target.id);
       }
@@ -699,7 +706,7 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     onlyFirstNight: false,
     maxCount: 1,
     onDeath(ctx, player, event) {
-      if (event.cause === 'DAY_LYNCH') {
+      if (event.cause === 'DAY_LYNCH' && !player.turnedWerewolf) {
         ctx.room.tannerWinnerId = player.id;
       }
     },
@@ -734,7 +741,11 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
       ctx.nightState.serialKillerSubmitted = true;
     },
     checkWinCondition(ctx) {
-      if (ctx.livingPlayers.length === 1 && ctx.livingPlayers[0].role === 'SERIAL_KILLER') {
+      if (
+        ctx.livingPlayers.length === 1 &&
+        ctx.livingPlayers[0].role === 'SERIAL_KILLER' &&
+        !ctx.livingPlayers[0].turnedWerewolf
+      ) {
         return {
           faction: 'NEUTRAL',
           reason: 'Sát Nhân Hàng Loạt là kẻ sống sót cuối cùng!',
@@ -787,7 +798,11 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
       throw new Error('Hành động của Kẻ Phóng Hỏa không hợp lệ.');
     },
     checkWinCondition(ctx) {
-      if (ctx.livingPlayers.length === 1 && ctx.livingPlayers[0].role === 'ARSONIST') {
+      if (
+        ctx.livingPlayers.length === 1 &&
+        ctx.livingPlayers[0].role === 'ARSONIST' &&
+        !ctx.livingPlayers[0].turnedWerewolf
+      ) {
         return {
           faction: 'NEUTRAL',
           reason: 'Kẻ Phóng Hỏa đã thiêu rụi cả ngôi làng và là kẻ sống sót cuối cùng!',
@@ -835,7 +850,7 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
       ctx.nightState.piperSubmitted = true;
     },
     checkWinCondition(ctx) {
-      const piper = ctx.livingPlayers.find((p) => p.role === 'PIPER');
+      const piper = ctx.livingPlayers.find((p) => p.role === 'PIPER' && !p.turnedWerewolf);
       if (!piper) {
         return null;
       }
@@ -888,6 +903,7 @@ export function getPlayerVoteWeight(room: RoomStateInternal, player: PlayerState
   let weight = 1;
   if (
     player.role === 'MAYOR' &&
+    !player.turnedWerewolf &&
     room.revealedMayorId === player.id &&
     !areVillagerPowersDisabled(room)
   ) {
@@ -993,8 +1009,13 @@ export function evaluateWinCondition(room: RoomStateInternal): WinnerInfo | null
   const livingWhiteWolf = livingPlayers.some((p) => p.role === 'WHITE_WOLF');
   const livingWolves = livingPlayers.filter(isWolfPackMember).length;
   const livingSoloKillers = livingPlayers.filter(
-    (p) => p.role === 'SERIAL_KILLER' || p.role === 'ARSONIST',
+    (p) =>
+      !p.turnedWerewolf &&
+      (p.role === 'SERIAL_KILLER' || p.role === 'ARSONIST'),
   ).length;
+  const livingPiper = livingPlayers.some(
+    (p) => p.role === 'PIPER' && !p.turnedWerewolf,
+  );
   const livingNonWolves = livingPlayers.length - livingWolves;
 
   if (
@@ -1012,7 +1033,7 @@ export function evaluateWinCondition(room: RoomStateInternal): WinnerInfo | null
   }
 
   // 8. Villagers
-  if (livingWolves === 0 && livingSoloKillers === 0) {
+  if (livingWolves === 0 && livingSoloKillers === 0 && !livingPiper) {
     return {
       faction: 'VILLAGER',
       reason: 'Tất cả thế lực hắc ám đã bị tiêu diệt! Dân Làng chiến thắng!',

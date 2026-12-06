@@ -156,7 +156,7 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
                             alt={player.name}
                             loading="lazy"
                             decoding="async"
-                            className={`h-full w-full object-cover object-top ${
+                            className={`h-full w-full object-cover object-[50%_20%] ${
                               isDisconnectedHuman ? 'grayscale opacity-60' : ''
                             }`}
                           />

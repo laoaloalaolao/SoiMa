@@ -70,6 +70,7 @@ interface ToastItem {
 const MAX_CHAT_MESSAGES = 200;
 const RESULT_FLASH_TTL_MS = 6500;
 const TOAST_TTL_MS = 4000;
+const TOAST_DEDUP_MS = 320;
 const PUBLIC_ROOMS_REFRESH_LOCK_MS = 2500;
 const CUT_IN_CLEAR_TTL_MS = 3000;
 const SIGNATURE_DEDUP_MS = 600;
@@ -133,8 +134,6 @@ export function App() {
   const [activeCutscene, setActiveCutscene] = useState<AnimeIntroCutsceneMode | null>(
     () => (hasSeenIntroInSession() ? null : 'launch')
   );
-  const [chatOpen, setChatOpen] = useState<boolean>(false);
-  const [chatUnreadCount, setChatUnreadCount] = useState<number>(0);
   const [focusedPlayerId, setFocusedPlayerId] = useState<string | null>(null);
   const [activeCutIn, setActiveCutIn] = useState<GameCutInState | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
@@ -163,6 +162,7 @@ export function App() {
   const detectiveTimerRef = useRef<number | null>(null);
   const hunterEffectTimerRef = useRef<number | null>(null);
   const toastTimersRef = useRef<Map<string, number>>(new Map());
+  const recentToastAtRef = useRef<Map<string, number>>(new Map());
   const stableSpeakingPeersRef = useRef<Record<string, boolean>>({});
   const cutInCounterRef = useRef<number>(0);
   const cutInTimerRef = useRef<number | null>(null);
@@ -172,7 +172,10 @@ export function App() {
     null
   );
   const localEmoteTriggerRef = useRef<{ emoteId: AuraEmoteId; at: number } | null>(null);
+  const localSpectacleUntilRef = useRef<number>(0);
+  const lastRemoteSpectacleAtRef = useRef<number>(0);
   const myPlayerNameRef = useRef<string>('Bạn');
+  const myCharacterFormRef = useRef<CharacterFormIndex | undefined>(undefined);
   const activeCutsceneRef = useRef<AnimeIntroCutsceneMode | null>(activeCutscene);
 
   useEffect(() => {
@@ -197,46 +200,61 @@ export function App() {
     return inRoomName || 'Bạn';
   }, []);
 
-  const triggerCutIn = useCallback((emoteId: AuraEmoteId, playerName: string) => {
-    if (!emoteId || emoteId === 'none' || !CHARACTER_SIGNATURE_META[emoteId]) {
-      return;
-    }
-    const normalizedName = playerName?.trim() || 'Người chơi';
-    const now = Date.now();
-    const last = lastSigTriggerRef.current;
-    if (last && last.emoteId === emoteId && last.key === normalizedName && now - last.at < SIGNATURE_DEDUP_MS) {
-      return;
-    }
-    lastSigTriggerRef.current = {
-      emoteId,
-      key: normalizedName,
-      at: now,
-    };
+  const triggerCutIn = useCallback(
+    (emoteId: AuraEmoteId, playerName: string, characterForm?: CharacterFormIndex) => {
+      if (!emoteId || emoteId === 'none' || !CHARACTER_SIGNATURE_META[emoteId]) {
+        return;
+      }
+      const normalizedName = playerName?.trim() || 'Người chơi';
+      const now = Date.now();
+      const last = lastSigTriggerRef.current;
+      if (
+        last &&
+        last.emoteId === emoteId &&
+        last.key === normalizedName &&
+        now - last.at < SIGNATURE_DEDUP_MS
+      ) {
+        return;
+      }
+      lastSigTriggerRef.current = {
+        emoteId,
+        key: normalizedName,
+        at: now,
+      };
 
-    cutInCounterRef.current += 1;
-    const triggerId = now * 100 + (cutInCounterRef.current % 100);
-    setActiveCutIn({
-      emoteId,
-      playerName: normalizedName,
-      triggerId,
-    });
-    if (cutInTimerRef.current !== null) {
-      window.clearTimeout(cutInTimerRef.current);
-    }
-    const spec = CHARACTER_SIGNATURE_META[emoteId];
-    const clearTtlMs = Math.max(
-      CUT_IN_CLEAR_TTL_MS,
-      Math.min(10000, (spec?.voiceDurationMs ?? CUT_IN_CLEAR_TTL_MS) + 550)
-    );
-    cutInTimerRef.current = window.setTimeout(() => {
-      setActiveCutIn((prev) => (prev?.triggerId === triggerId ? null : prev));
-      cutInTimerRef.current = null;
-    }, clearTtlMs);
-  }, []);
+      cutInCounterRef.current += 1;
+      const triggerId = now * 100 + (cutInCounterRef.current % 100);
+      setActiveCutIn({
+        emoteId,
+        playerName: normalizedName,
+        triggerId,
+        characterForm,
+      });
+      if (cutInTimerRef.current !== null) {
+        window.clearTimeout(cutInTimerRef.current);
+      }
+      const spec = CHARACTER_SIGNATURE_META[emoteId];
+      const clearTtlMs = Math.max(
+        CUT_IN_CLEAR_TTL_MS,
+        Math.min(10000, (spec?.voiceDurationMs ?? CUT_IN_CLEAR_TTL_MS) + 550)
+      );
+      cutInTimerRef.current = window.setTimeout(() => {
+        setActiveCutIn((prev) => (prev?.triggerId === triggerId ? null : prev));
+        cutInTimerRef.current = null;
+      }, clearTtlMs);
+    },
+    []
+  );
 
   const fireSignatureSpectacle = useCallback(
-    (emoteId: AuraEmoteId, playerName: string, isLocalActor = false) => {
-      if (!emoteId || emoteId === 'none' || !CHARACTER_SIGNATURE_META[emoteId]) {
+    (
+      emoteId: AuraEmoteId,
+      playerName: string,
+      isLocalActor = false,
+      characterForm?: CharacterFormIndex
+    ) => {
+      const spec = emoteId && emoteId !== 'none' ? CHARACTER_SIGNATURE_META[emoteId] : undefined;
+      if (!spec) {
         return;
       }
       const normalizedName = playerName?.trim() || 'Người chơi';
@@ -250,8 +268,25 @@ export function App() {
       ) {
         return;
       }
-      void emoteVoiceService.playSignatureEmote(emoteId);
-      triggerCutIn(emoteId, normalizedName);
+
+      if (isLocalActor) {
+        localSpectacleUntilRef.current = now + 4500;
+        void emoteVoiceService.playSignatureEmote(emoteId, { duckMusic: true });
+        triggerCutIn(emoteId, normalizedName, characterForm);
+        return;
+      }
+
+      // Remote player spectacle: never interrupt local player's active Cut-In/voice,
+      // and enforce a 3.5s global cooldown so 5-16 simultaneous remote skills don't flash/stutter.
+      if (now < localSpectacleUntilRef.current) {
+        return;
+      }
+      if (now - lastRemoteSpectacleAtRef.current < 3500) {
+        return;
+      }
+      lastRemoteSpectacleAtRef.current = now;
+      void emoteVoiceService.playSignatureEmote(emoteId, { duckMusic: false });
+      triggerCutIn(emoteId, normalizedName, characterForm);
     },
     [triggerCutIn]
   );
@@ -290,9 +325,24 @@ export function App() {
 
   const pushToast = useCallback(
     (message: string, tone: ToastItem['tone'] = 'error') => {
-      if (!message) return;
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      setToasts((prev) => [...prev.slice(-4), { id, message, tone }]);
+      const normalized = message?.trim();
+      if (!normalized) return;
+      const now = Date.now();
+      const lastAt = recentToastAtRef.current.get(normalized);
+      if (lastAt !== undefined && now - lastAt < TOAST_DEDUP_MS) {
+        return;
+      }
+      recentToastAtRef.current.set(normalized, now);
+      if (recentToastAtRef.current.size > 32) {
+        recentToastAtRef.current.forEach((ts, key) => {
+          if (now - ts >= TOAST_DEDUP_MS) {
+            recentToastAtRef.current.delete(key);
+          }
+        });
+      }
+
+      const id = `${now}-${Math.random().toString(36).slice(2, 8)}`;
+      setToasts((prev) => [...prev.slice(-4), { id, message: normalized, tone }]);
       soundService.playToastTone(tone);
       const timer = window.setTimeout(() => {
         toastTimersRef.current.delete(id);
@@ -388,9 +438,8 @@ export function App() {
     setDetectiveFlashResult(null);
     setHunterShotEffect(null);
     setMessages([]);
-    setChatOpen(false);
-    setChatUnreadCount(0);
     setFocusedPlayerId(null);
+    setPauseMenuOpen(false);
     setActiveCutIn(null);
     if (activeCutsceneRef.current === 'match_start') {
       setActiveCutscene(null);
@@ -426,6 +475,12 @@ export function App() {
     return webrtcService.subscribe(setVoiceSnapshot);
   }, []);
 
+  // Subscribe to game SFX volume updates (synced with UiPreferencesProvider)
+  useEffect(() => {
+    setGameVolume(soundService.getVolume());
+    return soundService.onVolumeChange(setGameVolume);
+  }, []);
+
   // Subscribe to emote music playback snapshot and independent volume updates
   useEffect(() => {
     const unsubscribeSnapshot = emoteMusicService.subscribe(setEmoteMusicSnapshot);
@@ -442,7 +497,7 @@ export function App() {
     const unsubscribe = emoteVoiceService.subscribe(setVoiceLinesEnabled);
     return () => {
       unsubscribe();
-      emoteVoiceService.stop();
+      emoteVoiceService.dispose();
       if (cutInTimerRef.current !== null) {
         window.clearTimeout(cutInTimerRef.current);
         cutInTimerRef.current = null;
@@ -458,7 +513,8 @@ export function App() {
 
   useEffect(() => {
     myPlayerNameRef.current = me?.name?.trim() || 'Bạn';
-  }, [me?.name]);
+    myCharacterFormRef.current = me?.appearance?.characterForm;
+  }, [me?.name, me?.appearance?.characterForm]);
 
   // Reset player close-up focus when sleeping, leaving room, returning to lobby, or player leaves
   useEffect(() => {
@@ -499,7 +555,12 @@ export function App() {
           if (isMe && localTrig && localTrig.emoteId === nextEmote && Date.now() - localTrig.at < 15000) {
             continue;
           }
-          fireSignatureSpectacle(nextEmote, player.name, isMe);
+          fireSignatureSpectacle(
+            nextEmote,
+            player.name,
+            isMe,
+            player.appearance?.characterForm
+          );
         }
       }
     }
@@ -552,7 +613,11 @@ export function App() {
           });
           syncUrlRoomCode(resolvedCode);
         } else {
-          clearSessionCredentials();
+          resetLocalSession();
+          pushToast(
+            res?.error || res?.message || 'Phòng đã đóng hoặc phiên kết nối đã hết hạn.',
+            'info'
+          );
         }
       });
     };
@@ -591,6 +656,38 @@ export function App() {
       unlockAction('refreshPublicRooms');
     };
 
+    const onPlayerAura = (delta: {
+      roomCode?: string;
+      playerId?: string;
+      auraPose?: AuraPoseId;
+      auraEmote?: AuraEmoteId;
+      characterForm?: CharacterFormIndex;
+    }) => {
+      if (!delta?.playerId) return;
+      setRoom((prev) => {
+        if (!prev || (delta.roomCode && prev.roomCode !== delta.roomCode)) {
+          return prev;
+        }
+        let changed = false;
+        const nextPlayers = prev.players.map((p) => {
+          if (p.id !== delta.playerId) return p;
+          changed = true;
+          return {
+            ...p,
+            appearance: {
+              ...p.appearance,
+              ...(delta.auraPose !== undefined ? { auraPose: delta.auraPose } : {}),
+              ...(delta.auraEmote !== undefined ? { auraEmote: delta.auraEmote } : {}),
+              ...(delta.characterForm !== undefined
+                ? { characterForm: delta.characterForm }
+                : {}),
+            },
+          };
+        });
+        return changed ? { ...prev, players: nextPlayers } : prev;
+      });
+    };
+
     const onRoomState = (nextRoom: RoomState) => {
       if (
         previousPhaseRef.current !== null &&
@@ -622,23 +719,26 @@ export function App() {
           }
         }
         if (nextRoom.phase === 'LOBBY') {
-          setMessages([]);
+          const now = Date.now();
+          setMessages((prev) =>
+            prev.filter((msg) => msg.isSystem && now - msg.timestamp < 2500).slice(-1)
+          );
+          previousEventKeyRef.current = null;
           setSeerFlashResult(null);
           setWolfSeerFlashResult(null);
           setMediumFlashResult(null);
           setDetectiveFlashResult(null);
           setHunterShotEffect(null);
-          setChatOpen(false);
-          setChatUnreadCount(0);
           setFocusedPlayerId(null);
         }
         soundService.playPhaseCue(nextRoom.phase);
       }
       previousPhaseRef.current = nextRoom.phase;
 
-      const nextEventKey = nextRoom.activeEvent
-        ? `${nextRoom.activeEvent.id}:${nextRoom.activeEvent.dayNumber}`
-        : null;
+      const nextEventKey =
+        nextRoom.phase !== 'LOBBY' && nextRoom.activeEvent
+          ? `${nextRoom.activeEvent.id}:${nextRoom.activeEvent.dayNumber}`
+          : null;
       if (nextEventKey && nextEventKey !== previousEventKeyRef.current) {
         soundService.playEventAlert();
       }
@@ -746,6 +846,7 @@ export function App() {
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('room:public_list', onPublicRoomsList);
+    socket.on('room:player_aura', onPlayerAura);
     socket.on('room:state', onRoomState);
     socket.on('game:private_state', onPrivateState);
     socket.on('night:seer_result', onSeerResult);
@@ -764,6 +865,7 @@ export function App() {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('room:public_list', onPublicRoomsList);
+      socket.off('room:player_aura', onPlayerAura);
       socket.off('room:state', onRoomState);
       socket.off('game:private_state', onPrivateState);
       socket.off('night:seer_result', onSeerResult);
@@ -787,7 +889,7 @@ export function App() {
       if (detectiveTimerRef.current !== null) window.clearTimeout(detectiveTimerRef.current);
       if (hunterEffectTimerRef.current !== null) window.clearTimeout(hunterEffectTimerRef.current);
     };
-  }, [pushToast, syncUrlRoomCode, unlockAction, unlockAllActions]);
+  }, [pushToast, resetLocalSession, syncUrlRoomCode, unlockAction, unlockAllActions]);
 
   const handleCreateRoom = useCallback(
     (
@@ -940,10 +1042,16 @@ export function App() {
       void emoteMusicService.playForEmote(emoteId);
       if (emoteId === 'none') {
         localEmoteTriggerRef.current = null;
+        localSpectacleUntilRef.current = 0;
         emoteVoiceService.stop();
       } else if (CHARACTER_SIGNATURE_META[emoteId]) {
         localEmoteTriggerRef.current = { emoteId, at: Date.now() };
-        fireSignatureSpectacle(emoteId, resolveLocalPlayerName(), true);
+        fireSignatureSpectacle(
+          emoteId,
+          resolveLocalPlayerName(),
+          true,
+          myCharacterFormRef.current
+        );
       }
     },
     [fireSignatureSpectacle, resolveLocalPlayerName]
@@ -959,10 +1067,16 @@ export function App() {
         void emoteMusicService.playForEmote(state.auraEmote);
         if (state.auraEmote === 'none') {
           localEmoteTriggerRef.current = null;
+          localSpectacleUntilRef.current = 0;
           emoteVoiceService.stop();
         } else if (CHARACTER_SIGNATURE_META[state.auraEmote]) {
           localEmoteTriggerRef.current = { emoteId: state.auraEmote, at: Date.now() };
-          fireSignatureSpectacle(state.auraEmote, resolveLocalPlayerName(), true);
+          fireSignatureSpectacle(
+            state.auraEmote,
+            resolveLocalPlayerName(),
+            true,
+            state.characterForm ?? myCharacterFormRef.current
+          );
         }
       }
       getSocket().emit('room:set_aura_state', state, (res?: SessionJoinAck) => {
@@ -1369,8 +1483,16 @@ export function App() {
     soundService.playCardFlip();
   }, []);
 
-  const handleToggleChat = useCallback(() => {
-    setChatOpen((prev) => !prev);
+  const handleOpenSettings = useCallback(() => {
+    setSettingsOpen(true);
+  }, []);
+
+  const handleOpenCodex = useCallback(() => {
+    setCodexOpen(true);
+  }, []);
+
+  const handleOpenPauseMenu = useCallback(() => {
+    setPauseMenuOpen(true);
   }, []);
 
   // Value-stabilize speakingPeers so high-frequency micLevel ticks do not re-render CampfireScene
@@ -1426,9 +1548,9 @@ export function App() {
       emoteMusicVolume,
       onChangeEmoteMusicVolume: handleChangeEmoteMusicVolume,
       onReplayIntroCutscene: handleReplayIntroCutscene,
-      openSettings: () => setSettingsOpen(true),
-      openCodex: () => setCodexOpen(true),
-      openPauseMenu: () => setPauseMenuOpen(true),
+      openSettings: handleOpenSettings,
+      openCodex: handleOpenCodex,
+      openPauseMenu: handleOpenPauseMenu,
     }),
     [
       publicRooms,
@@ -1445,6 +1567,9 @@ export function App() {
       emoteMusicVolume,
       handleChangeEmoteMusicVolume,
       handleReplayIntroCutscene,
+      handleOpenSettings,
+      handleOpenCodex,
+      handleOpenPauseMenu,
     ]
   );
 
@@ -1496,11 +1621,7 @@ export function App() {
               voiceSnapshot={voiceSnapshot}
               gameVolume={gameVolume}
               emoteMusicSnapshot={emoteMusicSnapshot}
-              chatOpen={chatOpen}
-              chatUnreadCount={chatUnreadCount}
-              onToggleChat={handleToggleChat}
-              onUnreadCountChange={setChatUnreadCount}
-              onOpenPauseMenu={() => setPauseMenuOpen(true)}
+              onOpenPauseMenu={handleOpenPauseMenu}
               onSetAuraState={handleSetAuraState}
               onSelectTarget={handleSelectPlayer}
               onSubmitCupidLink={handleSubmitCupidLink}
@@ -1527,7 +1648,6 @@ export function App() {
               onChangeVoiceVolume={handleChangeVoiceVolume}
               onChangeGameVolume={handleChangeGameVolume}
               onTogglePeerLocalMute={handleTogglePeerLocalMute}
-              onLeaveRoom={handleLeaveRoom}
               focusedPlayerId={focusedPlayerId}
               onFocusPlayer={handleFocusPlayer}
             >
@@ -1583,10 +1703,7 @@ export function App() {
             setPauseMenuOpen(false);
             setCodexOpen(true);
           }}
-          onLeaveRoom={() => {
-            setPauseMenuOpen(false);
-            handleLeaveRoom();
-          }}
+          onLeaveRoom={handleLeaveRoom}
           leaving={isActionPending('leaveRoom')}
         />
 

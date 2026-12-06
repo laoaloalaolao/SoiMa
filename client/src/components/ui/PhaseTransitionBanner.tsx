@@ -18,6 +18,7 @@ export interface PhaseTransitionBannerProps {
   dayNumber?: number;
   activeEvent?: ActiveGameEvent | null;
   durationMs?: number;
+  inline?: boolean;
   className?: string;
 }
 
@@ -156,6 +157,7 @@ export const PhaseTransitionBanner = React.memo<PhaseTransitionBannerProps>(
     dayNumber: dayNumberProp,
     activeEvent: activeEventProp,
     durationMs = DEFAULT_BANNER_DURATION_MS,
+    inline = false,
     className,
   }) {
     const resolvedPhase: GamePhase | null =
@@ -164,15 +166,19 @@ export const PhaseTransitionBanner = React.memo<PhaseTransitionBannerProps>(
       dayNumberProp !== undefined ? dayNumberProp : room?.dayNumber ?? 1;
     const resolvedEvent: ActiveGameEvent | null =
       activeEventProp !== undefined ? activeEventProp : room?.activeEvent ?? null;
+    const resolvedEventId = resolvedEvent?.id ?? null;
+    const resolvedEventDay = resolvedEvent?.dayNumber ?? null;
 
     const [banner, setBanner] = useState<BannerState | null>(null);
     const prevPhaseRef = useRef<GamePhase | null>(null);
     const prevBloodMoonKeyRef = useRef<string | null>(null);
+    const resolvedEventRef = useRef<ActiveGameEvent | null>(resolvedEvent);
+    resolvedEventRef.current = resolvedEvent;
     const seqRef = useRef<number>(0);
 
     const bloodMoonKey =
-      resolvedEvent?.id === 'BLOOD_MOON'
-        ? `BLOOD_MOON:${resolvedEvent.dayNumber}`
+      resolvedEventId === 'BLOOD_MOON' && resolvedEventDay !== null
+        ? `BLOOD_MOON:${resolvedEventDay}`
         : null;
 
     useEffect(() => {
@@ -197,18 +203,22 @@ export const PhaseTransitionBanner = React.memo<PhaseTransitionBannerProps>(
       const nextBanner = buildBannerState(
         resolvedPhase,
         resolvedDay,
-        resolvedEvent,
+        resolvedEventRef.current,
         bloodMoonTriggered,
         seqRef.current
       );
       setBanner(nextBanner);
+    }, [bloodMoonKey, resolvedDay, resolvedEventDay, resolvedEventId, resolvedPhase]);
 
+    useEffect(() => {
+      if (!banner) return;
+      const bannerId = banner.id;
       const timerId = window.setTimeout(() => {
-        setBanner((current) => (current?.id === nextBanner.id ? null : current));
+        setBanner((current) => (current?.id === bannerId ? null : current));
       }, durationMs);
 
       return () => window.clearTimeout(timerId);
-    }, [bloodMoonKey, durationMs, resolvedDay, resolvedEvent, resolvedPhase]);
+    }, [banner?.id, durationMs]);
 
     if (!banner) return null;
 
@@ -221,7 +231,9 @@ export const PhaseTransitionBanner = React.memo<PhaseTransitionBannerProps>(
       <div
         aria-live="polite"
         aria-atomic="true"
-        className={`pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-3 select-none ${className ?? ''}`}
+        className={`pointer-events-none ${
+          inline ? 'w-full' : 'absolute inset-x-0 top-14 z-30'
+        } flex justify-center px-3 select-none ${className ?? ''}`}
       >
         <GamePanel
           key={banner.id}

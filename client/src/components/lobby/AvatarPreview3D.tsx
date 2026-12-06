@@ -1044,8 +1044,21 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
       isWolfMode,
     ]);
 
+    const handleStopLightboxEmote = useCallback(() => {
+      emoteVoiceService.stop();
+      onSelectEmote?.('none');
+      applyAppearanceUpdate({
+        ...effectiveAppearance,
+        auraEmote: 'none',
+      });
+    }, [applyAppearanceUpdate, effectiveAppearance, onSelectEmote]);
+
     const handleTriggerLightboxEmote = useCallback(
       (emoteId: AuraEmoteId) => {
+        if (emoteId !== 'none' && effectiveAppearance.auraEmote === emoteId && !isWolfMode) {
+          handleStopLightboxEmote();
+          return;
+        }
         applyAppearanceUpdate({
           ...effectiveAppearance,
           auraEmote: emoteId,
@@ -1063,19 +1076,12 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
         displayName,
         effectiveAppearance,
         handleModeSelect,
+        handleStopLightboxEmote,
+        isWolfMode,
         onSelectEmote,
         triggerCutIn,
       ]
     );
-
-    const handleStopLightboxEmote = useCallback(() => {
-      emoteVoiceService.stop();
-      onSelectEmote?.('none');
-      applyAppearanceUpdate({
-        ...effectiveAppearance,
-        auraEmote: 'none',
-      });
-    }, [applyAppearanceUpdate, effectiveAppearance, onSelectEmote]);
 
     const handleToggleDualFormInLightbox = useCallback(() => {
       if (!dualFormMeta) return;
@@ -1413,25 +1419,27 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
             }`}
           />
 
-          <Canvas
-            frameloop={isPageHidden || isFullscreen ? 'never' : 'always'}
-            dpr={[1, 1.5]}
-            camera={{ fov: 40, position: CAMERA_PRESETS.full.position }}
-            shadows
-          >
-            <PreviewLights isWolfMode={isWolfMode} />
-            <PreviewStage
-              appearance={effectiveAppearance}
-              previewMode={activePreviewMode}
-              reducedMotion={reducedMotion}
-            />
-            <PreviewCameraController
-              command={cameraCommand}
-              initialPreset="full"
-              autoRotate={autoRotate}
-              reducedMotion={reducedMotion}
-            />
-          </Canvas>
+          {!isFullscreen && (
+            <Canvas
+              frameloop={isPageHidden ? 'never' : 'always'}
+              dpr={[1, 1.5]}
+              camera={{ fov: 40, position: CAMERA_PRESETS.full.position }}
+              shadows
+            >
+              <PreviewLights isWolfMode={isWolfMode} />
+              <PreviewStage
+                appearance={effectiveAppearance}
+                previewMode={activePreviewMode}
+                reducedMotion={reducedMotion}
+              />
+              <PreviewCameraController
+                command={cameraCommand}
+                initialPreset="full"
+                autoRotate={autoRotate}
+                reducedMotion={reducedMotion}
+              />
+            </Canvas>
+          )}
 
           {/* Top Overlay Controls + Compact Mobile Camera Bar */}
           <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex flex-col gap-1.5">

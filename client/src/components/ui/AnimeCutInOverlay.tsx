@@ -122,7 +122,7 @@ export const AnimeCutInOverlay = React.memo<AnimeCutInOverlayProps>(
                     src={portraitUrl}
                     alt={characterLabel}
                     data-testid="cutin-portrait"
-                    className="h-full w-full skew-x-12 scale-[1.2] object-cover object-top"
+                    className="h-full w-full skew-x-12 scale-[1.2] object-cover object-[50%_20%]"
                   />
                 </div>
               )}

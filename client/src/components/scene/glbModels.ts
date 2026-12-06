@@ -79,14 +79,14 @@ export class ModelErrorBoundary extends React.Component<
 }
 
 interface RawGlbBounds {
-  minX: number;
-  maxX: number;
   minY: number;
-  maxY: number;
-  minZ: number;
-  maxZ: number;
   sizeY: number;
+  centerX: number;
+  centerZ: number;
 }
+
+const WEAPON_PROP_MESH_RE =
+  /pole|excalibur|kyokasuigetsu|kusanagi|sword|katana|dagger|weapon|staff|equip_|zafkiel|clock|halo/i;
 
 const rawBoundsCache = new Map<string, RawGlbBounds>();
 
@@ -149,23 +149,63 @@ export function cloneNormalizedGlb(
 
   let raw = rawBoundsCache.get(url);
   if (!raw) {
-    const box = new THREE.Box3().setFromObject(wrapper);
+    // Compute body-only bounding box (excluding tall polearms/swords/props so weapons never shrink or shift characters!)
+    const bodyBox = new THREE.Box3();
+    const meshBox = new THREE.Box3();
+    let hipsBone: THREE.Object3D | null = null;
+    let headBone: THREE.Object3D | null = null;
+
+    wrapper.traverse((obj) => {
+      if (obj.name === 'J_Bip_C_Hips') hipsBone = obj;
+      else if (obj.name === 'J_Bip_C_Head') headBone = obj;
+      if ((obj as THREE.Mesh).isMesh && !WEAPON_PROP_MESH_RE.test(obj.name || '')) {
+        meshBox.setFromObject(obj);
+        if (!meshBox.isEmpty()) {
+          bodyBox.union(meshBox);
+        }
+      }
+    });
+
+    if (bodyBox.isEmpty()) {
+      bodyBox.setFromObject(wrapper);
+    }
+
     const size = new THREE.Vector3();
-    box.getSize(size);
+    bodyBox.getSize(size);
     if (
-      !box.isEmpty() &&
+      !bodyBox.isEmpty() &&
       Number.isFinite(size.y) &&
       size.y >= 1e-4 &&
-      Number.isFinite(box.min.y)
+      Number.isFinite(bodyBox.min.y)
     ) {
+      let effectiveMaxY = bodyBox.max.y;
+      if (headBone) {
+        const headPos = new THREE.Vector3();
+        (headBone as THREE.Object3D).getWorldPosition(headPos);
+        // Prevent giant spiky hair (e.g. Gohan Beast) from shrinking the character's body height!
+        if (effectiveMaxY - headPos.y > 0.42) {
+          effectiveMaxY = headPos.y + 0.30;
+        }
+      }
+      const effectiveSizeY = Math.max(effectiveMaxY - bodyBox.min.y, 1e-4);
+
+      // Center on J_Bip_C_Hips (body center) rather than weapon/cape extremities!
+      let centerX = (bodyBox.min.x + bodyBox.max.x) * 0.5;
+      let centerZ = (bodyBox.min.z + bodyBox.max.z) * 0.5;
+      if (hipsBone) {
+        const hipsPos = new THREE.Vector3();
+        (hipsBone as THREE.Object3D).getWorldPosition(hipsPos);
+        if (Number.isFinite(hipsPos.x) && Number.isFinite(hipsPos.z)) {
+          centerX = hipsPos.x;
+          centerZ = hipsPos.z;
+        }
+      }
+
       raw = {
-        minX: box.min.x,
-        maxX: box.max.x,
-        minY: box.min.y,
-        maxY: box.max.y,
-        minZ: box.min.z,
-        maxZ: box.max.z,
-        sizeY: size.y,
+        minY: bodyBox.min.y,
+        sizeY: effectiveSizeY,
+        centerX,
+        centerZ,
       };
       rawBoundsCache.set(url, raw);
     }
@@ -183,8 +223,8 @@ export function cloneNormalizedGlb(
 
   const scale = targetHeight / raw.sizeY;
   const yOffset = -raw.minY * scale;
-  const centerOffsetX = -((raw.minX + raw.maxX) * 0.5) * scale;
-  const centerOffsetZ = -((raw.minZ + raw.maxZ) * 0.5) * scale;
+  const centerOffsetX = -raw.centerX * scale;
+  const centerOffsetZ = -raw.centerZ * scale;
 
   return {
     scene: wrapper,

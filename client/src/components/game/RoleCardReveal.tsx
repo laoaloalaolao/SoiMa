@@ -29,6 +29,7 @@ import {
 import type { Faction, PrivatePlayerState, PublicPlayer, Role } from '../../types/game';
 import { ROLE_INFO, type RoleIconKey } from '../../config/constants';
 import { ANIME_ART_URLS } from '../../config/animeArt';
+import { ESC_PRIORITY, useEscapeHandler } from '../../hooks/useEscapeManager';
 import {
   GameBadge,
   GameButton,
@@ -174,6 +175,8 @@ export const RoleCardReveal: React.FC<RoleCardRevealProps> = React.memo(
       }
       setAcknowledged(true);
     }, [flipped, onCardFlip]);
+
+    useEscapeHandler(!acknowledged, ESC_PRIORITY.MODAL, handleAcknowledge);
 
     if (acknowledged) {
       return (

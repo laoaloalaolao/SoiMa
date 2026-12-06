@@ -51,6 +51,7 @@ export interface PlayerAvatar3DProps {
   isBloodMoon?: boolean;
   knownWolfRole?: Role | null;
   voteCount: number;
+  simplifySkillVfx?: boolean;
   onSelect?: (playerId: string) => void;
 }
 
@@ -75,6 +76,7 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
   isBloodMoon = false,
   knownWolfRole = null,
   voteCount,
+  simplifySkillVfx = false,
   onSelect,
 }) => {
   const assets = useSceneAssets();
@@ -503,6 +505,7 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
                 auraEmote={auraEmote}
                 isGhost={isGhost}
                 reducedMotion={reducedMotion}
+                simplifySkillVfx={simplifySkillVfx}
                 seatPhase={seatPhase}
                 centerZ={0.34}
               />
@@ -557,11 +560,16 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
                   <span
                     className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none shadow border"
                     style={{
-                      backgroundColor: `${activeEmoteMeta.accentColor}2e`,
-                      borderColor: `${activeEmoteMeta.accentColor}99`,
-                      color: '#f8fafc',
+                      backgroundColor: 'rgba(20, 16, 13, 0.90)',
+                      borderColor: `${activeEmoteMeta.accentColor}cc`,
+                      color: '#FAF3E6',
                     }}
                   >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: activeEmoteMeta.accentColor }}
+                      aria-hidden="true"
+                    />
                     {activeEmoteMeta.trackId ? (
                       <Music className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                     ) : (
@@ -620,14 +628,19 @@ const PlayerAvatar3DInner: React.FC<PlayerAvatar3DProps> = ({
                 )}
                 {revealedInfo && (
                   <span
-                    className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold leading-none shadow border"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold leading-none shadow border"
                     style={{
-                      backgroundColor: `${revealedInfo.color}26`,
-                      borderColor: `${revealedInfo.color}99`,
-                      color: revealedInfo.color,
+                      backgroundColor: 'rgba(20, 16, 13, 0.90)',
+                      borderColor: `${revealedInfo.color}cc`,
+                      color: '#FAF3E6',
                     }}
                   >
-                    {revealedInfo.name}
+                    <span
+                      className="h-1.5 w-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: revealedInfo.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{revealedInfo.name}</span>
                   </span>
                 )}
                 {voteCount > 0 && (

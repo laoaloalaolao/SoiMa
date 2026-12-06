@@ -24,8 +24,14 @@ export default defineConfig({
           if (normalized.includes('/node_modules/three/')) {
             return 'vendor-three';
           }
+          if (normalized.includes('/node_modules/@pixiv/three-vrm')) {
+            return 'vendor-vrm';
+          }
           if (normalized.includes('/node_modules/@react-three/')) {
             return 'vendor-r3f';
+          }
+          if (normalized.includes('/node_modules/framer-motion/')) {
+            return 'vendor-motion';
           }
           if (
             normalized.includes('/node_modules/socket.io-client/') ||

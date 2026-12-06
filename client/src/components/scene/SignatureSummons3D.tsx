@@ -5,11 +5,42 @@ import * as THREE from 'three';
 import type { AuraEmoteId, CharacterSkinId } from '../../types/game';
 import { ModelErrorBoundary } from './glbModels';
 
+export interface SkillBoneAnchors {
+  rootRef: React.RefObject<THREE.Group | null>;
+  rightHand: THREE.Object3D | null;
+  leftHand: THREE.Object3D | null;
+  head: THREE.Object3D | null;
+  upperChest: THREE.Object3D | null;
+  targetHeight: number;
+}
+
 export interface SignatureSummons3DProps {
   characterSkin?: CharacterSkinId;
   auraEmote?: AuraEmoteId;
   isGhost?: boolean;
   reducedMotion?: boolean;
+  skillAnchors?: SkillBoneAnchors;
+}
+
+const _tmpAnchorA = new THREE.Vector3();
+const _tmpAnchorB = new THREE.Vector3();
+
+function getBoneLocalPos(
+  bone: THREE.Object3D | null | undefined,
+  rootRef: React.RefObject<THREE.Group | null> | undefined,
+  out: THREE.Vector3,
+  fbX: number,
+  fbY: number,
+  fbZ: number
+): THREE.Vector3 {
+  if (bone && rootRef?.current) {
+    bone.getWorldPosition(out);
+    rootRef.current.worldToLocal(out);
+    if (Number.isFinite(out.x) && Number.isFinite(out.y) && Number.isFinite(out.z)) {
+      return out;
+    }
+  }
+  return out.set(fbX, fbY, fbZ);
 }
 
 /**
@@ -276,6 +307,7 @@ function createTaperedCrescentGeometry(
 interface SummonComponentProps {
   isGhost: boolean;
   reducedMotion: boolean;
+  skillAnchors?: SkillBoneAnchors;
 }
 
 const StarPlatinumSummon: React.FC<SummonComponentProps> = ({
@@ -867,6 +899,7 @@ const MeguminExplosionSummon: React.FC<SummonComponentProps> = ({
 const GojoInfiniteVoidVfx: React.FC<SummonComponentProps> = ({
   isGhost,
   reducedMotion,
+  skillAnchors,
 }) => {
   const redRef = useRef<THREE.Mesh>(null);
   const blueRef = useRef<THREE.Mesh>(null);
@@ -946,10 +979,11 @@ const GojoInfiniteVoidVfx: React.FC<SummonComponentProps> = ({
     const r = 0.06 + converge * 0.32;
     const ang = t * 3.8;
 
-    // Singularity offset cleanly beside Gojo's raised right hand (never blocking face)
-    const cx = -0.36;
-    const cy = 1.38;
-    const cz = 0.4;
+    // Anchor Hollow Purple singularity cleanly beside Gojo's live raised right hand
+    getBoneLocalPos(skillAnchors?.rightHand, skillAnchors?.rootRef, _tmpAnchorA, -0.30, 1.38, 0.36);
+    const cx = _tmpAnchorA.x - 0.06;
+    const cy = _tmpAnchorA.y + 0.10;
+    const cz = _tmpAnchorA.z + 0.16;
 
     if (redRef.current) {
       redRef.current.position.set(
@@ -970,11 +1004,14 @@ const GojoInfiniteVoidVfx: React.FC<SummonComponentProps> = ({
     const bloom = Math.sin(Math.min(1, cycle * 1.2) * Math.PI);
     const sc = 0.28 + bloom * 0.92;
     if (purpleRef.current && horizonRef.current) {
+      purpleRef.current.position.set(cx, cy, cz);
+      horizonRef.current.position.set(cx, cy, cz);
       purpleRef.current.scale.setScalar(sc);
       horizonRef.current.scale.setScalar(sc * 1.12);
       horizonRef.current.rotation.set(t * 2.5, t * 1.8, 0);
     }
     if (sparksRef.current) {
+      sparksRef.current.position.set(cx, cy, cz);
       sparksRef.current.rotation.set(t * 4.2, t * 3.1, t * 2.7);
       sparksRef.current.scale.setScalar(0.55 + bloom * 0.65);
     }
@@ -1038,7 +1075,9 @@ const GojoInfiniteVoidVfx: React.FC<SummonComponentProps> = ({
 const PiccoloSpecialBeamVfx: React.FC<SummonComponentProps> = ({
   isGhost,
   reducedMotion,
+  skillAnchors,
 }) => {
+  const originRef = useRef<THREE.Group>(null);
   const chargeRef = useRef<THREE.Group>(null);
   const beamGroupRef = useRef<THREE.Group>(null);
   const helixRef = useRef<THREE.Mesh>(null);
@@ -1108,6 +1147,11 @@ const PiccoloSpecialBeamVfx: React.FC<SummonComponentProps> = ({
     const t = tRef.current;
     const cycle = (t % 3.2) / 3.2;
 
+    if (originRef.current) {
+      getBoneLocalPos(skillAnchors?.rightHand, skillAnchors?.rootRef, _tmpAnchorA, -0.2, 1.44, 0.44);
+      originRef.current.position.set(_tmpAnchorA.x, _tmpAnchorA.y + 0.02, _tmpAnchorA.z + 0.10);
+    }
+
     // Phase 1 (0..0.34): Crackling charge orb at forward right hand
     const chargeVis =
       cycle < 0.34 ? Math.sin((cycle / 0.34) * Math.PI * 0.5) : Math.max(0, 1 - (cycle - 0.34) / 0.08);
@@ -1159,7 +1203,7 @@ const PiccoloSpecialBeamVfx: React.FC<SummonComponentProps> = ({
 
   return (
     <group>
-      <group position={[-0.2, 1.38, 0.44]}>
+      <group ref={originRef} position={[-0.2, 1.44, 0.44]}>
         <group ref={chargeRef}>
           <mesh geometry={res.chargeGeo} material={res.coreMat} />
           {[0, 1].map((i) => (
@@ -1172,7 +1216,7 @@ const PiccoloSpecialBeamVfx: React.FC<SummonComponentProps> = ({
           ))}
         </group>
 
-        <group ref={beamGroupRef} rotation={[-0.2, 0.38, 0]}>
+        <group ref={beamGroupRef} rotation={[-0.04, 0.0, 0]}>
           <mesh geometry={res.coreGeo} material={res.coreMat} />
           <mesh geometry={res.outerConeGeo} material={res.outerMat} />
           <mesh ref={helixRef} geometry={res.helixGeo} material={res.spiralMat} />
@@ -1201,7 +1245,9 @@ const PiccoloSpecialBeamVfx: React.FC<SummonComponentProps> = ({
 const GohanBeastCannonVfx: React.FC<SummonComponentProps> = ({
   isGhost,
   reducedMotion,
+  skillAnchors,
 }) => {
+  const originRef = useRef<THREE.Group>(null);
   const boltsRef = useRef<THREE.Group>(null);
   const chargeRef = useRef<THREE.Mesh>(null);
   const beamGroupRef = useRef<THREE.Group>(null);
@@ -1277,7 +1323,22 @@ const GohanBeastCannonVfx: React.FC<SummonComponentProps> = ({
     const dt = Math.min(delta, 0.08);
     tRef.current += dt * (reducedMotion ? 0.2 : 1);
     const t = tRef.current;
-    const cycle = (t % 3.2) / 3.2;
+    const cycle = (t % 4.0) / 4.0;
+
+    if (originRef.current) {
+      if (skillAnchors?.leftHand && skillAnchors?.rightHand && skillAnchors?.rootRef?.current) {
+        getBoneLocalPos(skillAnchors.leftHand, skillAnchors.rootRef, _tmpAnchorA, 0.1, 1.34, 0.42);
+        getBoneLocalPos(skillAnchors.rightHand, skillAnchors.rootRef, _tmpAnchorB, -0.1, 1.34, 0.42);
+        originRef.current.position.set(
+          (_tmpAnchorA.x + _tmpAnchorB.x) * 0.5,
+          (_tmpAnchorA.y + _tmpAnchorB.y) * 0.5 + 0.02,
+          Math.max(_tmpAnchorA.z, _tmpAnchorB.z) + 0.12
+        );
+      } else {
+        getBoneLocalPos(skillAnchors?.rightHand, skillAnchors?.rootRef, _tmpAnchorA, 0, 1.34, 0.46);
+        originRef.current.position.set(_tmpAnchorA.x, _tmpAnchorA.y + 0.02, _tmpAnchorA.z + 0.12);
+      }
+    }
 
     if (boltsRef.current) {
       const children = boltsRef.current.children;
@@ -1297,13 +1358,13 @@ const GohanBeastCannonVfx: React.FC<SummonComponentProps> = ({
     }
 
     const chargeVis =
-      cycle < 0.34 ? Math.sin((cycle / 0.34) * Math.PI * 0.5) : Math.max(0, 1 - (cycle - 0.34) / 0.08);
+      cycle < 0.48 ? Math.sin((cycle / 0.48) * Math.PI * 0.5) : Math.max(0, 1 - (cycle - 0.48) / 0.08);
     if (chargeRef.current) {
       chargeRef.current.visible = chargeVis > 0.02;
       chargeRef.current.scale.setScalar(0.6 + chargeVis * 0.65);
     }
 
-    const fireExt = cycle < 0.3 ? 0 : Math.min(1, (cycle - 0.3) / 0.12);
+    const fireExt = cycle < 0.46 ? 0 : Math.min(1, (cycle - 0.46) / 0.10);
     const fireFade = cycle > 0.86 ? Math.max(0, 1 - (cycle - 0.86) / 0.14) : 1;
     const beamActive = fireExt * fireFade;
     if (beamGroupRef.current) {
@@ -1330,13 +1391,13 @@ const GohanBeastCannonVfx: React.FC<SummonComponentProps> = ({
 
   return (
     <group>
-      <group position={[0.16, 1.34, 0.42]}>
+      <group ref={originRef} position={[0, 1.34, 0.46]}>
         <mesh
           ref={chargeRef}
           geometry={res.chargeGeo}
           material={res.crimsonMat}
         />
-        <group ref={beamGroupRef} rotation={[-0.2, -0.36, 0]}>
+        <group ref={beamGroupRef} rotation={[-0.06, 0.0, 0]}>
           <mesh geometry={res.coreGeo} material={res.coreMat} />
           <mesh geometry={res.outerGeo} material={res.crimsonMat} />
           <group ref={coilsRef}>
@@ -1563,6 +1624,7 @@ const RaidenMusouSlashVfx: React.FC<SummonComponentProps> = ({
 const SaberExcaliburVfx: React.FC<SummonComponentProps> = ({
   isGhost,
   reducedMotion,
+  skillAnchors,
 }) => {
   const pillarRef = useRef<THREE.Group>(null);
   const windRef = useRef<THREE.Group>(null);
@@ -1641,6 +1703,8 @@ const SaberExcaliburVfx: React.FC<SummonComponentProps> = ({
     const chargeAmt = chargeIn * chargeOut;
     if (pillarRef.current) {
       pillarRef.current.visible = chargeAmt > 0.02;
+      getBoneLocalPos(skillAnchors?.rightHand, skillAnchors?.rootRef, _tmpAnchorA, 0, 1.48, 0.1);
+      pillarRef.current.position.set(_tmpAnchorA.x, _tmpAnchorA.y, _tmpAnchorA.z);
       const shimmer = 0.85 + Math.sin(t * 22) * 0.15;
       pillarRef.current.scale.set(
         (0.55 + 0.55 * chargeAmt) * shimmer,
@@ -1673,6 +1737,8 @@ const SaberExcaliburVfx: React.FC<SummonComponentProps> = ({
     const relAmt = relExt * relFade;
     if (waveGroupRef.current) {
       waveGroupRef.current.visible = relAmt > 0.02;
+      getBoneLocalPos(skillAnchors?.rightHand, skillAnchors?.rootRef, _tmpAnchorA, 0, 1.18, 0.38);
+      waveGroupRef.current.position.set(_tmpAnchorA.x, _tmpAnchorA.y, _tmpAnchorA.z + 0.14);
       waveGroupRef.current.scale.set(
         0.72 + 0.38 * relAmt,
         0.72 + 0.38 * relAmt,
@@ -1720,11 +1786,11 @@ const SaberExcaliburVfx: React.FC<SummonComponentProps> = ({
         ))}
       </group>
 
-      {/* Phase 2: Tapered EX-CALIBUR wave & crescent slash angled forward-diagonal-upward */}
+      {/* Phase 2: Tapered EX-CALIBUR wave & crescent slash aimed cleanly forward */}
       <group
         ref={waveGroupRef}
-        position={[0.06, 1.25, 0.38]}
-        rotation={[-0.22, 0.36, 0]}
+        position={[0, 1.18, 0.38]}
+        rotation={[-0.06, 0.0, 0]}
       >
         <mesh geometry={res.waveCoreGeo} material={res.whiteGoldMat} />
         <mesh geometry={res.waveOuterGeo} material={res.goldConeMat} />
@@ -1751,7 +1817,9 @@ const SaberExcaliburVfx: React.FC<SummonComponentProps> = ({
 const MakimaBangVfx: React.FC<SummonComponentProps> = ({
   isGhost,
   reducedMotion,
+  skillAnchors,
 }) => {
+  const originRef = useRef<THREE.Group>(null);
   const chainsRef = useRef<THREE.Group>(null);
   const ripplesRef = useRef<THREE.Group>(null);
   const muzzleRef = useRef<THREE.Mesh>(null);
@@ -1786,6 +1854,10 @@ const MakimaBangVfx: React.FC<SummonComponentProps> = ({
     tRef.current += dt * (reducedMotion ? 0.2 : 1);
     const t = tRef.current;
 
+    if (originRef.current) {
+      getBoneLocalPos(skillAnchors?.rightHand, skillAnchors?.rootRef, _tmpAnchorA, -0.18, 1.22, 0.44);
+      originRef.current.position.set(_tmpAnchorA.x, _tmpAnchorA.y + 0.02, _tmpAnchorA.z + 0.12);
+    }
     if (chainsRef.current) {
       chainsRef.current.rotation.y = t * 0.72;
     }
@@ -1827,8 +1899,8 @@ const MakimaBangVfx: React.FC<SummonComponentProps> = ({
           );
         })}
       </group>
-      {/* Sharp aimed finger-gun concentric crimson shockwave ripples (angled diagonal) */}
-      <group position={[-0.22, 1.35, 0.48]} rotation={[-0.12, 0.28, 0]}>
+      {/* Sharp aimed finger-gun concentric crimson shockwave ripples anchored to live right hand */}
+      <group ref={originRef} position={[-0.18, 1.22, 0.44]} rotation={[0, 0, 0]}>
         <mesh
           ref={muzzleRef}
           geometry={res.muzzleGeo}
@@ -1851,6 +1923,7 @@ const MakimaBangVfx: React.FC<SummonComponentProps> = ({
 const FrierenZoltraakVfx: React.FC<SummonComponentProps> = ({
   isGhost,
   reducedMotion,
+  skillAnchors,
 }) => {
   const circlesRef = useRef<THREE.Group>(null);
   const beamsRef = useRef<Array<THREE.Group | null>>([]);
@@ -1915,13 +1988,14 @@ const FrierenZoltraakVfx: React.FC<SummonComponentProps> = ({
     }
   });
 
+  const hScale = (skillAnchors?.targetHeight ?? 1.66) / 1.88;
   const emitters: ReadonlyArray<{
     pos: [number, number, number];
     rot: [number, number, number];
   }> = [
-    { pos: [-0.58, 1.38, 0.25], rot: [-0.314, -0.454, 0] }, // -18 deg pitch, -26 deg yaw outward-left
-    { pos: [0.58, 1.44, 0.25], rot: [-0.314, 0.454, 0] },   // -18 deg pitch, +26 deg yaw outward-right
-    { pos: [0, 1.82, 0.12], rot: [-0.314, 0, 0] },          // -18 deg pitch upward overhead
+    { pos: [-0.52, 1.32 * hScale, 0.28], rot: [-0.14, -0.22, 0] },
+    { pos: [0.52, 1.38 * hScale, 0.28], rot: [-0.14, 0.22, 0] },
+    { pos: [0, 1.72 * hScale, 0.18], rot: [-0.12, 0, 0] },
   ];
 
   return (
@@ -2209,6 +2283,7 @@ const SignatureSummons3DInner: React.FC<SignatureSummons3DProps> = ({
   auraEmote = 'none',
   isGhost = false,
   reducedMotion = false,
+  skillAnchors,
 }) => {
   const emote = (auraEmote ?? 'none') as SignatureEmoteKey;
 
@@ -2247,18 +2322,27 @@ const SignatureSummons3DInner: React.FC<SignatureSummons3DProps> = ({
     // 17 Procedural 3D Signature Emote VFX
     case 'gojo_infinite_void':
       return (
-        <GojoInfiniteVoidVfx isGhost={isGhost} reducedMotion={reducedMotion} />
+        <GojoInfiniteVoidVfx
+          isGhost={isGhost}
+          reducedMotion={reducedMotion}
+          skillAnchors={skillAnchors}
+        />
       );
     case 'piccolo_special_beam':
       return (
         <PiccoloSpecialBeamVfx
           isGhost={isGhost}
           reducedMotion={reducedMotion}
+          skillAnchors={skillAnchors}
         />
       );
     case 'gohan_beast_cannon':
       return (
-        <GohanBeastCannonVfx isGhost={isGhost} reducedMotion={reducedMotion} />
+        <GohanBeastCannonVfx
+          isGhost={isGhost}
+          reducedMotion={reducedMotion}
+          skillAnchors={skillAnchors}
+        />
       );
     case 'batman_dark_knight':
       return (
@@ -2270,13 +2354,27 @@ const SignatureSummons3DInner: React.FC<SignatureSummons3DProps> = ({
       );
     case 'saber_excalibur_oath':
       return (
-        <SaberExcaliburVfx isGhost={isGhost} reducedMotion={reducedMotion} />
+        <SaberExcaliburVfx
+          isGhost={isGhost}
+          reducedMotion={reducedMotion}
+          skillAnchors={skillAnchors}
+        />
       );
     case 'makima_bang':
-      return <MakimaBangVfx isGhost={isGhost} reducedMotion={reducedMotion} />;
+      return (
+        <MakimaBangVfx
+          isGhost={isGhost}
+          reducedMotion={reducedMotion}
+          skillAnchors={skillAnchors}
+        />
+      );
     case 'frieren_zoltraak':
       return (
-        <FrierenZoltraakVfx isGhost={isGhost} reducedMotion={reducedMotion} />
+        <FrierenZoltraakVfx
+          isGhost={isGhost}
+          reducedMotion={reducedMotion}
+          skillAnchors={skillAnchors}
+        />
       );
     case 'asuna_starburst_flash':
       return (

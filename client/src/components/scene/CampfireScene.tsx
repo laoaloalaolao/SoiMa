@@ -7,6 +7,7 @@ import { VillageEnvironment } from './VillageEnvironment';
 import { PlayerAvatar3D } from './PlayerAvatar3D';
 import { SceneEffects3D } from './SceneEffects3D';
 import { useDocumentHidden, useReducedMotion } from './sceneAssets';
+import { ESC_PRIORITY, useEscapeHandler } from '../../hooks/useEscapeManager';
 import { ROLE_INFO } from '../../config/constants';
 import type { CampfireSceneProps, Role } from '../../types/game';
 
@@ -237,20 +238,34 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
   const isSleeping =
     isNight && Boolean(me?.isAlive) && !privateState?.nightPrompt?.active;
 
+  const seatGeometryCacheRef = useRef<
+    Map<string, { position: [number, number, number]; rotationY: number }>
+  >(new Map());
+
   const seatedPlayers = useMemo(() => {
     const sorted = [...room.players].sort((a, b) => a.seatIndex - b.seatIndex);
     const total = Math.max(sorted.length, 1);
     const radius = Math.max(4.6, Math.min(8.4, 3.6 + sorted.length * 0.24));
+    const cache = seatGeometryCacheRef.current;
 
     return sorted.map((player, index) => {
-      const angle = (index / total) * Math.PI * 2;
-      const x = Math.sin(angle) * radius;
-      const z = Math.cos(angle) * radius;
-      const rotationY = Math.atan2(-x, -z);
+      const cacheKey = `${total}:${index}`;
+      let seatGeom = cache.get(cacheKey);
+      if (!seatGeom) {
+        const angle = (index / total) * Math.PI * 2;
+        const x = Math.sin(angle) * radius;
+        const z = Math.cos(angle) * radius;
+        const rotationY = Math.atan2(-x, -z);
+        seatGeom = {
+          position: [x, 0, z],
+          rotationY,
+        };
+        cache.set(cacheKey, seatGeom);
+      }
       return {
         player,
-        position: [x, 0, z] as [number, number, number],
-        rotationY,
+        position: seatGeom.position,
+        rotationY: seatGeom.rotationY,
       };
     });
   }, [room.players]);
@@ -274,16 +289,11 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
     return seatedPlayers.find((entry) => entry.player.id === focusedPlayerId) ?? null;
   }, [seatedPlayers, focusedPlayerId]);
 
-  useEffect(() => {
-    if (!focusedPlayerId || !onFocusPlayer) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onFocusPlayer(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [focusedPlayerId, onFocusPlayer]);
+  useEscapeHandler(
+    Boolean(focusedPlayerId && onFocusPlayer && !isSleeping),
+    ESC_PRIORITY.CAMERA,
+    () => onFocusPlayer?.(null)
+  );
 
   const checkTargetable = useCallback(
     (playerId: string, isAlive: boolean): boolean => {
@@ -301,13 +311,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
           return false;
         }
         const disabledIds = prompt.disabledTargetIds ?? [];
-        if (disabledIds.includes(playerId)) {
-          return false;
-        }
-        if (prompt.deadTargetIds && prompt.deadTargetIds.length > 0) {
-          return prompt.deadTargetIds.includes(playerId);
-        }
-        return true;
+        return !disabledIds.includes(playerId);
       }
 
       // All other phases disallow dead targets
@@ -320,12 +324,12 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
       }
 
       if (room.phase === 'DAY_VOTING') {
-        return Boolean(me?.isAlive);
+        return Boolean(me?.isAlive) && playerId !== myPlayerId;
       }
 
       if (isNight) {
         const prompt = privateState?.nightPrompt;
-        if (!prompt?.active || prompt.submitted) {
+        if (!prompt?.active || (prompt.submitted && room.phase !== 'NIGHT_WEREWOLF')) {
           return false;
         }
         const disabledIds = prompt.disabledTargetIds ?? [];
@@ -382,6 +386,27 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
     return new Set(privateState.dousedPlayerIds ?? []);
   }, [privateState?.role, privateState?.dousedPlayerIds]);
 
+  // Cap full multi-mesh/GLB signature summons to at most 4 simultaneous players
+  // (prioritizing local player & focused player) to prevent GPU overdraw & visual clutter
+  const fullSkillVfxPlayerIds = useMemo(() => {
+    const MAX_FULL_SKILL_VFX = 4;
+    const activeIds: string[] = [];
+    for (const p of room.players) {
+      const emote = p.appearance?.auraEmote;
+      if (emote && emote !== 'none') {
+        activeIds.push(p.id);
+      }
+    }
+    const allowed = new Set<string>();
+    if (myPlayerId && activeIds.includes(myPlayerId)) allowed.add(myPlayerId);
+    if (focusedPlayerId && activeIds.includes(focusedPlayerId)) allowed.add(focusedPlayerId);
+    for (const id of activeIds) {
+      if (allowed.size >= MAX_FULL_SKILL_VFX) break;
+      allowed.add(id);
+    }
+    return allowed;
+  }, [room.players, myPlayerId, focusedPlayerId]);
+
   const charmedSet = useMemo(() => {
     if (privateState?.role !== 'PIPER' && !privateState?.isCharmed) {
       return new Set<string>();
@@ -401,9 +426,9 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
     <div className="relative h-full w-full overflow-hidden select-none">
       <Canvas
         frameloop={isPageHidden ? 'never' : 'always'}
-        shadows={{ type: THREE.PCFShadowMap }}
-        dpr={[1, 1.5]}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        shadows={reducedMotion ? false : { type: THREE.PCFShadowMap }}
+        dpr={reducedMotion ? 1 : [1, 1.5]}
+        gl={{ antialias: !reducedMotion, powerPreference: 'high-performance' }}
         camera={{ fov: 50, near: 0.1, far: 120, position: [0, 7.2, 13.0] }}
       >
         <VillageEnvironment
@@ -469,6 +494,11 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
               isBloodMoon={isBloodMoon}
               knownWolfRole={knownWolfRole}
               voteCount={player.votesReceived ?? 0}
+              simplifySkillVfx={Boolean(
+                player.appearance?.auraEmote &&
+                  player.appearance.auraEmote !== 'none' &&
+                  !fullSkillVfxPlayerIds.has(player.id)
+              )}
               onSelect={onSelectPlayer}
             />
           );

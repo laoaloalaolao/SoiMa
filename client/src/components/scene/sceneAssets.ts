@@ -1733,20 +1733,27 @@ export function deriveNoseColor(skinHex: string): string {
   }
 }
 
+function readLiteModeAttribute(): boolean {
+  if (typeof document === 'undefined') return false;
+  return document.documentElement?.getAttribute('data-lite-mode') === 'true';
+}
+
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState<boolean>(() => {
+  const [osReduced, setOsReduced] = useState<boolean>(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return false;
     }
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
+  const [liteMode, setLiteMode] = useState<boolean>(readLiteModeAttribute);
+
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return;
     }
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onChange = () => setReduced(mq.matches);
+    const onChange = () => setOsReduced(mq.matches);
     onChange();
     if (typeof mq.addEventListener === 'function') {
       mq.addEventListener('change', onChange);
@@ -1756,7 +1763,25 @@ export function useReducedMotion(): boolean {
     return () => mq.removeListener(onChange);
   }, []);
 
-  return reduced;
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.documentElement) {
+      return;
+    }
+    const root = document.documentElement;
+    const sync = () => setLiteMode(root.getAttribute('data-lite-mode') === 'true');
+    sync();
+    if (typeof MutationObserver === 'undefined') {
+      return;
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(root, {
+      attributes: true,
+      attributeFilter: ['data-lite-mode'],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  return osReduced || liteMode;
 }
 
 export function useDocumentHidden(): boolean {

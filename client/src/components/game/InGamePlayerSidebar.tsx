@@ -127,10 +127,18 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
     const { reducedEffects } = useUiPreferences();
     const [width, setWidth] = useState<number>(DEFAULT_WIDTH);
     const resizingRef = useRef(false);
+    const dragCleanupRef = useRef<(() => void) | null>(null);
+
+    useEffect(() => {
+      return () => {
+        dragCleanupRef.current?.();
+      };
+    }, []);
 
     const startResize = useCallback(
       (event: React.MouseEvent<HTMLDivElement>) => {
         event.preventDefault();
+        dragCleanupRef.current?.();
         resizingRef.current = true;
         const startX = event.clientX;
         const startWidth = width;
@@ -144,12 +152,20 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
           setWidth(next);
         };
 
-        const onUp = () => {
+        const cleanup = () => {
           resizingRef.current = false;
           window.removeEventListener('mousemove', onMove);
           window.removeEventListener('mouseup', onUp);
+          if (dragCleanupRef.current === cleanup) {
+            dragCleanupRef.current = null;
+          }
         };
 
+        const onUp = () => {
+          cleanup();
+        };
+
+        dragCleanupRef.current = cleanup;
         window.addEventListener('mousemove', onMove);
         window.addEventListener('mouseup', onUp);
       },
@@ -365,7 +381,7 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
                   alt={p.name}
                   loading="lazy"
                   decoding="async"
-                  className={`h-full w-full object-cover object-top ${
+                  className={`h-full w-full object-cover object-[50%_20%] ${
                     p.isAlive ? '' : 'grayscale opacity-60'
                   }`}
                 />
@@ -710,7 +726,7 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
                     src={portraitUrl}
                     alt={p.name}
                     loading="lazy"
-                    className="h-full w-full object-cover object-top"
+                    className="h-full w-full object-cover object-[50%_20%]"
                   />
                 </button>
               );

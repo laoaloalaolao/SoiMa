@@ -77,7 +77,7 @@ export interface LobbyScreenProps {
   gameVolume: number;
   emoteMusicSnapshot?: EmoteMusicSnapshot;
   onSelectEmote?: (emoteId: AuraEmoteId) => void;
-  onCreateRoom: (name: string, appearance: PlayerAppearance) => void;
+  onCreateRoom?: (name: string, appearance: PlayerAppearance) => void;
   onJoinRoom: (code: string, name: string, appearance: PlayerAppearance) => void;
   onLeaveRoom: () => void;
   onUpdateAppearance: (appearance: PlayerAppearance) => void;
@@ -182,7 +182,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   gameVolume,
   emoteMusicSnapshot,
   onSelectEmote,
-  onCreateRoom: _onCreateRoom,
   onJoinRoom,
   onLeaveRoom,
   onUpdateAppearance,
@@ -283,6 +282,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
     let cancelled = false;
     let attempts = 0;
+    let pollTimerId: number | null = null;
     const pollPublicUrl = async () => {
       if (cancelled) return;
       attempts += 1;
@@ -299,12 +299,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         // Ignore transient fetch errors
       }
       if (!cancelled && attempts < 20) {
-        window.setTimeout(pollPublicUrl, 2000);
+        pollTimerId = window.setTimeout(() => {
+          void pollPublicUrl();
+        }, 2000);
       }
     };
     void pollPublicUrl();
     return () => {
       cancelled = true;
+      if (pollTimerId !== null) {
+        window.clearTimeout(pollTimerId);
+      }
     };
   }, []);
 
@@ -660,7 +665,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   src={selectedCharacterPortraitUrl}
                   alt=""
                   aria-hidden="true"
-                  className="h-full w-full object-cover object-top"
+                  className="h-full w-full object-cover object-[50%_20%]"
                 />
               </span>
               <span className="max-w-[96px] truncate">
@@ -1156,7 +1161,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
       {/* Leave Room Confirmation Modal */}
       <GameModal
         open={leaveConfirmOpen}
-        onClose={() => setLeaveConfirmOpen(false)}
+        onClose={() => {
+          if (!isLeavingRoom) setLeaveConfirmOpen(false);
+        }}
         title={t.leaveRoom}
         icon={<LogOut className="h-4 w-4" />}
         tone="vermilion"
@@ -1175,8 +1182,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               variant="vermilion"
               size="sm"
               loading={isLeavingRoom}
+              disabled={isLeavingRoom}
               onClick={() => {
-                setLeaveConfirmOpen(false);
+                if (isLeavingRoom) return;
                 onLeaveRoom();
               }}
             >

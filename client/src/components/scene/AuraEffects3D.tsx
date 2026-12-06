@@ -11,7 +11,7 @@ import { useSceneAssets } from './sceneAssets';
 import { useKurumiAssets } from './kurumiAssets';
 import { useChibiAnimeAssets } from './chibiAnimeAssets';
 import { useChibiFemaleAssets } from './chibiFemaleRosterAssets';
-import { SignatureSummons3D } from './SignatureSummons3D';
+import { SignatureSummons3D, type SkillBoneAnchors } from './SignatureSummons3D';
 
 export interface AuraEffects3DProps {
   characterSkin?: CharacterSkinId;
@@ -27,6 +27,9 @@ export interface AuraEffects3DProps {
   hideProceduralBoo?: boolean;
   centerZ?: number;
   bodyOffsetY?: number;
+  skillAnchors?: SkillBoneAnchors;
+  /** When >4 players trigger skills simultaneously, skip heavy summons on capped remote avatars. */
+  simplifySkillVfx?: boolean;
 }
 
 const SKIN_CAPE_CONFIG: Partial<
@@ -145,6 +148,8 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
   hideProceduralBoo = false,
   centerZ = 0,
   bodyOffsetY = 0,
+  skillAnchors,
+  simplifySkillVfx = false,
 }) => {
   const assets = useSceneAssets();
   const kurumiAssets = useKurumiAssets(characterSkin === 'kurumi_tokisaki');
@@ -1227,13 +1232,14 @@ const AuraEffects3DInner: React.FC<AuraEffects3DProps> = ({
       )}
 
       {/* Character-Exclusive 3D Signature Summons & VFX (lazy GLB + procedural across all 23 skins) */}
-      {hasEmote && (
+      {hasEmote && !simplifySkillVfx && (
         <group position={[0, 0, centerZ]}>
           <SignatureSummons3D
             characterSkin={characterSkin}
             auraEmote={auraEmote}
             isGhost={isGhost}
             reducedMotion={reducedMotion}
+            skillAnchors={skillAnchors}
           />
         </group>
       )}

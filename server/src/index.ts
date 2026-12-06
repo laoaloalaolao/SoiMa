@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import { createServer } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,28 +9,46 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { RoomManager } from './roomManager.js';
 import { GameEngine } from './gameEngine.js';
-import { registerSocketHandlers } from './socketHandlers.js';
+import {
+  emitFilteredVoicePeers,
+  registerSocketHandlers,
+} from './socketHandlers.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 const rawOrigin = (process.env.CLIENT_ORIGIN || '*').trim();
-const corsOrigin =
-  rawOrigin === '*'
-    ? true
-    : rawOrigin
-        .split(',')
-        .map((o) => o.trim())
-        .filter(Boolean);
+const isWildcardOrigin = rawOrigin === '*';
+const corsOrigin = isWildcardOrigin
+  ? '*'
+  : rawOrigin
+      .split(',')
+      .map((o) => o.trim())
+      .filter(Boolean);
+const corsCredentials = !isWildcardOrigin;
+const PUBLIC_URL_ADMIN_SECRET = (process.env.PUBLIC_URL_ADMIN_SECRET || '').trim();
+
+function timingSafeSecretEqual(provided: string, expected: string): boolean {
+  const a = Buffer.from(provided, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+function isLoopbackAddress(addr: string | undefined): boolean {
+  if (!addr) return false;
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(cors({ origin: corsOrigin, credentials: true }));
-app.use(express.json());
+app.use(cors({ origin: corsOrigin, credentials: corsCredentials }));
+app.use(express.json({ limit: '100kb' }));
 
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
+  maxHttpBufferSize: 64 * 1024,
   cors: {
     origin: corsOrigin,
-    credentials: true,
+    credentials: corsCredentials,
   },
 });
 
@@ -39,7 +57,14 @@ const roomManager = new RoomManager();
 const gameEngine = new GameEngine({
   roomManager,
   onRoomState: (room, publicState) => {
-    if (room.settings.rules.hideExactRoleList && room.phase !== 'GAME_OVER') {
+    const isActiveGame = room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER';
+    if (room.voicePeerIds.size > 0) {
+      emitFilteredVoicePeers(io, room);
+    }
+    const needsPerViewerState =
+      (room.settings.rules.hideExactRoleList && room.phase !== 'GAME_OVER') ||
+      (room.voicePeerIds.size > 0 && isActiveGame);
+    if (needsPerViewerState) {
       for (const p of room.players) {
         if (!p.isBot && p.socketId) {
           io.to(p.socketId).emit(
@@ -104,14 +129,27 @@ app.get('/api/public-url', (_req, res) => {
 });
 
 app.post('/api/public-url', (req, res) => {
-  const remote = req.socket.remoteAddress || '';
-  const isLocal =
-    remote === '127.0.0.1' ||
-    remote === '::1' ||
-    remote === '::ffff:127.0.0.1';
-  if (!isLocal) {
-    res.status(403).json({ ok: false, error: 'Forbidden' });
-    return;
+  if (PUBLIC_URL_ADMIN_SECRET) {
+    const authHeader = req.get('authorization') || '';
+    const bearer = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    const headerSecret = (req.get('x-admin-secret') || '').trim();
+    const provided = bearer || headerSecret;
+    if (!provided || !timingSafeSecretEqual(provided, PUBLIC_URL_ADMIN_SECRET)) {
+      res.status(403).json({ ok: false, error: 'Forbidden' });
+      return;
+    }
+  } else {
+    const remote = req.socket.remoteAddress || '';
+    const clientIp = req.ip || '';
+    const hasForwarded = Boolean(req.get('x-forwarded-for'));
+    const isLocal =
+      !hasForwarded && isLoopbackAddress(remote) && isLoopbackAddress(clientIp);
+    if (!isLocal) {
+      res.status(403).json({ ok: false, error: 'Forbidden' });
+      return;
+    }
   }
 
   const raw = req.body?.publicUrl;

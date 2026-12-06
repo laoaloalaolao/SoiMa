@@ -763,16 +763,16 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
           </GameButton>
         )}
 
-        {showMusicBanner && activeTrack && (
+        {((showMusicBanner && activeTrack) || currentAuraEmote !== 'none') && (
           <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-[var(--border-gold)] bg-[var(--paper-gold-tint)] p-2.5">
             <div className="flex min-w-0 items-center gap-2">
               <Music className="h-4 w-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
               <div className="min-w-0">
                 <p className="truncate text-xs font-extrabold text-[var(--ink-primary)]">
-                  {activeTrack.title}
+                  {showMusicBanner && activeTrack ? activeTrack.title : currentEmoteMeta.label}
                 </p>
                 <p className="truncate text-[10px] font-bold text-[var(--ink-secondary)]">
-                  {activeTrack.artist}
+                  {showMusicBanner && activeTrack ? activeTrack.artist : 'Đang biểu diễn Emote'}
                 </p>
               </div>
             </div>
@@ -827,7 +827,11 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                   type="button"
                   aria-pressed={active}
                   data-keep-ink={active ? 'true' : undefined}
-                  onClick={() => onSetAuraState({ auraPose: pose.value })}
+                  onClick={() =>
+                    onSetAuraState({
+                      auraPose: active && pose.value !== 'none' ? 'none' : pose.value,
+                    })
+                  }
                   className={`flex min-h-[38px] items-center gap-1.5 rounded-lg border-2 px-2 py-1 text-left transition-colors ${
                     active
                       ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
@@ -868,7 +872,9 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                       data-testid={`hud-signature-emote-${emote.value}`}
                       aria-pressed={active}
                       data-keep-ink={active ? 'true' : undefined}
-                      onClick={() => onSetAuraState({ auraEmote: emote.value })}
+                      onClick={() =>
+                        onSetAuraState({ auraEmote: active ? 'none' : emote.value })
+                      }
                       className={`game-btn-sheen flex w-full flex-col gap-1 rounded-xl border-2 px-3 py-2 text-left shadow-paper-xs transition-colors ${
                         active
                           ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14]'
@@ -894,7 +900,12 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                     key={emote.value}
                     type="button"
                     aria-pressed={emote.isFormToggle ? undefined : active}
-                    onClick={() => onSetAuraState({ auraEmote: emote.value })}
+                    onClick={() =>
+                      onSetAuraState({
+                        auraEmote:
+                          !emote.isFormToggle && active ? 'none' : emote.value,
+                      })
+                    }
                     className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border-2 px-2.5 py-1.5 text-left transition-colors ${
                       active
                         ? 'border-[var(--vermilion-fill)] bg-[var(--vermilion-paper)] text-[var(--vermilion-ink)]'
@@ -928,7 +939,12 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                   key={emote.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => onSetAuraState({ auraEmote: emote.value })}
+                  onClick={() =>
+                    onSetAuraState({
+                      auraEmote:
+                        active && emote.value !== 'none' ? 'none' : emote.value,
+                    })
+                  }
                   className={`flex min-h-[36px] w-full items-center justify-between gap-2 rounded-lg border-2 px-2.5 py-1 text-left transition-colors ${
                     active
                       ? 'border-[var(--jade-fill)] bg-[var(--jade-paper)] text-[var(--jade-ink)]'

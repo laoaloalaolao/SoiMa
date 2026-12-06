@@ -18,3 +18,7 @@ tools/
 graphify-out/
 .graphify_*
 
+# Raw external 3D model archives
+Model/
+
+

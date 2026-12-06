@@ -398,7 +398,6 @@ export interface NightPrompt {
   noFirstNightKillActive?: boolean;
   dousedPlayerIds?: string[];
   charmedPlayerIds?: string[];
-  deadTargetIds?: string[];
 }
 
 export interface SeerResult {
@@ -463,7 +462,6 @@ export interface PrivatePlayerState {
   nightPrompt: NightPrompt | null;
   canHunterShoot: boolean;
   privateNotices: string[];
-  sessionToken?: string;
 }
 
 export type ChatChannel = 'PUBLIC' | 'WEREWOLF' | 'GHOST' | 'SYSTEM';
@@ -566,6 +564,7 @@ export interface VoiceAudioSnapshot {
 export interface SoundServiceApi {
   getVolume(): number;
   setVolume(v: number): void;
+  onVolumeChange?(listener: (volume: number) => void): () => void;
   unlock(): Promise<void>;
   playPhaseCue(phase: GamePhase): void;
   playCardFlip(): void;

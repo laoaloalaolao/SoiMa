@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Award,
   Bot,
@@ -151,6 +151,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(
     const { isActionPending } = useGameApp();
     const isPlayAgainPending = isActionPending('playAgain');
     const isLeavePending = isActionPending('leaveRoom');
+    const [minimized, setMinimized] = useState(false);
 
     const winnerMeta = getWinnerMeta(room.winner?.faction);
     const isHost = room.hostId === myPlayerId;
@@ -175,10 +176,57 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(
         <Trophy className="h-5 w-5" />
       );
 
+    if (minimized) {
+      return (
+        <div className="fixed inset-x-3 bottom-4 z-40 flex justify-center pointer-events-none">
+          <GamePanel
+            variant={winnerMeta.panelVariant}
+            padding="sm"
+            ornate
+            className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 px-4 py-2 animate-panel-in"
+          >
+            <GameBadge variant={winnerMeta.badgeVariant} size="md" icon={headerIcon}>
+              {winnerMeta.title}
+            </GameBadge>
+            <GameButton
+              variant="gold"
+              size="sm"
+              onClick={() => setMinimized(false)}
+              leftIcon={<Trophy className="h-3.5 w-3.5" />}
+            >
+              Xem bảng kết quả
+            </GameButton>
+            {isHost && (
+              <GameButton
+                variant="jade"
+                size="sm"
+                onClick={onPlayAgain}
+                loading={isPlayAgainPending}
+                disabled={isLeavePending}
+                leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+              >
+                Chơi Lại
+              </GameButton>
+            )}
+            <GameButton
+              variant="lacquer"
+              size="sm"
+              onClick={onLeaveRoom}
+              loading={isLeavePending}
+              disabled={isPlayAgainPending}
+              leftIcon={<LogOut className="h-3.5 w-3.5" />}
+            >
+              Rời Phòng
+            </GameButton>
+          </GamePanel>
+        </div>
+      );
+    }
+
     return (
       <GameModal
         open
-        onClose={onLeaveRoom}
+        onClose={() => setMinimized(true)}
         title={winnerMeta.title}
         icon={headerIcon}
         size="xl"
@@ -301,7 +349,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(
                           src={portraitUrl}
                           alt={p.name}
                           loading="lazy"
-                          className={`h-full w-full object-cover object-top ${
+                          className={`h-full w-full object-cover object-[50%_20%] ${
                             p.isAlive ? '' : 'grayscale opacity-60'
                           }`}
                         />

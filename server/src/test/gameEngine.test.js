@@ -950,12 +950,13 @@ describe('GameEngine Black-Box Acceptance Suite (v3.0 Overhaul)', () => {
       expect(room.dayNumber).toBe(2);
       expect(room.phase).toBe('NIGHT_WEREWOLF');
 
-      // Branch 2: skipDiscussion majority
+      // Branch 2: skipDiscussion >= 2/3 living humans (ceil(5 * 2 / 3) = 4)
       engine.setForcedEvent(room.roomCode, 'PEACE_DAY');
       engine.startDayDiscussion(room);
       engine.skipDiscussion(room, room.players[0].id);
       engine.skipDiscussion(room, room.players[1].id);
       engine.skipDiscussion(room, room.players[2].id);
+      engine.skipDiscussion(room, room.players[3].id);
       expect(room.dayNumber).toBe(3);
       expect(room.phase).toBe('NIGHT_WEREWOLF');
     });
@@ -1039,9 +1040,22 @@ describe('GameEngine Black-Box Acceptance Suite (v3.0 Overhaul)', () => {
       const pubNonHost = roomManager.getPublicRoomState(room, villager.id);
       const pubHost = roomManager.getPublicRoomState(room, 'p0');
 
-      // Non-host sees empty roleCounts; host sees real roleCounts
+      // Active game: both non-host and host have roleCounts & setupSummary masked under hideExactRoleList
       expect(Object.values(pubNonHost.settings.roleCounts).every((c) => c === 0)).toBe(true);
-      expect(pubHost.settings.roleCounts.ARSONIST).toBe(1);
+      expect(Object.values(pubHost.settings.roleCounts).every((c) => c === 0)).toBe(true);
+      expect(pubNonHost.setupSummary.factionCounts).toEqual({ VILLAGER: 0, WEREWOLF: 0, NEUTRAL: 0 });
+      expect(pubHost.setupSummary.factionCounts).toEqual({ VILLAGER: 0, WEREWOLF: 0, NEUTRAL: 0 });
+      expect(pubHost.setupSummary.totalWeight).toBe(0);
+
+      // LOBBY: host sees real roleCounts while non-host stays masked; GAME_OVER: both see real roleCounts
+      const originalPhase = room.phase;
+      room.phase = 'LOBBY';
+      expect(roomManager.getPublicRoomState(room, 'p0').settings.roleCounts.ARSONIST).toBe(1);
+      expect(roomManager.getPublicRoomState(room, villager.id).settings.roleCounts.ARSONIST).toBe(0);
+      room.phase = 'GAME_OVER';
+      expect(roomManager.getPublicRoomState(room, 'p0').settings.roleCounts.ARSONIST).toBe(1);
+      expect(roomManager.getPublicRoomState(room, villager.id).settings.roleCounts.ARSONIST).toBe(1);
+      room.phase = originalPhase;
 
       // No unrevealed roles or secret lists leaked on PublicRoomState
       expect(pubNonHost.players.every((p) => p.revealedRole === null)).toBe(true);
@@ -1146,7 +1160,7 @@ describe('GameEngine Black-Box Acceptance Suite (v3.0 Overhaul)', () => {
       expect(s1New.received.some((e) => e.event === 'game:private_state')).toBe(true);
       expect(s1New.received.some((e) => e.event === 'webrtc:voice_peers')).toBe(true);
 
-      // WebRTC voice join + signal uses stable player.id (not socket.id!) + silenced mic_state
+      // WebRTC voice join + dead guest blocked from signaling living host / sending mic_state in active game
       s0.trigger('webrtc:join_voice');
       s1New.trigger('webrtc:join_voice');
       expect(Array.from(room.voicePeerIds)).toEqual([hostRes.playerId, guestRes.playerId]);
@@ -1157,10 +1171,22 @@ describe('GameEngine Black-Box Acceptance Suite (v3.0 Overhaul)', () => {
         type: 'offer',
         payload: { sdp: 'fake' },
       });
+      expect(s0.received.find((e) => e.event === 'webrtc:signal')).toBeUndefined();
+
+      s1New.trigger('webrtc:mic_state', { muted: false });
+      expect(s0.received.find((e) => e.event === 'webrtc:peer_mic_state')).toBeUndefined();
+
+      // Living-to-living signaling succeeds (uses stable player.id) + silenced living player forces muted: true
+      room.players[1].isAlive = true;
+      s0.received.length = 0;
+      s1New.trigger('webrtc:signal', {
+        toPlayerId: hostRes.playerId,
+        type: 'offer',
+        payload: { sdp: 'fake' },
+      });
       const sigMsg = s0.received.find((e) => e.event === 'webrtc:signal');
       expect(sigMsg?.payload.fromPlayerId).toBe(guestRes.playerId);
 
-      // Silenced player forces muted: true on mic_state
       room.silencedPlayerId = guestRes.playerId;
       s0.received.length = 0;
       s1New.trigger('webrtc:mic_state', { muted: false });

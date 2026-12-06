@@ -268,6 +268,8 @@ interface TrackOutputBus {
   wetInput: AudioNode;
 }
 
+const MAX_MUSIC_AUDIO_CACHE = 6;
+
 export class EmoteMusicService implements EmoteMusicServiceApi {
   private ctx: AudioContext | null = null;
   private musicGain: GainNode | null = null;
@@ -606,10 +608,21 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
 
     try {
       let audio = this.audioCache.get(trackId);
-      if (!audio) {
+      if (audio) {
+        this.audioCache.delete(trackId);
+        this.audioCache.set(trackId, audio);
+      } else {
         audio = new Audio(originalUrl);
         audio.preload = 'auto';
         this.audioCache.set(trackId, audio);
+        if (this.audioCache.size > MAX_MUSIC_AUDIO_CACHE) {
+          for (const [oldestKey, oldestAudio] of this.audioCache.entries()) {
+            if (this.audioCache.size <= MAX_MUSIC_AUDIO_CACHE) break;
+            if (oldestKey === trackId || oldestAudio === this.activeHtmlAudio) continue;
+            this.audioCache.delete(oldestKey);
+            this.releaseHtmlAudio(oldestAudio);
+          }
+        }
       }
       audio.loop = true;
       audio.currentTime = 0;
@@ -696,8 +709,20 @@ export class EmoteMusicService implements EmoteMusicServiceApi {
     this.emitSnapshot();
   }
 
+  private releaseHtmlAudio(audio: HTMLAudioElement): void {
+    try {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.src = '';
+      audio.load?.();
+    } catch {
+      // Ignore detached HTMLAudioElement teardown errors
+    }
+  }
+
   dispose(): void {
     this.clearActiveAudio();
+    this.audioCache.forEach((audio) => this.releaseHtmlAudio(audio));
     this.audioCache.clear();
     this.listeners.clear();
     this.volumeListeners.clear();

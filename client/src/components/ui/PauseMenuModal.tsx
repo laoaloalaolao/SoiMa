@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -50,10 +50,24 @@ export const PauseMenuModal = React.memo<PauseMenuModalProps>(function PauseMenu
   const t = getUiStrings(language);
 
   const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const wasLeavingRef = useRef(false);
 
   useEffect(() => {
-    if (!open) setConfirmingLeave(false);
+    if (!open) {
+      setConfirmingLeave(false);
+      wasLeavingRef.current = false;
+    }
   }, [open]);
+
+  useEffect(() => {
+    if (leaving) {
+      wasLeavingRef.current = true;
+    } else if (wasLeavingRef.current) {
+      wasLeavingRef.current = false;
+      setConfirmingLeave(false);
+      onClose();
+    }
+  }, [leaving, onClose]);
 
   const aliveCount = room ? room.players.filter((p) => p.isAlive).length : 0;
   const totalCount = room ? room.players.length : 0;
@@ -216,8 +230,9 @@ export const PauseMenuModal = React.memo<PauseMenuModalProps>(function PauseMenu
                   variant="vermilion"
                   size="sm"
                   loading={leaving}
+                  disabled={leaving}
                   onClick={() => {
-                    onClose();
+                    if (leaving) return;
                     onLeaveRoom();
                   }}
                 >

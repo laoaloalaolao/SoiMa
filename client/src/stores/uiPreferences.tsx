@@ -53,7 +53,7 @@ const DEFAULT_PREFS: UiPreferencesState = {
 
 function clamp01(v: number, fallback: number): number {
   if (!Number.isFinite(v)) return fallback;
-  return Math.max(0, Math.min(1, Math.round(v * 20) / 20));
+  return Math.max(0, Math.min(1, Math.round(v * 100) / 100));
 }
 
 function loadPrefs(): UiPreferencesState {
@@ -159,18 +159,55 @@ export const UiPreferencesProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [prefs, resolvedTheme]);
 
-  // Sync audio volumes with game audio services
+  // Sync audio volumes with game audio services (Settings -> Services)
   useEffect(() => {
     const effectiveSfx = clamp01(prefs.masterVolume * prefs.sfxVolume, 0.65);
     const effectiveBgm = clamp01(prefs.masterVolume * prefs.bgmVolume, 0.7);
     setUiSfxVolume(effectiveSfx);
-    if (Math.abs(soundService.getVolume() - effectiveSfx) > 0.01) {
+    if (Math.abs(soundService.getVolume() - effectiveSfx) > 0.005) {
       soundService.setVolume(effectiveSfx);
     }
-    if (Math.abs(emoteMusicService.getVolume() - effectiveBgm) > 0.01) {
+    if (Math.abs(emoteMusicService.getVolume() - effectiveBgm) > 0.005) {
       emoteMusicService.setVolume(effectiveBgm);
     }
   }, [prefs.masterVolume, prefs.sfxVolume, prefs.bgmVolume]);
+
+  // Reverse-sync direct service volume changes (VoiceAudioControls / CharacterStudio -> Settings & UI SFX)
+  useEffect(() => {
+    const unsubSfx = soundService.onVolumeChange((nextVol) => {
+      const clamped = clamp01(nextVol, DEFAULT_PREFS.sfxVolume);
+      setUiSfxVolume(clamped);
+      setPrefs((prev) => {
+        const currentEffective = clamp01(prev.masterVolume * prev.sfxVolume, 0.65);
+        if (Math.abs(currentEffective - clamped) <= 0.005) {
+          return prev;
+        }
+        const nextMaster = prev.masterVolume <= 0.01 && clamped > 0.01 ? 1 : prev.masterVolume;
+        const nextSfx =
+          nextMaster > 0.01 ? clamp01(clamped / nextMaster, prev.sfxVolume) : clamped;
+        return { ...prev, masterVolume: nextMaster, sfxVolume: nextSfx };
+      });
+    });
+
+    const unsubBgm = emoteMusicService.onVolumeChange((nextVol) => {
+      const clamped = clamp01(nextVol, DEFAULT_PREFS.bgmVolume);
+      setPrefs((prev) => {
+        const currentEffective = clamp01(prev.masterVolume * prev.bgmVolume, 0.7);
+        if (Math.abs(currentEffective - clamped) <= 0.005) {
+          return prev;
+        }
+        const nextMaster = prev.masterVolume <= 0.01 && clamped > 0.01 ? 1 : prev.masterVolume;
+        const nextBgm =
+          nextMaster > 0.01 ? clamp01(clamped / nextMaster, prev.bgmVolume) : clamped;
+        return { ...prev, masterVolume: nextMaster, bgmVolume: nextBgm };
+      });
+    });
+
+    return () => {
+      unsubSfx();
+      unsubBgm();
+    };
+  }, []);
 
   const setThemeMode = useCallback((themeMode: ThemeMode) => {
     setPrefs((prev) => ({ ...prev, themeMode }));

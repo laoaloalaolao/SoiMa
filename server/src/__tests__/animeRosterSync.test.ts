@@ -564,29 +564,30 @@ describe('Anime Character Roster, Exclusive Emotes & Dual-Form Multiplayer Sync'
     );
     expect(toggleAckOk).toBe(true);
 
-    // Both host and guest receive room:state with Kurumi at characterForm: 1 and auraEmote: 'none'
-    const guestViewAfterShift = getLatestRoomState(guestSocket);
-    const hostFromGuestView = guestViewAfterShift?.players.find((p) => p.id === hostId);
-    expect(hostFromGuestView?.appearance.characterSkin).toBe('kurumi_tokisaki');
-    expect(hostFromGuestView?.appearance.characterForm).toBe(1);
-    expect(hostFromGuestView?.appearance.auraEmote).toBe('none');
+    // Both host and guest receive lightweight room:player_aura delta with Kurumi at characterForm: 1 and auraEmote: 'none'
+    const getLatestAuraDelta = (sock: { received: Array<{ event: string; payload: unknown }> }, targetId: string) => {
+      const hits = sock.received.filter(
+        (m) => m.event === 'room:player_aura' && (m.payload as { playerId?: string })?.playerId === targetId,
+      );
+      return hits.length > 0 ? (hits[hits.length - 1].payload as { characterForm?: number; auraEmote?: string }) : undefined;
+    };
+    const hostDeltaOnGuest = getLatestAuraDelta(guestSocket, hostId);
+    expect(hostDeltaOnGuest?.characterForm).toBe(1);
+    expect(hostDeltaOnGuest?.auraEmote).toBe('none');
 
     // Guest activates exclusive emote and shifts to Human form (0 -> 1)
     guestSocket.trigger('room:set_aura_state', { auraEmote: 'rimuru_form_shift' });
     guestSocket.trigger('room:set_aura_state', { auraEmote: 'rimuru_predator_bounce' });
 
-    const hostViewAfterGuestEmote = getLatestRoomState(hostSocket);
-    const guestFromHostView = hostViewAfterGuestEmote?.players.find((p) => p.id === guestId);
-    expect(guestFromHostView?.appearance.characterSkin).toBe('rimuru_tempest');
-    expect(guestFromHostView?.appearance.characterForm).toBe(1);
-    expect(guestFromHostView?.appearance.auraEmote).toBe('rimuru_predator_bounce');
+    const guestDeltaOnHost = getLatestAuraDelta(hostSocket, guestId);
+    expect(guestDeltaOnHost?.characterForm).toBe(1);
+    expect(guestDeltaOnHost?.auraEmote).toBe('rimuru_predator_bounce');
 
     // Unauthorized cross-skin emote over socket does NOT flip characterForm and resets auraEmote to 'none'
     guestSocket.trigger('room:set_aura_state', { auraEmote: 'kurumi_form_shift' });
-    const hostViewAfterUnauthorized = getLatestRoomState(hostSocket);
-    const guestAfterUnauthorized = hostViewAfterUnauthorized?.players.find((p) => p.id === guestId);
-    expect(guestAfterUnauthorized?.appearance.characterForm).toBe(1);
-    expect(guestAfterUnauthorized?.appearance.auraEmote).toBe('none');
+    const guestAfterUnauthorized = getLatestAuraDelta(hostSocket, guestId);
+    expect(guestAfterUnauthorized?.characterForm).toBe(1);
+    expect(guestAfterUnauthorized?.auraEmote).toBe('none');
 
     // Re-equip rimuru_predator_bounce before disconnect + mid-match room:rejoin
     guestSocket.trigger('room:set_aura_state', { auraEmote: 'rimuru_predator_bounce' });

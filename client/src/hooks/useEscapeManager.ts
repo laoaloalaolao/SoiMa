@@ -65,7 +65,7 @@ function onGlobalKeyDown(event: KeyboardEvent): void {
 
   if (top) {
     event.preventDefault();
-    event.stopPropagation();
+    event.stopImmediatePropagation();
     top.handler();
   }
 }

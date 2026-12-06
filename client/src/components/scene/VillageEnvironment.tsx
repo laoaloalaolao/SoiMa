@@ -948,7 +948,7 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
       {/* Atmospheric Lighting */}
       <directionalLight
         ref={dirLightRef}
-        castShadow
+        castShadow={!reducedMotion}
         position={[20, 18, 16]}
         intensity={1.35}
         color="#ffd6a5"
@@ -1171,28 +1171,25 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
         <instancedMesh
           ref={trunkInstancedRef}
           args={[sharedGeometries.trunk, sharedMaterials.pineTrunk, pineTrees.length]}
-          castShadow
+          castShadow={!reducedMotion}
           receiveShadow
           frustumCulled={false}
         />
         <instancedMesh
           ref={coneBottomInstancedRef}
           args={[sharedGeometries.coneBottom, sharedMaterials.pineFoliage, pineTrees.length]}
-          castShadow
           receiveShadow
           frustumCulled={false}
         />
         <instancedMesh
           ref={coneMidInstancedRef}
           args={[sharedGeometries.coneMid, sharedMaterials.pineFoliage, pineTrees.length]}
-          castShadow
           receiveShadow
           frustumCulled={false}
         />
         <instancedMesh
           ref={coneTopInstancedRef}
           args={[sharedGeometries.coneTop, sharedMaterials.pineFoliage, pineTrees.length]}
-          castShadow
           receiveShadow
           frustumCulled={false}
         />
