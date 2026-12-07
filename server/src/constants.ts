@@ -26,11 +26,13 @@ export const ALL_ROLE_IDS: RoleId[] = [
   'ELDER',
   'SILENCER',
   'SEER',
+  'APPRENTICE_SEER',
   'CUPID',
   'CURSED',
   'MAYOR',
   'DETECTIVE',
   'MEDIUM',
+  'NECROMANCER',
   'KNIGHT',
   'WEREWOLF',
   'WOLF_CUB',
@@ -39,6 +41,7 @@ export const ALL_ROLE_IDS: RoleId[] = [
   'SHADOW_WOLF',
   'WHITE_WOLF',
   'TANNER',
+  'EXECUTIONER',
   'SERIAL_KILLER',
   'ARSONIST',
   'PIPER',
@@ -56,23 +59,26 @@ export const NIGHT_PHASES: GamePhase[] = [
   'NIGHT_ARSONIST',
   'NIGHT_PIPER',
   'NIGHT_MEDIUM',
+  'NIGHT_NECROMANCER',
   'NIGHT_SEER',
   'NIGHT_DETECTIVE',
 ];
 
 export const PHASE_FIXED_DURATIONS = {
+  ROLE_DRAFT_TURN: 15,
   ROLE_REVEAL: 8,
   MORNING_ANNOUNCEMENT: 6,
   VOTE_RESULT: 6,
   HUNTER_SHOT: 15,
   ALPHA_WOLF: 15,
+  NIGHT_NECROMANCER: 45,
   DEAD_ROLE_FAKE_DELAY_MIN: 4,
   DEAD_ROLE_FAKE_DELAY_MAX: 7,
 } as const;
 
 export const DEFAULT_RULE_MODIFIERS: RuleModifiers = {
-  bodyguardCanSelfProtect: true,
-  witchCanSelfSaveNight1: true,
+  bodyguardCanSelfProtect: false,
+  witchCanSelfSaveNight1: false,
   witchCanUseBothPotionsSameNight: false,
   serialKillerImmuneToWolf: true,
   hideExactRoleList: false,
@@ -91,11 +97,13 @@ export function createEmptyRoleCounts(): Record<RoleId, number> {
     ELDER: 0,
     SILENCER: 0,
     SEER: 0,
+    APPRENTICE_SEER: 0,
     CUPID: 0,
     CURSED: 0,
     MAYOR: 0,
     DETECTIVE: 0,
     MEDIUM: 0,
+    NECROMANCER: 0,
     KNIGHT: 0,
     WEREWOLF: 0,
     WOLF_CUB: 0,
@@ -104,6 +112,7 @@ export function createEmptyRoleCounts(): Record<RoleId, number> {
     SHADOW_WOLF: 0,
     WHITE_WOLF: 0,
     TANNER: 0,
+    EXECUTIONER: 0,
     SERIAL_KILLER: 0,
     ARSONIST: 0,
     PIPER: 0,
@@ -119,11 +128,13 @@ export function createDefaultRolePins(): Record<RoleId, RolePinState> {
     ELDER: 'POOL',
     SILENCER: 'POOL',
     SEER: 'POOL',
+    APPRENTICE_SEER: 'POOL',
     CUPID: 'POOL',
     CURSED: 'POOL',
     MAYOR: 'POOL',
     DETECTIVE: 'POOL',
     MEDIUM: 'POOL',
+    NECROMANCER: 'POOL',
     KNIGHT: 'POOL',
     WEREWOLF: 'POOL',
     WOLF_CUB: 'POOL',
@@ -132,6 +143,7 @@ export function createDefaultRolePins(): Record<RoleId, RolePinState> {
     SHADOW_WOLF: 'POOL',
     WHITE_WOLF: 'POOL',
     TANNER: 'POOL',
+    EXECUTIONER: 'POOL',
     SERIAL_KILLER: 'POOL',
     ARSONIST: 'POOL',
     PIPER: 'POOL',
@@ -153,14 +165,16 @@ export const DEFAULT_SETTINGS: RoomSettings = {
   discussionTimeSec: 90,
   nightActionTimeSec: 25,
   votingTimeSec: 45,
-  revealRoleOnDeath: true,
+  revealRoleOnDeath: false,
   tieVoteBehavior: 'NO_LYNCH',
   eventFrequency: 'NORMAL',
+  autoStreakBalance: true,
 };
 
 export interface GameEventMeta {
   id: GameEventId;
   phaseType: ActiveGameEvent['phaseType'];
+  favors: 'VILLAGER' | 'WEREWOLF' | 'NEUTRAL';
   title: string;
   description: string;
   visualTheme: ActiveGameEvent['visualTheme'];
@@ -170,6 +184,7 @@ export const GAME_EVENTS: Record<GameEventId, GameEventMeta> = {
   BLOOD_MOON: {
     id: 'BLOOD_MOON',
     phaseType: 'NIGHT',
+    favors: 'WEREWOLF',
     title: 'Trăng Máu',
     description: 'Ánh trăng đỏ rực kích thích bầy Sói — đêm nay Ma Sói được chọn cắn tối đa 2 mục tiêu!',
     visualTheme: 'BLOOD_MOON',
@@ -177,6 +192,7 @@ export const GAME_EVENTS: Record<GameEventId, GameEventMeta> = {
   FOGGY_NIGHT: {
     id: 'FOGGY_NIGHT',
     phaseType: 'NIGHT',
+    favors: 'WEREWOLF',
     title: 'Đêm Sương Mù',
     description: 'Màn sương dày đặc che phủ tầm nhìn — Tiên Tri, Sói Tiên Tri và Thám Tử mất khả năng soi đêm nay.',
     visualTheme: 'FOG',
@@ -184,6 +200,7 @@ export const GAME_EVENTS: Record<GameEventId, GameEventMeta> = {
   FULL_MOON_HOWL: {
     id: 'FULL_MOON_HOWL',
     phaseType: 'NIGHT',
+    favors: 'VILLAGER',
     title: 'Trăng Tròn Chiếu Rọi',
     description: 'Ánh trăng sáng soi rọi ngôi làng — bình minh sẽ tiết lộ danh tính một người không phải Ma Sói.',
     visualTheme: 'FULL_MOON',
@@ -191,13 +208,39 @@ export const GAME_EVENTS: Record<GameEventId, GameEventMeta> = {
   CURSED_SILENCE: {
     id: 'CURSED_SILENCE',
     phaseType: 'NIGHT',
+    favors: 'VILLAGER',
     title: 'Đêm Tĩnh Lặng',
     description: 'Lời nguyền im lặng bao trùm — Kênh chat Bầy Sói bị khóa hoàn toàn trong đêm nay!',
     visualTheme: 'SILENCE',
   },
+  WOLF_ECLIPSE: {
+    id: 'WOLF_ECLIPSE',
+    phaseType: 'NIGHT',
+    favors: 'WEREWOLF',
+    title: 'Nhật Thực Sói',
+    description: 'Bóng tối phá vỡ lá chắn — Bảo Vệ không thể chặn cú cắn Ma Sói trong đêm nay!',
+    visualTheme: 'BLOOD_MOON',
+  },
+  SHADOW_DECOY: {
+    id: 'SHADOW_DECOY',
+    phaseType: 'NIGHT',
+    favors: 'WEREWOLF',
+    title: 'Ảo Ảnh Đêm Đen',
+    description: 'Một người Dân ngẫu nhiên bị ám bóng đêm nay — nếu Tiên Tri soi trúng sẽ hiện là Ma Sói!',
+    visualTheme: 'FOG',
+  },
+  SILVER_LIGHT: {
+    id: 'SILVER_LIGHT',
+    phaseType: 'NIGHT',
+    favors: 'VILLAGER',
+    title: 'Ánh Bạc Hộ Mệnh',
+    description: 'Ánh bạc linh thiêng bảo vệ ngẫu nhiên 1 vai chức năng phe Dân khỏi cú cắn Ma Sói đêm nay!',
+    visualTheme: 'FULL_MOON',
+  },
   PEACE_DAY: {
     id: 'PEACE_DAY',
     phaseType: 'DAY',
+    favors: 'NEUTRAL',
     title: 'Ngày Hòa Bình',
     description: 'Ngôi làng tạm ngưng đổ máu — hôm nay chỉ thảo luận, không tổ chức bỏ phiếu treo cổ.',
     visualTheme: 'PEACE',
@@ -205,6 +248,7 @@ export const GAME_EVENTS: Record<GameEventId, GameEventMeta> = {
   DOUBLE_VOTE_DAY: {
     id: 'DOUBLE_VOTE_DAY',
     phaseType: 'DAY',
+    favors: 'NEUTRAL',
     title: 'Ngày Phán Quyết',
     description: 'Mọi lá phiếu hôm nay được nhân đôi trọng số và phiếu hòa sẽ chọn ngẫu nhiên!',
     visualTheme: 'JUDGMENT',
@@ -212,6 +256,7 @@ export const GAME_EVENTS: Record<GameEventId, GameEventMeta> = {
   CAMPFIRE_BLESSING: {
     id: 'CAMPFIRE_BLESSING',
     phaseType: 'DAY',
+    favors: 'VILLAGER',
     title: 'Phước Lành Lửa Trại',
     description: 'Ngọn lửa linh thiêng giải trừ lời nguyền câm lặng và hồi phục bình thuốc cứu cho Phù Thủy.',
     visualTheme: 'BLESSING',
@@ -219,6 +264,7 @@ export const GAME_EVENTS: Record<GameEventId, GameEventMeta> = {
   GHOST_WHISPER: {
     id: 'GHOST_WHISPER',
     phaseType: 'DAY',
+    favors: 'VILLAGER',
     title: 'Tiếng Thì Thầm Cõi Âm',
     description: 'Hồn ma gửi về manh mối chỉ ra 2 cái tên có ít nhất 1 người không thuộc phe Dân Làng.',
     visualTheme: 'GHOST',
@@ -226,9 +272,34 @@ export const GAME_EVENTS: Record<GameEventId, GameEventMeta> = {
   SILENT_DAWN: {
     id: 'SILENT_DAWN',
     phaseType: 'DAY',
+    favors: 'WEREWOLF',
     title: 'Bình Minh Gấp Rút',
     description: 'Thời gian thảo luận bị rút ngắn một nửa và không thể bỏ qua sớm!',
     visualTheme: 'DAWN',
+  },
+  WOLF_FRENZY_DAY: {
+    id: 'WOLF_FRENZY_DAY',
+    phaseType: 'DAY',
+    favors: 'WEREWOLF',
+    title: 'Áp Lực Bầy Đàn',
+    description: 'Phiếu bỏ qua (SKIP) không còn bảo vệ hôm nay — người có nhiều phiếu nhất (duy nhất) vẫn bị treo cổ!',
+    visualTheme: 'BLOOD_MOON',
+  },
+  TRUTH_LANTERN: {
+    id: 'TRUTH_LANTERN',
+    phaseType: 'DAY',
+    favors: 'VILLAGER',
+    title: 'Đèn Lồng Sự Thật',
+    description: 'Ánh đèn sự thật công bố chính xác số lượng Ma Sói hiện còn sống trong làng!',
+    visualTheme: 'BLESSING',
+  },
+  VILLAGE_SHIELD_DAY: {
+    id: 'VILLAGE_SHIELD_DAY',
+    phaseType: 'DAY',
+    favors: 'VILLAGER',
+    title: 'Khiên Đoàn Kết',
+    description: 'Hôm nay người bị treo cổ phải đạt tối thiểu 50% số người còn sống bỏ phiếu mới bị hành quyết!',
+    visualTheme: 'PEACE',
   },
 };
 
@@ -237,6 +308,9 @@ export const NIGHT_EVENT_IDS: GameEventId[] = [
   'FOGGY_NIGHT',
   'FULL_MOON_HOWL',
   'CURSED_SILENCE',
+  'WOLF_ECLIPSE',
+  'SHADOW_DECOY',
+  'SILVER_LIGHT',
 ];
 
 export const DAY_EVENT_IDS: GameEventId[] = [
@@ -245,6 +319,9 @@ export const DAY_EVENT_IDS: GameEventId[] = [
   'CAMPFIRE_BLESSING',
   'GHOST_WHISPER',
   'SILENT_DAWN',
+  'WOLF_FRENZY_DAY',
+  'TRUTH_LANTERN',
+  'VILLAGE_SHIELD_DAY',
 ];
 
 export const SHIRT_COLORS: string[] = [
@@ -345,6 +422,7 @@ export const CHARACTER_SKINS: CharacterSkinId[] = [
   'asuna_yuuki',
   'hu_tao',
   'astolfo',
+  'siesta',
 ];
 
 export type DualFormSkinId = 'kurumi_tokisaki' | 'rimuru_tempest' | 'nezuko_kamado';
@@ -447,6 +525,7 @@ export const AURA_EMOTES: AuraEmoteId[] = [
   'asuna_starburst_flash',
   'hu_tao_spirit_march',
   'astolfo_bunny_hop',
+  'siesta_detective_musket',
   // Character-exclusive emotes (8 male aura-farming)
   'jotaro_star_platinum',
   'gojo_infinite_void',
@@ -479,6 +558,7 @@ export const EMOTE_CHARACTER_BINDINGS: Partial<Record<AuraEmoteId, CharacterSkin
   asuna_starburst_flash: 'asuna_yuuki',
   hu_tao_spirit_march: 'hu_tao',
   astolfo_bunny_hop: 'astolfo',
+  siesta_detective_musket: 'siesta',
   // Character-exclusive emotes (8 male aura-farming)
   jotaro_star_platinum: 'jotaro',
   gojo_infinite_void: 'gojo',

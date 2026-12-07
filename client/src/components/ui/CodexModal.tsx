@@ -83,7 +83,7 @@ export const CodexModal = React.memo<CodexModalProps>(function CodexModal({
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  { id: 'ALL', label: 'Tất cả (23)' },
+                  { id: 'ALL', label: `Tất cả (${ALL_ROLES.length})` },
                   { id: 'VILLAGER', label: 'Dân Làng' },
                   { id: 'WEREWOLF', label: 'Ma Sói' },
                   { id: 'NEUTRAL', label: 'Phe Thứ 3' },

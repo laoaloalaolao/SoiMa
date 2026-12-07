@@ -53,11 +53,25 @@ export interface WinCheckContext {
   livingPlayers: PlayerState[];
 }
 
+export type RoleBalanceTier =
+  | 'CORE_ANCHOR'
+  | 'VILLAGER_BUFFER'
+  | 'OPTIONAL_TACTICAL'
+  | 'SYNERGY_DEPENDENT'
+  | 'SOLO_THREAT';
+
 export interface RoleDefinition {
   id: RoleId;
   name: string;
   faction: Faction;
   weight: number;
+  /** Independent 3rd-faction threat rating (Axis 2) for NEUTRAL roles */
+  neutralThreat?: number;
+  tier: RoleBalanceTier;
+  requiresRoles?: RoleId[];
+  minVanillaVillagers?: number;
+  minRegularWolves?: number;
+  isSoloThreat?: boolean;
   nightPriority: number | null;
   nightPhase: GamePhase | null;
   onlyFirstNight: boolean;
@@ -141,6 +155,28 @@ export class DeathResolutionQueue {
         );
       }
 
+      // Executioner contract resolution when target dies
+      if (room.executionerTargetId && room.executionerTargetId === player.id) {
+        const exec = room.players.find(
+          (p) => p.isAlive && p.role === 'EXECUTIONER' && !p.turnedWerewolf,
+        );
+        if (exec) {
+          const isLoverOfTarget = Boolean(
+            room.lovers &&
+              room.lovers.includes(exec.id) &&
+              room.lovers.includes(player.id),
+          );
+          if (event.cause === 'DAY_LYNCH' && !isLoverOfTarget) {
+            room.executionerWinnerId = exec.id;
+          } else {
+            room.executionerTargetId = null;
+            exec.privateNotices.push(
+              `Mục tiêu của bạn (${player.name}) đã chết không phải do treo cổ — từ giờ bạn trở thành Thằng Ngố và sẽ thắng nếu bị làng treo cổ ban ngày!`,
+            );
+          }
+        }
+      }
+
       if (room.lovers && (room.lovers[0] === player.id || room.lovers[1] === player.id)) {
         const partnerId = room.lovers[0] === player.id ? room.lovers[1] : room.lovers[0];
         const partner = room.players.find((p) => p.id === partnerId);
@@ -152,14 +188,20 @@ export class DeathResolutionQueue {
           });
         }
       }
+    }
 
-      if (this.pausedHunterId) {
-        return {
-          status: 'PAUSED_FOR_HUNTER',
-          hunterId: this.pausedHunterId,
-          processedDeaths,
-        };
-      }
+    if (
+      this.pausedHunterId &&
+      !areVillagerPowersDisabled(room) &&
+      room.tannerWinnerId === null &&
+      room.executionerWinnerId === null &&
+      room.players.some((p) => p.isAlive && p.id !== this.pausedHunterId)
+    ) {
+      return {
+        status: 'PAUSED_FOR_HUNTER',
+        hunterId: this.pausedHunterId,
+        processedDeaths,
+      };
     }
 
     return {
@@ -175,6 +217,7 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     name: 'Dân Làng',
     faction: 'VILLAGER',
     weight: 1,
+    tier: 'VILLAGER_BUFFER',
     nightPriority: null,
     nightPhase: null,
     onlyFirstNight: false,
@@ -185,7 +228,8 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'BODYGUARD',
     name: 'Bảo Vệ',
     faction: 'VILLAGER',
-    weight: 3,
+    weight: 4,
+    tier: 'CORE_ANCHOR',
     nightPriority: 20,
     nightPhase: 'NIGHT_BODYGUARD',
     onlyFirstNight: false,
@@ -211,7 +255,8 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'HUNTER',
     name: 'Thợ Săn',
     faction: 'VILLAGER',
-    weight: 3,
+    weight: 4,
+    tier: 'CORE_ANCHOR',
     nightPriority: null,
     nightPhase: null,
     onlyFirstNight: false,
@@ -220,6 +265,7 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
       if (
         areVillagerPowersDisabled(ctx.room) ||
         ctx.room.tannerWinnerId !== null ||
+        ctx.room.executionerWinnerId !== null ||
         player.turnedWerewolf
       ) {
         return;
@@ -235,11 +281,14 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'WITCH',
     name: 'Phù Thủy',
     faction: 'VILLAGER',
-    weight: 4,
+    weight: 7,
+    tier: 'CORE_ANCHOR',
+    minVanillaVillagers: 1,
     nightPriority: 50,
     nightPhase: 'NIGHT_WITCH',
     onlyFirstNight: false,
     maxCount: 1,
+    minRecommendedPlayers: 6,
     onNightAction(ctx, player, payload) {
       const effectiveSaveTargetId = payload.save
         ? payload.saveTargetId || ctx.nightState.bittenPlayerIds[0] || null
@@ -278,6 +327,9 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
         if (!poisonTarget) {
           throw new Error('Mục tiêu đầu độc không hợp lệ hoặc đã chết.');
         }
+        if (poisonTarget.id === player.id) {
+          throw new Error('Phù Thủy không thể tự đầu độc chính mình.');
+        }
       }
 
       if (
@@ -310,12 +362,13 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'ELDER',
     name: 'Già Làng',
     faction: 'VILLAGER',
-    weight: 4,
+    weight: 5,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: null,
     nightPhase: null,
     onlyFirstNight: false,
     maxCount: 1,
-    minRecommendedPlayers: 8,
+    minRecommendedPlayers: 9,
     onDeath(ctx, _player, event) {
       if (ELDER_POWER_LOSS_CAUSES.has(event.cause)) {
         ctx.room.villagerPowersDisabledFromNight = ctx.room.dayNumber + 1;
@@ -327,11 +380,13 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'SILENCER',
     name: 'Pháp Sư Câm',
     faction: 'VILLAGER',
-    weight: 2,
+    weight: 1,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: 30,
     nightPhase: 'NIGHT_SILENCER',
     onlyFirstNight: false,
     maxCount: 1,
+    minRecommendedPlayers: 8,
     onNightAction(ctx, player, payload) {
       const target = findLivingPlayer(ctx.room, payload.targetId);
       if (!target) {
@@ -357,6 +412,8 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     name: 'Tiên Tri',
     faction: 'VILLAGER',
     weight: 7,
+    tier: 'CORE_ANCHOR',
+    minVanillaVillagers: 1,
     nightPriority: 70,
     nightPhase: 'NIGHT_SEER',
     onlyFirstNight: false,
@@ -366,11 +423,14 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
       if (!target || target.id === player.id) {
         throw new Error('Mục tiêu soi của Tiên Tri không hợp lệ.');
       }
+      const isShadowDecoy = ctx.nightState.shadowDecoyPlayerId === target.id;
       const result: SeerResult = {
         dayNumber: ctx.room.dayNumber,
         targetId: target.id,
         targetName: target.name,
-        isWerewolf: isWolfPackMember(target) && target.role !== 'SHADOW_WOLF',
+        isWerewolf:
+          isShadowDecoy ||
+          (isWolfPackMember(target) && target.role !== 'SHADOW_WOLF'),
       };
       player.seerHistory.push(result);
       ctx.nightState.seerSubmitted = true;
@@ -379,6 +439,35 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
       }
       return result;
     },
+    onDeath(ctx) {
+      const apprentice = ctx.room.players.find(
+        (p) => p.isAlive && p.role === 'APPRENTICE_SEER' && !p.turnedWerewolf,
+      );
+      if (apprentice && !ctx.room.apprenticeSeerPromoted) {
+        ctx.room.apprenticeSeerPromoted = true;
+        apprentice.privateNotices.push(
+          'Tiên Tri đã ngã xuống — bạn đã kế thừa sức mạnh Tiên Tri và sẽ thức dậy soi từ đêm tới!',
+        );
+      }
+    },
+  },
+
+  APPRENTICE_SEER: {
+    id: 'APPRENTICE_SEER',
+    name: 'Tập Sự Tiên Tri',
+    faction: 'VILLAGER',
+    weight: 3,
+    tier: 'SYNERGY_DEPENDENT',
+    requiresRoles: ['SEER'],
+    minVanillaVillagers: 1,
+    nightPriority: null,
+    nightPhase: null,
+    onlyFirstNight: false,
+    maxCount: 1,
+    minRecommendedPlayers: 8,
+    onNightAction(ctx, player, payload) {
+      return ROLE_REGISTRY.SEER.onNightAction?.(ctx, player, payload);
+    },
   },
 
   CUPID: {
@@ -386,10 +475,12 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     name: 'Cupid',
     faction: 'VILLAGER',
     weight: -1,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: 10,
     nightPhase: 'NIGHT_CUPID',
     onlyFirstNight: true,
     maxCount: 1,
+    minRecommendedPlayers: 8,
     onNightAction(ctx, _player, payload) {
       const targetIds = payload.targetIds ?? [];
       if (targetIds.length !== 2 || targetIds[0] === targetIds[1]) {
@@ -408,6 +499,58 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
       lover2.privateNotices.push(
         `Cupid đã se duyên bạn với ${lover1.name}. Nếu một người chết, người kia cũng sẽ chết theo!`,
       );
+
+      // Guard compound interaction: if Cupid links Executioner with their own contract target,
+      // reassign Executioner's target to another living Villager (or clear contract if none exists).
+      if (ctx.room.executionerTargetId) {
+        const execLover =
+          lover1.role === 'EXECUTIONER' && !lover1.turnedWerewolf && lover2.id === ctx.room.executionerTargetId
+            ? lover1
+            : lover2.role === 'EXECUTIONER' && !lover2.turnedWerewolf && lover1.id === ctx.room.executionerTargetId
+              ? lover2
+              : null;
+        if (execLover) {
+          const partnerId = execLover.id === lover1.id ? lover2.id : lover1.id;
+          const plainVillagers = ctx.room.players.filter(
+            (p) => p.isAlive && p.id !== execLover.id && p.id !== partnerId && p.role === 'VILLAGER',
+          );
+          const nonMayorVillagers = ctx.room.players.filter(
+            (p) =>
+              p.isAlive &&
+              p.id !== execLover.id &&
+              p.id !== partnerId &&
+              p.role !== null &&
+              ROLE_REGISTRY[p.role].faction === 'VILLAGER' &&
+              p.role !== 'MAYOR',
+          );
+          const anyVillagers = ctx.room.players.filter(
+            (p) =>
+              p.isAlive &&
+              p.id !== execLover.id &&
+              p.id !== partnerId &&
+              p.role !== null &&
+              ROLE_REGISTRY[p.role].faction === 'VILLAGER',
+          );
+          const pool =
+            plainVillagers.length > 0
+              ? plainVillagers
+              : nonMayorVillagers.length > 0
+                ? nonMayorVillagers
+                : anyVillagers;
+          if (pool.length > 0) {
+            const newTarget = pool[randomInt(0, pool.length)];
+            ctx.room.executionerTargetId = newTarget.id;
+            execLover.privateNotices.push(
+              `Cupid đã ghép đôi bạn với mục tiêu cũ — hợp đồng Đao Phủ được đổi sang mục tiêu mới: ${newTarget.name}!`,
+            );
+          } else {
+            ctx.room.executionerTargetId = null;
+            execLover.privateNotices.push(
+              'Cupid đã ghép đôi bạn với mục tiêu cũ và không còn mục tiêu thay thế — hợp đồng Đao Phủ đã bị hủy!',
+            );
+          }
+        }
+      }
     },
   },
 
@@ -416,17 +559,20 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     name: 'Bán Sói',
     faction: 'VILLAGER',
     weight: -3,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: null,
     nightPhase: null,
     onlyFirstNight: false,
     maxCount: 1,
+    minRecommendedPlayers: 8,
   },
 
   MAYOR: {
     id: 'MAYOR',
     name: 'Thị Trưởng',
     faction: 'VILLAGER',
-    weight: 3,
+    weight: 4,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: null,
     nightPhase: null,
     onlyFirstNight: false,
@@ -438,7 +584,9 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'DETECTIVE',
     name: 'Thám Tử',
     faction: 'VILLAGER',
-    weight: 5,
+    weight: 3,
+    tier: 'OPTIONAL_TACTICAL',
+    minVanillaVillagers: 1,
     nightPriority: 72,
     nightPhase: 'NIGHT_DETECTIVE',
     onlyFirstNight: false,
@@ -478,12 +626,13 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'MEDIUM',
     name: 'Cô Đồng',
     faction: 'VILLAGER',
-    weight: 3,
+    weight: 4,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: 65,
     nightPhase: 'NIGHT_MEDIUM',
     onlyFirstNight: false,
     maxCount: 1,
-    minRecommendedPlayers: 6,
+    minRecommendedPlayers: 7,
     onNightAction(ctx, player, payload) {
       const target = payload.targetId
         ? ctx.room.players.find((p) => p.id === payload.targetId && !p.isAlive) ?? null
@@ -508,11 +657,42 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     },
   },
 
+  NECROMANCER: {
+    id: 'NECROMANCER',
+    name: 'Chiêu Hồn Sư',
+    faction: 'VILLAGER',
+    weight: 6,
+    tier: 'OPTIONAL_TACTICAL',
+    nightPriority: 68,
+    nightPhase: 'NIGHT_NECROMANCER',
+    onlyFirstNight: false,
+    maxCount: 1,
+    minRecommendedPlayers: 8,
+    onNightAction(ctx, player, payload) {
+      if (player.necromancerReviveUsed) {
+        throw new Error('Bạn đã sử dụng quyền hồi sinh duy nhất trong trận này rồi.');
+      }
+      if (!payload.targetId) {
+        ctx.nightState.necromancerTargetId = null;
+        ctx.nightState.necromancerSubmitted = true;
+        return { revived: false };
+      }
+      const target = ctx.room.players.find((p) => p.id === payload.targetId);
+      if (!target || target.isAlive) {
+        throw new Error('Chỉ có thể chọn hồi sinh một người chơi đã tử vong.');
+      }
+      ctx.nightState.necromancerTargetId = target.id;
+      ctx.nightState.necromancerSubmitted = true;
+      return { revived: true, targetId: target.id };
+    },
+  },
+
   KNIGHT: {
     id: 'KNIGHT',
     name: 'Kỵ Sĩ',
     faction: 'VILLAGER',
-    weight: 4,
+    weight: 5,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: null,
     nightPhase: null,
     onlyFirstNight: false,
@@ -549,6 +729,7 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     name: 'Ma Sói',
     faction: 'WEREWOLF',
     weight: -6,
+    tier: 'CORE_ANCHOR',
     nightPriority: 40,
     nightPhase: 'NIGHT_WEREWOLF',
     onlyFirstNight: false,
@@ -560,11 +741,13 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'WOLF_CUB',
     name: 'Sói Con',
     faction: 'WEREWOLF',
-    weight: -8,
+    weight: -7,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: 40,
     nightPhase: 'NIGHT_WEREWOLF',
     onlyFirstNight: false,
     maxCount: 1,
+    minRecommendedPlayers: 8,
     isWolfPack: true,
     onDeath(ctx) {
       ctx.room.wolfDoubleBiteNight = ctx.room.dayNumber + 1;
@@ -575,7 +758,8 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'WOLF_SEER',
     name: 'Sói Tiên Tri',
     faction: 'WEREWOLF',
-    weight: -9,
+    weight: -6,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: 40,
     nightPhase: 'NIGHT_WEREWOLF',
     onlyFirstNight: false,
@@ -612,11 +796,12 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     name: 'Sói Nguyền',
     faction: 'WEREWOLF',
     weight: -9,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: 40,
     nightPhase: 'NIGHT_WEREWOLF',
     onlyFirstNight: false,
     maxCount: 1,
-    minRecommendedPlayers: 9,
+    minRecommendedPlayers: 10,
     isWolfPack: true,
     onNightAction(ctx, player, payload) {
       if (!payload.curse) {
@@ -651,7 +836,9 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'SHADOW_WOLF',
     name: 'Sói Ẩn Danh',
     faction: 'WEREWOLF',
-    weight: -8,
+    weight: -6,
+    tier: 'SYNERGY_DEPENDENT',
+    requiresRoles: ['SEER'],
     nightPriority: 40,
     nightPhase: 'NIGHT_WEREWOLF',
     onlyFirstNight: false,
@@ -664,12 +851,16 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'WHITE_WOLF',
     name: 'Sói Trắng',
     faction: 'NEUTRAL',
-    weight: -5,
+    weight: 0,
+    neutralThreat: 6,
+    tier: 'SOLO_THREAT',
+    minRegularWolves: 2,
+    isSoloThreat: true,
     nightPriority: 42,
     nightPhase: 'NIGHT_WHITE_WOLF',
     onlyFirstNight: false,
     maxCount: 1,
-    minRecommendedPlayers: 9,
+    minRecommendedPlayers: 11,
     isWolfPack: true,
     onNightAction(ctx, player, payload) {
       if (payload.targetId === null || payload.targetId === undefined || payload.targetId === '') {
@@ -700,11 +891,14 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'TANNER',
     name: 'Thằng Ngố',
     faction: 'NEUTRAL',
-    weight: -1,
+    weight: 0,
+    neutralThreat: 2,
+    tier: 'OPTIONAL_TACTICAL',
     nightPriority: null,
     nightPhase: null,
     onlyFirstNight: false,
     maxCount: 1,
+    minRecommendedPlayers: 8,
     onDeath(ctx, player, event) {
       if (event.cause === 'DAY_LYNCH' && !player.turnedWerewolf) {
         ctx.room.tannerWinnerId = player.id;
@@ -722,16 +916,60 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     },
   },
 
+  EXECUTIONER: {
+    id: 'EXECUTIONER',
+    name: 'Đao Phủ',
+    faction: 'NEUTRAL',
+    weight: 0,
+    neutralThreat: 3,
+    tier: 'SYNERGY_DEPENDENT',
+    minVanillaVillagers: 2,
+    nightPriority: null,
+    nightPhase: null,
+    onlyFirstNight: false,
+    maxCount: 1,
+    minRecommendedPlayers: 9,
+    onDeath(ctx, player, event) {
+      // If Executioner's target already died at night (executionerTargetId === null),
+      // Executioner falls back to Tanner behavior and wins if lynched!
+      if (
+        event.cause === 'DAY_LYNCH' &&
+        !player.turnedWerewolf &&
+        ctx.room.executionerTargetId === null
+      ) {
+        ctx.room.tannerWinnerId = player.id;
+      }
+    },
+    checkWinCondition(ctx) {
+      if (
+        ctx.room.executionerWinnerId &&
+        ctx.livingPlayers.some(
+          (p) => p.id === ctx.room.executionerWinnerId && !p.turnedWerewolf,
+        )
+      ) {
+        return {
+          faction: 'NEUTRAL',
+          reason: 'Đao Phủ đã khiến mục tiêu bị treo cổ ban ngày và hoàn thành hợp đồng!',
+          winnerIds: [ctx.room.executionerWinnerId],
+        };
+      }
+      return null;
+    },
+  },
+
   SERIAL_KILLER: {
     id: 'SERIAL_KILLER',
     name: 'Sát Nhân',
     faction: 'NEUTRAL',
-    weight: -4,
+    weight: 0,
+    neutralThreat: 7,
+    tier: 'SOLO_THREAT',
+    isSoloThreat: true,
     nightPriority: 60,
     nightPhase: 'NIGHT_SERIAL_KILLER',
     onlyFirstNight: false,
     maxCount: 1,
-    minRecommendedPlayers: 10,
+    minRecommendedPlayers: 12,
     onNightAction(ctx, player, payload) {
       const target = findLivingPlayer(ctx.room, payload.targetId);
       if (!target || target.id === player.id) {
@@ -760,12 +998,15 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'ARSONIST',
     name: 'Kẻ Phóng Hỏa',
     faction: 'NEUTRAL',
-    weight: -4,
+    weight: 0,
+    neutralThreat: 5,
+    tier: 'SOLO_THREAT',
+    isSoloThreat: true,
     nightPriority: 62,
     nightPhase: 'NIGHT_ARSONIST',
     onlyFirstNight: false,
     maxCount: 1,
-    minRecommendedPlayers: 8,
+    minRecommendedPlayers: 9,
     onNightAction(ctx, player, payload) {
       if (payload.action === 'IGNITE') {
         const livingDoused = ctx.room.dousedPlayerIds.filter((id) =>
@@ -817,12 +1058,15 @@ export const ROLE_REGISTRY: Record<RoleId, RoleDefinition> = {
     id: 'PIPER',
     name: 'Người Thổi Sáo',
     faction: 'NEUTRAL',
-    weight: -3,
+    weight: 0,
+    neutralThreat: 5,
+    tier: 'SOLO_THREAT',
+    isSoloThreat: true,
     nightPriority: 64,
     nightPhase: 'NIGHT_PIPER',
     onlyFirstNight: false,
     maxCount: 1,
-    minRecommendedPlayers: 8,
+    minRecommendedPlayers: 10,
     onNightAction(ctx, player, payload) {
       const uniqueIds = Array.from(new Set((payload.targetIds ?? []).filter(Boolean)));
       if (uniqueIds.length < 1 || uniqueIds.length > 2) {
@@ -957,6 +1201,23 @@ export function getOrderedNightPhases(dayNumber: number): GamePhase[] {
   return phases;
 }
 
+export function hasNecromancerInMatch(room: RoomStateInternal): boolean {
+  if (room.phase === 'LOBBY' || room.phase === 'GAME_OVER') return false;
+  return room.players.some((p) => p.role === 'NECROMANCER');
+}
+
+export function isActiveSeer(room: RoomStateInternal, player: PlayerState): boolean {
+  if (!player.isAlive || player.turnedWerewolf) return false;
+  if (player.role === 'SEER') return true;
+  if (player.role === 'APPRENTICE_SEER') {
+    const hasLivingOriginalSeer = room.players.some(
+      (p) => p.isAlive && p.role === 'SEER' && !p.turnedWerewolf,
+    );
+    return room.apprenticeSeerPromoted || !hasLivingOriginalSeer;
+  }
+  return false;
+}
+
 export function evaluateWinCondition(room: RoomStateInternal): WinnerInfo | null {
   const livingPlayers = room.players.filter((p) => p.isAlive);
   const winCtx: WinCheckContext = { room, livingPlayers };
@@ -967,13 +1228,28 @@ export function evaluateWinCondition(room: RoomStateInternal): WinnerInfo | null
     return tannerWin;
   }
 
+  // 1.2. Executioner
+  const execWin = ROLE_REGISTRY.EXECUTIONER.checkWinCondition?.(winCtx);
+  if (execWin) {
+    return execWin;
+  }
+
+  // 1.5. Mutual Annihilation DRAW (0 survivors)
+  if (livingPlayers.length === 0) {
+    return {
+      faction: 'DRAW',
+      reason: 'Không còn ai sống sót trong ngôi làng! Trận đấu kết thúc với kết quả HÒA!',
+      winnerIds: [],
+    };
+  }
+
   // 2. Mixed-Faction Lovers
-  if (
-    livingPlayers.length === 2 &&
+  const hasLivingMixedLovers = Boolean(
     room.lovers &&
-    room.lovers.every((id) => livingPlayers.some((p) => p.id === id)) &&
-    isMixedFactionLovers(room)
-  ) {
+      room.lovers.every((id) => livingPlayers.some((p) => p.id === id)) &&
+      isMixedFactionLovers(room),
+  );
+  if (livingPlayers.length === 2 && hasLivingMixedLovers && room.lovers) {
     return {
       faction: 'LOVERS',
       reason: 'Cặp Đôi khác phe đã vượt qua mọi thử thách và là 2 người sống sót cuối cùng!',
@@ -1005,9 +1281,12 @@ export function evaluateWinCondition(room: RoomStateInternal): WinnerInfo | null
     return whiteWolfWin;
   }
 
-  // 7. Werewolves (never triggers while White Wolf is alive)
+  // 7. Werewolves (never triggers while White Wolf is alive; a Wolf in living Mixed Lovers does not count toward pack parity)
   const livingWhiteWolf = livingPlayers.some((p) => p.role === 'WHITE_WOLF');
   const livingWolves = livingPlayers.filter(isWolfPackMember).length;
+  const loyalLivingWolves = livingPlayers.filter(
+    (p) => isWolfPackMember(p) && !(hasLivingMixedLovers && room.lovers?.includes(p.id)),
+  ).length;
   const livingSoloKillers = livingPlayers.filter(
     (p) =>
       !p.turnedWerewolf &&
@@ -1016,12 +1295,13 @@ export function evaluateWinCondition(room: RoomStateInternal): WinnerInfo | null
   const livingPiper = livingPlayers.some(
     (p) => p.role === 'PIPER' && !p.turnedWerewolf,
   );
-  const livingNonWolves = livingPlayers.length - livingWolves;
+  const nonLoyalCount = livingPlayers.length - loyalLivingWolves;
 
   if (
     !livingWhiteWolf &&
-    livingWolves > 0 &&
-    ((livingWolves >= livingNonWolves && livingSoloKillers === 0) || livingNonWolves === 0)
+    loyalLivingWolves > 0 &&
+    ((loyalLivingWolves >= nonLoyalCount && livingSoloKillers === 0 && !hasLivingMixedLovers) ||
+      nonLoyalCount === 0)
   ) {
     return {
       faction: 'WEREWOLF',
@@ -1032,8 +1312,18 @@ export function evaluateWinCondition(room: RoomStateInternal): WinnerInfo | null
     };
   }
 
-  // 8. Villagers
+  // 8. Villagers vs Lone Non-Winning Neutral DRAW
   if (livingWolves === 0 && livingSoloKillers === 0 && !livingPiper) {
+    const livingVillagers = livingPlayers.filter(
+      (p) => getEffectiveFaction(p) === 'VILLAGER',
+    ).length;
+    if (livingVillagers === 0) {
+      return {
+        faction: 'DRAW',
+        reason: 'Không còn Dân Làng hay thế lực săn mồi nào sống sót! Trận đấu kết thúc với kết quả HÒA!',
+        winnerIds: [],
+      };
+    }
     return {
       faction: 'VILLAGER',
       reason: 'Tất cả thế lực hắc ám đã bị tiêu diệt! Dân Làng chiến thắng!',

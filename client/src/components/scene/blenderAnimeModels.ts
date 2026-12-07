@@ -182,6 +182,7 @@ export const AURA_EMOTE_TO_CLIP: Record<
   asuna_starburst_flash: 'AN_Emote_SwordSlash',
   hu_tao_spirit_march: 'AN_Emote_IdolWave',
   astolfo_bunny_hop: 'AN_Emote_BunnyHop',
+  siesta_detective_musket: 'AN_Emote_StandPoint',
 };
 
 export function resolveBlenderAnimationClip(opts: {

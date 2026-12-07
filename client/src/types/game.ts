@@ -6,11 +6,13 @@ export type Role =
   | 'ELDER'
   | 'SILENCER'
   | 'SEER'
+  | 'APPRENTICE_SEER'
   | 'CUPID'
   | 'CURSED'
   | 'MAYOR'
   | 'DETECTIVE'
   | 'MEDIUM'
+  | 'NECROMANCER'
   | 'KNIGHT'
   | 'WEREWOLF'
   | 'WOLF_CUB'
@@ -19,6 +21,7 @@ export type Role =
   | 'SHADOW_WOLF'
   | 'WHITE_WOLF'
   | 'TANNER'
+  | 'EXECUTIONER'
   | 'SERIAL_KILLER'
   | 'ARSONIST'
   | 'PIPER';
@@ -26,9 +29,11 @@ export type Role =
 export type RoleId = Role;
 
 export type Faction = 'VILLAGER' | 'WEREWOLF' | 'NEUTRAL' | 'LOVERS';
+export type WinnerFaction = Faction | 'DRAW';
 
 export type GamePhase =
   | 'LOBBY'
+  | 'ROLE_DRAFT'
   | 'ROLE_REVEAL'
   | 'NIGHT_CUPID'
   | 'NIGHT_BODYGUARD'
@@ -41,6 +46,7 @@ export type GamePhase =
   | 'NIGHT_ARSONIST'
   | 'NIGHT_PIPER'
   | 'NIGHT_MEDIUM'
+  | 'NIGHT_NECROMANCER'
   | 'NIGHT_SEER'
   | 'NIGHT_DETECTIVE'
   | 'HUNTER_SHOT'
@@ -50,7 +56,7 @@ export type GamePhase =
   | 'VOTE_RESULT'
   | 'GAME_OVER';
 
-export type SetupMode = 'AUTO' | 'HYBRID' | 'MANUAL';
+export type SetupMode = 'AUTO' | 'HYBRID' | 'MANUAL' | 'FATE_DRAFT';
 export type AutoStyle = 'BASIC' | 'TACTICAL' | 'CHAOS';
 export type PresetId = 'BASIC_6' | 'ADVANCED_9' | 'CHAOS_12';
 export type RolePinState = 'POOL' | 'PIN' | 'BAN';
@@ -115,7 +121,8 @@ export type CharacterSkinId =
   | 'frieren'
   | 'asuna_yuuki'
   | 'hu_tao'
-  | 'astolfo';
+  | 'astolfo'
+  | 'siesta';
 
 export type AuraPoseId =
   | 'none'
@@ -152,6 +159,7 @@ export type AuraEmoteId =
   | 'asuna_starburst_flash'
   | 'hu_tao_spirit_march'
   | 'astolfo_bunny_hop'
+  | 'siesta_detective_musket'
   // Character-exclusive emotes (8 male aura-farming)
   | 'jotaro_star_platinum'
   | 'gojo_infinite_void'
@@ -186,6 +194,7 @@ export type EmoteMusicTrackId =
   | 'asuna_sword_step'
   | 'hu_tao_ghost_jig'
   | 'astolfo_bunny_beat'
+  | 'siesta_detective_waltz'
   // 8 Male Aura-Farming character-exclusive music loops
   | 'jotaro_stardust_theme'
   | 'gojo_hollow_void'
@@ -234,6 +243,34 @@ export interface RoomSettings {
   revealRoleOnDeath: boolean;
   tieVoteBehavior: TieVoteBehavior;
   eventFrequency: EventFrequency;
+  autoStreakBalance?: boolean;
+}
+
+export interface WinStreakState {
+  faction: WinnerFaction | null;
+  count: number;
+}
+
+export interface DraftHistoryEntry {
+  draftNumber: number;
+  pickedRole: Role | null;
+  isRandom: boolean;
+}
+
+export interface PublicDraftState {
+  active: boolean;
+  currentTurnNumber: number;
+  totalPlayers: number;
+  history: DraftHistoryEntry[];
+  turnEndsAt: number | null;
+}
+
+export interface DraftPromptState {
+  draftNumber: number;
+  isMyTurn: boolean;
+  offeredRoles: Role[];
+  canPickRandom: boolean;
+  turnEndsAt: number | null;
 }
 
 export interface FactionCounts {
@@ -242,10 +279,18 @@ export interface FactionCounts {
   NEUTRAL: number;
 }
 
+export type ThirdFactionStatus = 'NONE' | 'BALANCED' | 'HIGH_CHAOS';
+
 export interface SetupEvaluation {
   totalSlots: number;
   targetPlayers: number;
   totalWeight: number;
+  villagerWeight?: number;
+  werewolfWeight?: number;
+  neutralThreatTotal?: number;
+  neutralThreatBudget?: number;
+  thirdFactionStatus?: ThirdFactionStatus;
+  streakAdjustmentApplied?: string | null;
   balanceStatus: BalanceStatus;
   factionCounts: FactionCounts;
   warnings: string[];
@@ -268,11 +313,17 @@ export type GameEventId =
   | 'FOGGY_NIGHT'
   | 'FULL_MOON_HOWL'
   | 'CURSED_SILENCE'
+  | 'WOLF_ECLIPSE'
+  | 'SHADOW_DECOY'
+  | 'SILVER_LIGHT'
   | 'PEACE_DAY'
   | 'DOUBLE_VOTE_DAY'
   | 'CAMPFIRE_BLESSING'
   | 'GHOST_WHISPER'
-  | 'SILENT_DAWN';
+  | 'SILENT_DAWN'
+  | 'WOLF_FRENZY_DAY'
+  | 'TRUTH_LANTERN'
+  | 'VILLAGE_SHIELD_DAY';
 
 export type GameEventVisualTheme =
   | 'BLOOD_MOON'
@@ -334,7 +385,7 @@ export interface VoteResult {
 }
 
 export interface WinnerInfo {
-  faction: Faction;
+  faction: WinnerFaction;
   reason: string;
   winnerIds?: string[];
 }
@@ -356,6 +407,9 @@ export interface RoomState {
   activeHunterShotEffect: HunterShotEffect | null;
   villagerPowersDisabled: boolean;
   activeEvent?: ActiveGameEvent | null;
+  winStreak?: WinStreakState;
+  necromancerLockdownActive?: boolean;
+  draftState?: PublicDraftState | null;
   players: PublicPlayer[];
   morningAnnouncement?: MorningAnnouncement | null;
   voteResult?: VoteResult | null;
@@ -459,9 +513,16 @@ export interface PrivatePlayerState {
   wolfSeerHistory: WolfSeerResult[];
   mediumHistory: MediumResult[];
   detectiveHistory: DetectiveResult[];
+  executionerTargetId?: string | null;
+  executionerTargetName?: string | null;
+  isApprenticePromoted?: boolean;
   nightPrompt: NightPrompt | null;
   canHunterShoot: boolean;
   privateNotices: string[];
+  spectatorRoles?: Record<string, Role>;
+  necromancerReviveUsed?: boolean;
+  myDraftNumber?: number | null;
+  draftPrompt?: DraftPromptState | null;
 }
 
 export type ChatChannel = 'PUBLIC' | 'WEREWOLF' | 'GHOST' | 'SYSTEM';
@@ -517,12 +578,28 @@ export interface PhaseTimerProps {
   variant?: 'hud' | 'card' | 'compact';
 }
 
+export type ReviveEffectKind =
+  | 'monster_reborn'
+  | 'totem_of_undying'
+  | 'subaru_rbd'
+  | 'uno_reverse';
+
+export interface ReviveEffectPayload {
+  id: string;
+  roomCode: string;
+  targetPlayerId: string;
+  targetName: string;
+  effect: ReviveEffectKind;
+  timestamp: number;
+}
+
 export interface CampfireSceneProps {
   room: RoomState;
   privateState: PrivatePlayerState | null;
   myPlayerId: string;
   selectedTargetIds: string[];
   hunterShotEffect: HunterShotEffect | null;
+  reviveEffects?: ReviveEffectPayload[];
   speakingPeers?: Record<string, boolean>;
   onSelectPlayer: (playerId: string) => void;
   focusedPlayerId?: string | null;

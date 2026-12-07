@@ -246,7 +246,8 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
     const isAnonLive =
       Boolean(room.settings?.rules?.anonymousVoting) && room.phase === 'DAY_VOTING';
 
-    const isMediumPhase = room.phase === 'NIGHT_MEDIUM';
+    const isDeadTargetPhase =
+      room.phase === 'NIGHT_MEDIUM' || room.phase === 'NIGHT_NECROMANCER';
     const isWitchPoisonAllowed = Boolean(
       privateState?.witchPotions?.hasPoison &&
         !privateState?.nightPrompt?.noFirstNightKillActive
@@ -260,7 +261,7 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
         if (room.phase === 'NIGHT_ALPHA_WOLF') return false;
         if (room.phase === 'NIGHT_WITCH' && !isWitchPoisonAllowed) return false;
 
-        if (isMediumPhase) {
+        if (isDeadTargetPhase) {
           return !p.isAlive;
         }
 
@@ -300,7 +301,7 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
         disabledSet,
         room.phase,
         isWitchPoisonAllowed,
-        isMediumPhase,
+        isDeadTargetPhase,
         myPlayerId,
         dousedSet,
         charmedSet,
@@ -332,7 +333,14 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
       const isDoused = dousedSet.has(p.id);
       const isCharmed = charmedSet.has(p.id);
       const isFocused = focusedPlayerId === p.id;
-      const revealedRoleMeta = p.revealedRole ? ROLE_INFO[p.revealedRole] : null;
+      const myPlayer = room.players.find((pl) => pl.id === myPlayerId);
+      const isDeadSpectator = Boolean(
+        myPlayer && !myPlayer.isAlive && room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER'
+      );
+      const effectiveRole =
+        p.revealedRole ??
+        (isDeadSpectator ? (privateState?.spectatorRoles?.[p.id] ?? null) : null);
+      const revealedRoleMeta = effectiveRole ? ROLE_INFO[effectiveRole] : null;
       const portraitUrl = getCharacterPortraitUrl(
         p.appearance?.characterSkin,
         p.appearance?.characterForm
@@ -586,7 +594,7 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
       );
     };
 
-    const sections = isMediumPhase
+    const sections = isDeadTargetPhase
       ? [
           {
             key: 'dead',
@@ -616,8 +624,22 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
           },
         ];
 
+    const mySidebarPlayer = room.players.find((pl) => pl.id === myPlayerId);
+    const showNecroLockdownBanner = Boolean(
+      room.necromancerLockdownActive &&
+        mySidebarPlayer &&
+        !mySidebarPlayer.isAlive &&
+        room.phase !== 'LOBBY' &&
+        room.phase !== 'GAME_OVER'
+    );
+
     const listBody = (
       <div className="space-y-3 pb-safe">
+        {showNecroLockdownBanner && (
+          <div className="rounded-lg border-2 border-purple-500/60 bg-purple-950/35 px-2.5 py-2 text-[11px] font-bold text-purple-200 leading-snug">
+            🕯️ Chiêu Hồn Sư có mặt trong trận: Người chết bị khóa xem vai trò &amp; nghe thoại ban đêm cho đến hết trận.
+          </div>
+        )}
         {(werewolfTeammates.length > 0 || privateState?.loverName) && (
           <div className="space-y-1.5">
             {werewolfTeammates.length > 0 && (

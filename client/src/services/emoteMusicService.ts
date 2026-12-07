@@ -64,6 +64,7 @@ export const ORIGINAL_AUDIO_URLS: Partial<Record<EmoteMusicTrackId, string>> = {
   frieren_mana_lullaby: '/audio/themes/frieren_mana_lullaby.mp3',
   asuna_sword_step: '/audio/themes/asuna_sword_step.mp3',
   hu_tao_ghost_jig: '/audio/themes/hu_tao_ghost_jig.mp3',
+  siesta_detective_waltz: '/audio/themes/siesta_detective_waltz.mp3',
 };
 
 type OneshotTimbre = 'clock' | 'slime_bubble' | 'shamisen';
@@ -240,6 +241,8 @@ export function mapEmoteToTrack(emoteId: AuraEmoteId): EmoteMusicTrackId | null 
     // Astolfo has no dedicated official character theme on Fate/Apocrypha OST -> omitted
     case 'astolfo_bunny_hop':
       return null;
+    case 'siesta_detective_musket':
+      return 'siesta_detective_waltz';
     // 8 Male Aura-Farming Official OST Themes
     case 'jotaro_star_platinum':
       return 'jotaro_stardust_theme';

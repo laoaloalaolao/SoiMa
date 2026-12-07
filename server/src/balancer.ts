@@ -11,7 +11,9 @@ import type {
   RuleModifiers,
   SetupEvaluation,
   SetupMode,
+  ThirdFactionStatus,
   TieVoteBehavior,
+  WinStreakState,
 } from './types.js';
 import {
   ALL_ROLE_IDS,
@@ -33,6 +35,7 @@ export interface BalanceOptions {
   bannedRoles?: RoleId[];
   manualCounts?: Partial<Record<RoleId, number>>;
   previousSignature?: string | null;
+  winStreak?: WinStreakState | null;
 }
 
 export interface BalanceResult {
@@ -58,7 +61,7 @@ interface ExportedSetupPayload {
 
 const SORTED_ROLE_IDS: readonly RoleId[] = [...ALL_ROLE_IDS].sort();
 const VALID_ROLE_ID_SET = new Set<string>(ALL_ROLE_IDS);
-const VALID_SETUP_MODES = new Set<string>(['AUTO', 'HYBRID', 'MANUAL']);
+const VALID_SETUP_MODES = new Set<string>(['AUTO', 'HYBRID', 'MANUAL', 'FATE_DRAFT']);
 const VALID_AUTO_STYLES = new Set<string>(['BASIC', 'TACTICAL', 'CHAOS']);
 const VALID_TIE_VOTE_BEHAVIORS = new Set<string>(['NO_LYNCH', 'RANDOM_TIE']);
 const VALID_EVENT_FREQUENCIES = new Set<string>(['OFF', 'NORMAL', 'HIGH']);
@@ -67,10 +70,33 @@ const VALID_PIN_STATES = new Set<string>([DEFAULT_PIN_STATE, 'PIN', 'BAN']);
 const VALID_RULE_KEYS = new Set<string>(Object.keys(DEFAULT_RULE_MODIFIERS));
 
 const CONFIG_CODE_PREFIX = 'MS3D-';
-const MAX_TRIALS = 160;
-const MIN_TRIALS_BEFORE_EARLY_EXIT = 15;
-const MAX_LOCAL_SWAPS = 12;
-const TIME_BUDGET_MS = 7.5;
+const MAX_TRIALS = 14;
+const MIN_TRIALS_BEFORE_EARLY_EXIT = 3;
+const MAX_LOCAL_SWAPS = 4;
+const TIME_BUDGET_MS = 1.0;
+
+const INFO_ROLES: readonly RoleId[] = ['SEER', 'DETECTIVE'];
+const INFO_ROLE_SET = new Set<RoleId>(INFO_ROLES);
+const DEFENSE_ROLES: readonly RoleId[] = ['BODYGUARD', 'WITCH', 'HUNTER', 'KNIGHT'];
+const DEFENSE_ROLE_SET = new Set<RoleId>(DEFENSE_ROLES);
+const SOLO_THREAT_ROLES = new Set<RoleId>(
+  ALL_ROLE_IDS.filter((id) => Boolean(ROLE_REGISTRY[id].isSoloThreat)),
+);
+const HIGH_IMPACT_WOLF_ROLES = new Set<RoleId>(['ALPHA_WOLF', 'WOLF_SEER', 'WOLF_CUB']);
+const ALL_WOLF_ROLE_IDS: readonly RoleId[] = ALL_ROLE_IDS.filter(
+  (id) => ROLE_REGISTRY[id].faction === 'WEREWOLF',
+);
+const ALL_VILLAGER_ROLE_IDS: readonly RoleId[] = ALL_ROLE_IDS.filter(
+  (id) => ROLE_REGISTRY[id].faction === 'VILLAGER',
+);
+
+let fastRngSeed = (randomInt(1, 0x7fffffff) >>> 0) || 0x6d2b79f5;
+
+function isTownPowerRole(roleId: RoleId): boolean {
+  if (roleId === 'VILLAGER') return false;
+  const def = ROLE_REGISTRY[roleId];
+  return def.faction === 'VILLAGER' && def.weight > 0;
+}
 
 const STYLE_POOLS: Record<AutoStyle, readonly RoleId[]> = {
   BASIC: [
@@ -92,10 +118,12 @@ const STYLE_POOLS: Record<AutoStyle, readonly RoleId[]> = {
     'ELDER',
     'SILENCER',
     'SEER',
+    'APPRENTICE_SEER',
     'CUPID',
     'CURSED',
     'MAYOR',
     'MEDIUM',
+    'NECROMANCER',
     'DETECTIVE',
     'KNIGHT',
     'WEREWOLF',
@@ -144,7 +172,8 @@ function createFastRng(): {
   nextInt: (min: number, maxInclusive: number) => number;
   pick: <T>(items: readonly T[]) => T | undefined;
 } {
-  let state = (randomInt(1, 0x7fffffff) ^ (Date.now() & 0x7fffffff)) >>> 0;
+  fastRngSeed = (fastRngSeed + 0x9e3779b9) >>> 0;
+  let state = (fastRngSeed ^ ((Date.now() & 0xffff) << 15)) >>> 0;
   if (state === 0) state = 0x6d2b79f5;
 
   const nextFloat = (): number => {
@@ -274,6 +303,9 @@ export function evaluateSetup(
 ): SetupEvaluation {
   let totalSlots = 0;
   let totalWeight = 0;
+  let villagerWeight = 0;
+  let werewolfWeight = 0;
+  let neutralThreatTotal = 0;
   const factionCounts: FactionCounts = {
     VILLAGER: 0,
     WEREWOLF: 0,
@@ -288,10 +320,34 @@ export function evaluateSetup(
     const def = ROLE_REGISTRY[roleId];
     totalSlots += count;
     totalWeight += count * def.weight;
+    if (def.weight > 0) villagerWeight += count * def.weight;
+    else if (def.weight < 0) werewolfWeight += count * Math.abs(def.weight);
+    if (def.faction === 'NEUTRAL') {
+      neutralThreatTotal += count * (def.neutralThreat ?? 2);
+    }
     if (def.faction === 'VILLAGER' || def.faction === 'WEREWOLF' || def.faction === 'NEUTRAL') {
       factionCounts[def.faction] += count;
     }
   }
+
+  const neutralThreatBudget =
+    targetPlayers < 8
+      ? 0
+      : targetPlayers <= 9
+        ? 3
+        : targetPlayers <= 11
+          ? 6
+          : targetPlayers <= 14
+            ? 8
+            : targetPlayers <= 17
+              ? 11
+              : 14;
+  const thirdFactionStatus: ThirdFactionStatus =
+    neutralThreatTotal === 0
+      ? 'NONE'
+      : neutralThreatTotal <= neutralThreatBudget
+        ? 'BALANCED'
+        : 'HIGH_CHAOS';
 
   let balanceStatus: BalanceStatus = 'BALANCED';
   if (totalWeight < -2) {
@@ -321,9 +377,38 @@ export function evaluateSetup(
       `Số lượng vai trò (${totalSlots}) chưa khớp sĩ số phòng (${targetPlayers}).`,
     );
   }
-  if (Math.abs(totalWeight) > 5) {
+  const heavyImbalanceLimit =
+    targetPlayers >= 15 ? 12 : targetPlayers >= 12 ? 8 : 7;
+  if (Math.abs(totalWeight) > heavyImbalanceLimit) {
     warnings.push(
       `Cảnh báo mất cân bằng nặng (tổng trọng số ${totalWeight > 0 ? '+' : ''}${totalWeight}).`,
+    );
+  }
+  // Advisory dependency & structural hints (non-blocking for manual setups)
+  if (
+    totalSlots === targetPlayers &&
+    targetPlayers >= 7 &&
+    (roleCounts.VILLAGER ?? 0) === 0
+  ) {
+    warnings.push(
+      'Gợi ý cân bằng: Nên có ít nhất 1–2 Dân Làng thường làm vùng đệm bảo vệ vai đặc biệt và tạo không gian giả vai cho Ma Sói.',
+    );
+  }
+  if ((roleCounts.SHADOW_WOLF ?? 0) > 0 && (roleCounts.SEER ?? 0) === 0) {
+    warnings.push('Gợi ý cân bằng: Sói Ẩn Danh chỉ phát huy tác dụng khi có Tiên Tri trong bàn.');
+  }
+  if ((roleCounts.APPRENTICE_SEER ?? 0) > 0 && (roleCounts.SEER ?? 0) === 0) {
+    warnings.push('Gợi ý cân bằng: Tập Sự Tiên Tri nên đi cùng Tiên Tri gốc.');
+  }
+  if ((roleCounts.EXECUTIONER ?? 0) > 0 && (roleCounts.VILLAGER ?? 0) < 2) {
+    warnings.push('Gợi ý cân bằng: Đao Phủ nên có ít nhất 2 Dân Làng thường làm mục tiêu hợp đồng công bằng.');
+  }
+  if ((roleCounts.WHITE_WOLF ?? 0) > 0 && factionCounts.WEREWOLF < 2) {
+    warnings.push('Gợi ý cân bằng: Sói Trắng nên chơi cùng ít nhất 2 Ma Sói thường để tránh kết thúc sớm.');
+  }
+  if (neutralThreatTotal > neutralThreatBudget && factionCounts.NEUTRAL > 0) {
+    warnings.push(
+      `Cảnh báo Phe Thứ 3: Điểm hiểm họa Phe Thứ 3 (${neutralThreatTotal}) vượt ngân sách khuyến nghị (${neutralThreatBudget}) cho phòng ${targetPlayers} người.`,
     );
   }
 
@@ -338,6 +423,11 @@ export function evaluateSetup(
     totalSlots,
     targetPlayers,
     totalWeight,
+    villagerWeight,
+    werewolfWeight,
+    neutralThreatTotal,
+    neutralThreatBudget,
+    thirdFactionStatus,
     factionCounts,
     balanceStatus,
     warnings,
@@ -497,12 +587,8 @@ export function balanceRoles(options: BalanceOptions): BalanceResult {
     (id) => ROLE_REGISTRY[id].faction === 'VILLAGER',
   );
 
-  const allWolvesFallback = ALL_ROLE_IDS.filter(
-    (id) => ROLE_REGISTRY[id].faction === 'WEREWOLF' && !bannedSet.has(id),
-  );
-  const allVillagersFallback = ALL_ROLE_IDS.filter(
-    (id) => ROLE_REGISTRY[id].faction === 'VILLAGER' && !bannedSet.has(id),
-  );
+  const allWolvesFallback = ALL_WOLF_ROLE_IDS.filter((id) => !bannedSet.has(id));
+  const allVillagersFallback = ALL_VILLAGER_ROLE_IDS.filter((id) => !bannedSet.has(id));
 
   const wolfPool =
     eligibleWolves.length > 0
@@ -519,18 +605,132 @@ export function balanceRoles(options: BalanceOptions): BalanceResult {
         : (['VILLAGER'] as RoleId[]);
 
   const allowRandomNeutrals =
-    eligibleNeutrals.length > 0 && (mode === 'HYBRID' || style === 'CHAOS');
+    N >= 8 && eligibleNeutrals.length > 0 && (mode === 'HYBRID' || style === 'CHAOS');
+
+  const eligibleInfoRoles = INFO_ROLES.filter(
+    (id) => villagerPool.includes(id) && N >= (ROLE_REGISTRY[id].minRecommendedPlayers ?? 0),
+  );
+  const eligibleDefenseRoles = DEFENSE_ROLES.filter(
+    (id) => villagerPool.includes(id) && N >= (ROLE_REGISTRY[id].minRecommendedPlayers ?? 0),
+  );
+
+  // Ideal vanilla VILLAGER band by player count:
+  // Core Town power roles (Seer/Witch/Detective/Bodyguard) require vanilla Villagers as shield/voting core,
+  // and Wolves need vanilla claim space (especially in 14-20P lobbies!).
+  const [idealVanillaMin, idealVanillaMax] =
+    N <= 5
+      ? [2, 3]
+      : N === 6
+        ? [1, 2]
+        : N === 7
+          ? [2, 3]
+          : N === 8
+            ? [2, 4]
+            : N <= 10
+              ? [3, 5]
+              : N <= 13
+                ? [4, 7]
+                : N <= 16
+                  ? [7, 10]
+                  : [9, 13];
+
+  // Empirical target weight curve calibrated for hidden-death-role & reasoning-balanced play:
+  const baseTargetWeight =
+    N <= 5
+      ? 2
+      : N === 6
+        ? 2
+        : N === 7
+          ? 1
+          : N === 8
+            ? -1
+            : N === 9
+              ? -2
+              : N === 10
+                ? -3
+                : N <= 13
+                  ? -6
+                  : N <= 16
+                    ? -11
+                    : N <= 18
+                      ? -14
+                      : -16;
+  // In 11-20P CHAOS and 15-20P TACTICAL, allow slightly deeper negative target weight so Solo Neutrals
+  // (-5..-8) and special Wolves (-7..-11) stay in the deck instead of being swapped out!
+  // Apply automatic Win-Streak Adaptive Handicap if a faction has >= 2 consecutive wins
+  const streak = options.winStreak;
+  const streakFaction = streak && streak.count >= 2 ? streak.faction : null;
+  const streakCount = streakFaction ? streak!.count : 0;
+
+  let targetWeight =
+    style === 'CHAOS' && N >= 11
+      ? baseTargetWeight - 2
+      : style === 'TACTICAL' && N >= 15
+        ? baseTargetWeight - 1
+        : baseTargetWeight;
+
+  if (streakFaction === 'VILLAGER') {
+    targetWeight -= streakCount >= 3 ? 5 : 3;
+  } else if (streakFaction === 'WEREWOLF') {
+    targetWeight += streakCount >= 3 ? 5 : 3;
+  }
+
+  // Cap simultaneous unique Town power roles so Town cannot stack uncounterable fortresses!
+  let maxTownPowerRoles =
+    N <= 7
+      ? 2
+      : N === 8
+        ? style === 'BASIC'
+          ? 2
+          : 3
+        : N <= 14
+          ? 3
+          : style === 'BASIC'
+            ? 2
+            : 3;
+  if (streakFaction === 'VILLAGER') {
+    maxTownPowerRoles = Math.max(1, maxTownPowerRoles - 1);
+  } else if (streakFaction === 'WEREWOLF') {
+    maxTownPowerRoles = Math.min(4, maxTownPowerRoles + 1);
+  }
 
   const rng = createFastRng();
+  const availScratch: RoleId[] = [];
+  const recScratch: RoleId[] = [];
+  const hasPreviousSig = Boolean(options.previousSignature);
 
   let bestCounts: Record<RoleId, number> | null = null;
   let bestScore = Number.POSITIVE_INFINITY;
+
+  const meetsRoleDependencies = (
+    id: RoleId,
+    counts: Record<RoleId, number>,
+    currentWolfCount: number,
+  ): boolean => {
+    const def = ROLE_REGISTRY[id];
+    const reqs = def.requiresRoles;
+    if (reqs) {
+      for (let i = 0; i < reqs.length; i += 1) {
+        if (counts[reqs[i]] === 0) return false;
+      }
+    }
+    if (def.minRegularWolves && currentWolfCount < def.minRegularWolves) {
+      return false;
+    }
+    if (def.minVanillaVillagers && !bannedSet.has('VILLAGER')) {
+      if (id === 'EXECUTIONER' && idealVanillaMin < def.minVanillaVillagers) {
+        return false;
+      }
+    }
+    return true;
+  };
 
   const pickRoleFromPool = (
     pool: readonly RoleId[],
     counts: Record<RoleId, number>,
     preferVanillaRole?: RoleId,
     vanillaBias?: number,
+    extraFilter?: (id: RoleId) => boolean,
   ): RoleId | undefined => {
     if (
       preferVanillaRole &&
@@ -538,32 +738,34 @@ export function balanceRoles(options: BalanceOptions): BalanceResult {
       vanillaBias > 0 &&
       pool.includes(preferVanillaRole) &&
       counts[preferVanillaRole] < ROLE_REGISTRY[preferVanillaRole].maxCount &&
+      (!extraFilter || extraFilter(preferVanillaRole)) &&
       rng.nextFloat() < vanillaBias
     ) {
       return preferVanillaRole;
     }
 
-    const available: RoleId[] = [];
-    const recommended: RoleId[] = [];
-    for (const id of pool) {
+    availScratch.length = 0;
+    recScratch.length = 0;
+    for (let i = 0; i < pool.length; i += 1) {
+      const id = pool[i];
       const def = ROLE_REGISTRY[id];
-      if (counts[id] < def.maxCount) {
-        available.push(id);
+      if (counts[id] < def.maxCount && (!extraFilter || extraFilter(id))) {
+        availScratch.push(id);
         if (N >= (def.minRecommendedPlayers ?? 0)) {
-          recommended.push(id);
+          recScratch.push(id);
         }
       }
     }
 
-    if (available.length === 0) return undefined;
-    if (recommended.length > 0 && (recommended.length >= 2 || rng.nextFloat() < 0.85)) {
-      return rng.pick(recommended);
+    if (availScratch.length === 0) return undefined;
+    if (recScratch.length > 0) {
+      return rng.pick(recScratch);
     }
-    return rng.pick(available);
+    return rng.pick(availScratch);
   };
 
   for (let trial = 0; trial < MAX_TRIALS; trial++) {
-    if (trial >= 40 && performance.now() - startTime > TIME_BUDGET_MS) {
+    if (trial >= 1 && performance.now() - startTime > TIME_BUDGET_MS) {
       break;
     }
 
@@ -571,35 +773,150 @@ export function balanceRoles(options: BalanceOptions): BalanceResult {
     let currentSlots = 0;
     let currentWeight = 0;
     let wolfCount = 0;
+    let specialWolfCount = 0;
+    let highImpactWolfCount = 0;
     let neutralCount = 0;
+    let soloThreatCount = 0;
+    let uniqueTownPowerCount = 0;
+    let infoCount = 0;
+    let defenseCount = 0;
 
-    // 1. Place all pinned roles first (count 1 each).
-    for (const roleId of pinnedList) {
+    const addRole = (roleId: RoleId): void => {
       const def = ROLE_REGISTRY[roleId];
+      const wasZero = counts[roleId] === 0;
       counts[roleId] += 1;
       currentSlots += 1;
       currentWeight += def.weight;
-      if (def.faction === 'WEREWOLF') wolfCount += 1;
-      else if (def.faction === 'NEUTRAL') neutralCount += 1;
+      if (def.faction === 'WEREWOLF') {
+        wolfCount += 1;
+        if (roleId !== 'WEREWOLF') specialWolfCount += 1;
+        if (HIGH_IMPACT_WOLF_ROLES.has(roleId)) highImpactWolfCount += 1;
+      } else if (def.faction === 'NEUTRAL') {
+        neutralCount += 1;
+        if (SOLO_THREAT_ROLES.has(roleId)) soloThreatCount += 1;
+      } else if (wasZero && isTownPowerRole(roleId)) {
+        uniqueTownPowerCount += 1;
+      }
+      if (INFO_ROLE_SET.has(roleId)) infoCount += 1;
+      if (DEFENSE_ROLE_SET.has(roleId)) defenseCount += 1;
+    };
+
+    // 1. Place all pinned roles first (count 1 each).
+    for (const roleId of pinnedList) {
+      addRole(roleId);
     }
 
-    // 2. Add wolf roles to reach target wolf count.
-    const targetWolves = rng.nextInt(wolfLowerBound, wolfUpperBound);
+    // 1b. If a pinned role requires SEER (e.g. SHADOW_WOLF or APPRENTICE_SEER) and SEER isn't banned, add SEER.
+    if (
+      (counts.SHADOW_WOLF > 0 || counts.APPRENTICE_SEER > 0) &&
+      counts.SEER === 0 &&
+      !bannedSet.has('SEER') &&
+      currentSlots + Math.max(0, wolfLowerBound - wolfCount) < N
+    ) {
+      addRole('SEER');
+    }
+
+    // 2. Seed core Village archetypes BEFORE wolves/fill so synergy & Town anchors are guaranteed.
+    // 2a. Investigative anchor (SEER strongly preferred ~90%, fallback DETECTIVE)
+    const hasInfoRole = INFO_ROLES.some((id) => counts[id] > 0);
+    if (!hasInfoRole && eligibleInfoRoles.length > 0 && currentSlots + Math.max(0, wolfLowerBound - wolfCount) < N) {
+      const infoPick =
+        eligibleInfoRoles.includes('SEER') && (eligibleInfoRoles.length === 1 || rng.nextFloat() < 0.9)
+          ? 'SEER'
+          : rng.pick(eligibleInfoRoles);
+      if (infoPick) addRole(infoPick);
+    }
+
+    // 2b. Defensive / counterplay anchor (required for N >= 6; ~55% in 5P 1-wolf rooms!)
+    const hasDefenseRole = defenseCount > 0;
+    const shouldSeedDefense = N >= 6 || (N === 5 && rng.nextFloat() < 0.55);
+    if (
+      shouldSeedDefense &&
+      !hasDefenseRole &&
+      eligibleDefenseRoles.length > 0 &&
+      currentSlots + Math.max(0, wolfLowerBound - wolfCount) < N
+    ) {
+      // In 6P with 2 wolves, Witch is the ideal anchor to prevent Day 1 steamrolls!
+      const witchSeedProb = N === 6 ? 0.8 : 0;
+      const defPick =
+        witchSeedProb > 0 && eligibleDefenseRoles.includes('WITCH') && rng.nextFloat() < witchSeedProb
+          ? 'WITCH'
+          : rng.pick(eligibleDefenseRoles);
+      if (defPick) addRole(defPick);
+    }
+
+    // 3. Add wolf roles to reach empirically balanced target wolf count (strictly within [wolfLowerBound, wolfUpperBound]).
+    let targetWolves = rng.nextInt(wolfLowerBound, wolfUpperBound);
+    if (N === 6 && wolfUpperBound >= 2 && wolfLowerBound <= 2) {
+      // 6P: 2 Wolves vs Seer + Witch + (Hunter/BG/Villager) hits ~50/50 cleanly!
+      targetWolves = 2;
+    } else if (N === 7 && wolfUpperBound >= 2 && wolfLowerBound <= 2) {
+      // 7P: 2 Wolves vs Seer + Witch/Defense + 2-3 Villagers (+4 weight)
+      targetWolves = 2;
+    } else if (N === 9 && wolfLowerBound <= 2 && wolfUpperBound >= 3) {
+      targetWolves = rng.nextFloat() < 0.35 ? 2 : 3;
+    } else if (N === 10 && wolfLowerBound <= 2 && wolfUpperBound >= 3) {
+      targetWolves = 3;
+    } else if (N >= 12 && wolfUpperBound > wolfLowerBound) {
+      // 12-20P: use upper wolf count (4 at 12-14P, 5 at 15-17P, 6 at 18-20P) to match multi-round Town deduction!
+      targetWolves = wolfUpperBound;
+    }
+    if (counts.WHITE_WOLF > 0 && wolfUpperBound >= 2) {
+      targetWolves = Math.max(targetWolves, 2);
+    }
+    // Win-streak >= 3 wolf count adjustment (within safe bounds)
+    if (streakFaction === 'VILLAGER' && streakCount >= 3) {
+      targetWolves = Math.min(N - 2, Math.max(targetWolves + 1, wolfLowerBound));
+    } else if (streakFaction === 'WEREWOLF' && streakCount >= 3) {
+      targetWolves = Math.max(1, pinnedWolfCount, targetWolves - 1);
+    }
+
+    const maxSpecialWolves = targetWolves <= 2 ? 1 : targetWolves === 3 ? 2 : targetWolves <= 5 ? 3 : 4;
+    const maxHighImpactWolves = N < 12 ? 1 : N < 15 ? 2 : 3;
+
     while (wolfCount < targetWolves && currentSlots < N) {
+      const remainingWolvesToAdd = targetWolves - wolfCount;
+      const mustPickBaseWolf =
+        counts.WEREWOLF === 0 &&
+        remainingWolvesToAdd === 1 &&
+        wolfPool.includes('WEREWOLF') &&
+        counts.WEREWOLF < ROLE_REGISTRY.WEREWOLF.maxCount;
+      const allowSpecialWolf = specialWolfCount < maxSpecialWolves && !mustPickBaseWolf;
+      // In TACTICAL/CHAOS for N >= 8, guarantee at least 1 special wolf when available so Wolves have real counterplay!
+      const forceSpecialWolf =
+        style !== 'BASIC' &&
+        N >= 8 &&
+        targetWolves >= 2 &&
+        specialWolfCount === 0 &&
+        allowSpecialWolf &&
+        remainingWolvesToAdd <= 2;
+
       const chosen =
-        pickRoleFromPool(wolfPool, counts) ??
+        (mustPickBaseWolf
+          ? 'WEREWOLF'
+          : pickRoleFromPool(
+              wolfPool,
+              counts,
+              forceSpecialWolf ? undefined : 'WEREWOLF',
+              forceSpecialWolf ? 0 : style === 'BASIC' ? 0.85 : N >= 14 ? 0.16 : 0.35,
+              (id) => {
+                if (forceSpecialWolf && id === 'WEREWOLF') return false;
+                if (id !== 'WEREWOLF' && !allowSpecialWolf) return false;
+                if (HIGH_IMPACT_WOLF_ROLES.has(id) && highImpactWolfCount >= maxHighImpactWolves) {
+                  return false;
+                }
+                return meetsRoleDependencies(id, counts, wolfCount);
+              },
+            )) ??
         (counts.WEREWOLF < ROLE_REGISTRY.WEREWOLF.maxCount
           ? 'WEREWOLF'
           : allWolvesFallback.find((id) => counts[id] < ROLE_REGISTRY[id].maxCount)) ??
         'WEREWOLF';
 
-      counts[chosen] += 1;
-      currentSlots += 1;
-      wolfCount += 1;
-      currentWeight += ROLE_REGISTRY[chosen].weight;
+      addRole(chosen);
     }
 
-    // 3. Optionally add neutral roles.
+    // 4. Optionally add neutral roles (never auto-picked when N < 8; max 1 solo threat when N < 14).
     if (allowRandomNeutrals && currentSlots < N) {
       const maxAddableNeutrals = Math.min(
         effectiveMaxNeutrals - neutralCount,
@@ -607,26 +924,50 @@ export function balanceRoles(options: BalanceOptions): BalanceResult {
       );
       if (maxAddableNeutrals > 0) {
         let extraNeutrals = rng.nextInt(0, maxAddableNeutrals);
-        if (style === 'CHAOS' && neutralCount === 0 && N >= 8 && rng.nextFloat() < 0.7) {
+        if (style === 'CHAOS' && neutralCount === 0 && N >= 8 && rng.nextFloat() < 0.72) {
           extraNeutrals = Math.max(1, extraNeutrals);
         }
 
         for (let i = 0; i < extraNeutrals && currentSlots < N; i++) {
-          const chosen = pickRoleFromPool(eligibleNeutrals, counts);
+          const chosen = pickRoleFromPool(eligibleNeutrals, counts, undefined, 0, (id) => {
+            if (N < 14 && SOLO_THREAT_ROLES.has(id) && soloThreatCount >= 1) return false;
+            return meetsRoleDependencies(id, counts, wolfCount);
+          });
           if (!chosen) break;
-          counts[chosen] += 1;
-          currentSlots += 1;
-          neutralCount += 1;
-          currentWeight += ROLE_REGISTRY[chosen].weight;
+          addRole(chosen);
         }
       }
     }
 
-    // 4. Fill remaining slots with Villager roles.
-    const villagerBias = style === 'BASIC' ? 0.35 : 0.2;
+    // 5. Fill remaining slots with Villager roles (respecting vanilla Villager buffer floor AND Town power cap!).
+    const effectiveVanillaMin =
+      N === 6 && wolfCount >= 2 ? 1 : idealVanillaMin;
+    const villagerBias =
+      style === 'BASIC' ? 0.65 : N >= 14 ? 0.72 : style === 'TACTICAL' ? 0.48 : 0.42;
+
     while (currentSlots < N) {
+      const powerAtCap =
+        !bannedSet.has('VILLAGER') &&
+        villagerPool.includes('VILLAGER') &&
+        uniqueTownPowerCount >= maxTownPowerRoles;
+      const needVanilla =
+        !bannedSet.has('VILLAGER') &&
+        villagerPool.includes('VILLAGER') &&
+        (counts.VILLAGER < effectiveVanillaMin || powerAtCap);
       const chosen =
-        pickRoleFromPool(villagerPool, counts, 'VILLAGER', villagerBias) ??
+        (needVanilla
+          ? 'VILLAGER'
+          : pickRoleFromPool(villagerPool, counts, 'VILLAGER', villagerBias, (id) => {
+              // At N <= 10, if WITCH is already in deck, avoid stacking extra hard-defense roles (BODYGUARD/KNIGHT/ELDER)
+              if (
+                N <= 10 &&
+                counts.WITCH > 0 &&
+                (id === 'BODYGUARD' || id === 'KNIGHT' || id === 'ELDER')
+              ) {
+                return false;
+              }
+              return meetsRoleDependencies(id, counts, wolfCount);
+            })) ??
         (counts.VILLAGER < ROLE_REGISTRY.VILLAGER.maxCount
           ? 'VILLAGER'
           : allVillagersFallback.find(
@@ -634,37 +975,86 @@ export function balanceRoles(options: BalanceOptions): BalanceResult {
             )) ??
         'VILLAGER';
 
-      counts[chosen] += 1;
-      currentSlots += 1;
-      currentWeight += ROLE_REGISTRY[chosen].weight;
+      addRole(chosen);
     }
 
-    // 5. Greedy local swap refinement (up to 12 swaps) to minimize |weight|.
+    // 6. Greedy local swap refinement to minimize |weight - targetWeight| without breaking blueprint.
     for (let swapStep = 0; swapStep < MAX_LOCAL_SWAPS; swapStep++) {
-      const currentAbs = Math.abs(currentWeight);
+      const currentAbs = Math.abs(currentWeight - targetWeight);
       if (currentAbs === 0) break;
 
       let bestSwapAbs = currentAbs;
       let bestSwapRecPenalty = Number.POSITIVE_INFINITY;
-      const bestSwaps: Array<{ removeId: RoleId; addId: RoleId; newWeight: number }> = [];
+      const swapChoice: { removeId: RoleId | null; addId: RoleId | null; newWeight: number } = {
+        removeId: null,
+        addId: null,
+        newWeight: currentWeight,
+      };
+      let tieCount = 0;
 
-      const considerFactionSwaps = (pool: readonly RoleId[]): void => {
-        for (const removeId of ALL_ROLE_IDS) {
+      const considerFactionSwaps = (
+        removeCandidates: readonly RoleId[],
+        pool: readonly RoleId[],
+      ): void => {
+        if (pool.length === 0) return;
+        for (let ri = 0; ri < removeCandidates.length; ri += 1) {
+          const removeId = removeCandidates[ri];
           const minKeep = pinnedSet.has(removeId) ? 1 : 0;
           if (counts[removeId] <= minKeep) continue;
 
-          const removeDef = ROLE_REGISTRY[removeId];
-          if (pool.length === 0 || ROLE_REGISTRY[pool[0]!]?.faction !== removeDef.faction) {
+          // Never swap out the sole investigative role or SEER when a dependent role needs it
+          if (INFO_ROLE_SET.has(removeId) && infoCount <= 1) continue;
+          if (
+            removeId === 'SEER' &&
+            counts.SEER <= 1 &&
+            (counts.SHADOW_WOLF > 0 || counts.APPRENTICE_SEER > 0)
+          ) {
             continue;
           }
+          // Never swap out the sole defense anchor when N >= 7
+          if (N >= 7 && DEFENSE_ROLE_SET.has(removeId) && defenseCount <= 1) continue;
+          // Never drop below vanilla VILLAGER buffer floor
+          if (removeId === 'VILLAGER' && counts.VILLAGER <= effectiveVanillaMin) continue;
 
-          for (const addId of pool) {
+          const removeDef = ROLE_REGISTRY[removeId];
+          const removesPowerRole = isTownPowerRole(removeId) && counts[removeId] === 1;
+
+          for (let ai = 0; ai < pool.length; ai += 1) {
+            const addId = pool[ai];
             if (addId === removeId) continue;
             const addDef = ROLE_REGISTRY[addId];
             if (counts[addId] >= addDef.maxCount) continue;
+            if (N < (addDef.minRecommendedPlayers ?? 0)) continue;
+            if (!meetsRoleDependencies(addId, counts, wolfCount)) continue;
+
+            // Enforce Town power-role cap inside local swap refinement (fixes 15-20P superhero Town!)
+            const addsPowerRole = isTownPowerRole(addId) && counts[addId] === 0;
+            if (
+              !bannedSet.has('VILLAGER') &&
+              addsPowerRole &&
+              !removesPowerRole &&
+              uniqueTownPowerCount >= maxTownPowerRoles
+            ) {
+              continue;
+            }
+            if (
+              N < 14 &&
+              SOLO_THREAT_ROLES.has(addId) &&
+              !SOLO_THREAT_ROLES.has(removeId) &&
+              soloThreatCount >= 1
+            ) {
+              continue;
+            }
+            if (
+              HIGH_IMPACT_WOLF_ROLES.has(addId) &&
+              !HIGH_IMPACT_WOLF_ROLES.has(removeId) &&
+              highImpactWolfCount >= maxHighImpactWolves
+            ) {
+              continue;
+            }
 
             const newWeight = currentWeight - removeDef.weight + addDef.weight;
-            const newAbs = Math.abs(newWeight);
+            const newAbs = Math.abs(newWeight - targetWeight);
             if (newAbs >= currentAbs) continue;
 
             const recPenalty = N < (addDef.minRecommendedPlayers ?? 0) ? 1 : 0;
@@ -674,57 +1064,128 @@ export function balanceRoles(options: BalanceOptions): BalanceResult {
             ) {
               bestSwapAbs = newAbs;
               bestSwapRecPenalty = recPenalty;
-              bestSwaps.length = 0;
-              bestSwaps.push({ removeId, addId, newWeight });
+              swapChoice.removeId = removeId;
+              swapChoice.addId = addId;
+              swapChoice.newWeight = newWeight;
+              tieCount = 1;
             } else if (newAbs === bestSwapAbs && recPenalty === bestSwapRecPenalty) {
-              bestSwaps.push({ removeId, addId, newWeight });
+              tieCount += 1;
+              if (rng.nextFloat() * tieCount < 1) {
+                swapChoice.removeId = removeId;
+                swapChoice.addId = addId;
+                swapChoice.newWeight = newWeight;
+              }
             }
           }
         }
       };
 
-      considerFactionSwaps(villagerPool);
-      considerFactionSwaps(wolfPool);
-      if (allowRandomNeutrals && eligibleNeutrals.length > 1) {
-        considerFactionSwaps(eligibleNeutrals);
-      }
+      considerFactionSwaps(ALL_VILLAGER_ROLE_IDS, villagerPool);
+      considerFactionSwaps(ALL_WOLF_ROLE_IDS, wolfPool);
+      // Note: Do NOT greedily swap Neutrals during local search — otherwise heavy solo threats
+      // (SERIAL_KILLER -8, WHITE_WOLF -7, PIPER -5) get systematically replaced by TANNER/EXECUTIONER.
 
-      const selectedSwap = rng.pick(bestSwaps);
-      if (!selectedSwap) break;
+      const remId = swapChoice.removeId;
+      const addId = swapChoice.addId;
+      if (!remId || !addId) break;
 
-      counts[selectedSwap.removeId] -= 1;
-      counts[selectedSwap.addId] += 1;
-      currentWeight = selectedSwap.newWeight;
+      const remWasOne = counts[remId] === 1;
+      const addWasZero = counts[addId] === 0;
+      counts[remId] -= 1;
+      counts[addId] += 1;
+      if (remWasOne && isTownPowerRole(remId)) uniqueTownPowerCount -= 1;
+      if (addWasZero && isTownPowerRole(addId)) uniqueTownPowerCount += 1;
+      if (INFO_ROLE_SET.has(remId)) infoCount -= 1;
+      if (INFO_ROLE_SET.has(addId)) infoCount += 1;
+      if (DEFENSE_ROLE_SET.has(remId)) defenseCount -= 1;
+      if (DEFENSE_ROLE_SET.has(addId)) defenseCount += 1;
+      if (SOLO_THREAT_ROLES.has(remId)) soloThreatCount -= 1;
+      if (SOLO_THREAT_ROLES.has(addId)) soloThreatCount += 1;
+      if (HIGH_IMPACT_WOLF_ROLES.has(remId)) highImpactWolfCount -= 1;
+      if (HIGH_IMPACT_WOLF_ROLES.has(addId)) highImpactWolfCount += 1;
+      currentWeight = swapChoice.newWeight;
     }
 
-    // 6. Score candidate: primary = |weight|, secondary = repeat penalty, tertiary = minRecommendedPlayers.
-    const signature = getDeckSignature(counts);
-    const absWeight = Math.abs(currentWeight);
+    // 7. Multi-objective candidate scoring
+    const absWeight = Math.abs(currentWeight - targetWeight);
     const isSameAsPrevious =
-      Boolean(options.previousSignature) && signature === options.previousSignature;
+      hasPreviousSig && getDeckSignature(counts) === options.previousSignature;
 
     let unrecommendedPenalty = 0;
-    for (const roleId of ALL_ROLE_IDS) {
+    let dependencyPenalty = 0;
+    for (let i = 0; i < ALL_ROLE_IDS.length; i += 1) {
+      const roleId = ALL_ROLE_IDS[i];
       if (counts[roleId] > 0 && !pinnedSet.has(roleId)) {
-        const minRec = ROLE_REGISTRY[roleId].minRecommendedPlayers ?? 0;
+        const def = ROLE_REGISTRY[roleId];
+        const minRec = def.minRecommendedPlayers ?? 0;
         if (N < minRec) {
           unrecommendedPenalty += counts[roleId];
+        }
+        const reqs = def.requiresRoles;
+        if (reqs) {
+          for (let r = 0; r < reqs.length; r += 1) {
+            if (counts[reqs[r]] === 0) {
+              dependencyPenalty += 3000;
+              break;
+            }
+          }
+        }
+        if (def.minRegularWolves && wolfCount < def.minRegularWolves) {
+          dependencyPenalty += 2500;
+        }
+        if (def.minVanillaVillagers && !bannedSet.has('VILLAGER') && counts.VILLAGER < def.minVanillaVillagers) {
+          dependencyPenalty += 1200;
         }
       }
     }
 
+    const missingInfoPenalty = eligibleInfoRoles.length > 0 && infoCount === 0 ? 4000 : 0;
+    const missingDefPenalty = N >= 7 && eligibleDefenseRoles.length > 0 && defenseCount === 0 ? 1800 : 0;
+    const vanillaPenalty =
+      !bannedSet.has('VILLAGER') && counts.VILLAGER === 0
+        ? 2500
+        : counts.VILLAGER < effectiveVanillaMin
+          ? (effectiveVanillaMin - counts.VILLAGER) * 350
+          : counts.VILLAGER > idealVanillaMax
+            ? (counts.VILLAGER - idealVanillaMax) * 200
+            : 0;
+    const extraSoloPenalty = N < 14 && soloThreatCount > 1 ? (soloThreatCount - 1) * 3000 : 0;
+    const extraHighWolfPenalty =
+      highImpactWolfCount > maxHighImpactWolves ? (highImpactWolfCount - maxHighImpactWolves) * 1800 : 0;
+
+    const townPowerBloatPenalty =
+      !bannedSet.has('VILLAGER') && uniqueTownPowerCount > maxTownPowerRoles
+        ? (uniqueTownPowerCount - maxTownPowerRoles) * 650
+        : 0;
+
     const score =
-      absWeight * 1000 + (isSameAsPrevious ? 500 : 0) + unrecommendedPenalty * 10;
+      absWeight * 500 +
+      (isSameAsPrevious ? 400 : 0) +
+      unrecommendedPenalty * 5000 +
+      dependencyPenalty +
+      missingInfoPenalty +
+      missingDefPenalty +
+      vanillaPenalty +
+      extraSoloPenalty +
+      extraHighWolfPenalty +
+      townPowerBloatPenalty;
 
     if (score < bestScore) {
       bestScore = score;
       bestCounts = counts;
     }
 
-    // 7. Short-circuit early once we have a perfectly balanced fresh deck.
+    // 8. Short-circuit early once we have a well-balanced fresh deck.
+    const weightGood = absWeight <= 1 || (style === 'BASIC' && N >= 18 && absWeight <= 3);
     if (
       trial + 1 >= MIN_TRIALS_BEFORE_EARLY_EXIT &&
-      absWeight === 0 &&
+      weightGood &&
+      unrecommendedPenalty === 0 &&
+      dependencyPenalty === 0 &&
+      missingInfoPenalty === 0 &&
+      missingDefPenalty === 0 &&
+      extraSoloPenalty === 0 &&
+      extraHighWolfPenalty === 0 &&
       !isSameAsPrevious
     ) {
       break;
@@ -735,6 +1196,10 @@ export function balanceRoles(options: BalanceOptions): BalanceResult {
   ensureExactSlots(finalCounts, N, pinnedSet, bannedSet);
 
   const evaluation = evaluateSetup(finalCounts, N);
+  if (streakFaction && streakCount >= 2) {
+    const facLabel = streakFaction === 'VILLAGER' ? 'Phe Dân' : 'Phe Sói';
+    evaluation.streakAdjustmentApplied = `Chuỗi thắng ${facLabel} (${streakCount} ván): tự động cân bằng bộ bài`;
+  }
   const signature = getDeckSignature(finalCounts);
 
   return {

@@ -47,7 +47,7 @@ import {
   createEmptyRoleCounts,
   isDualFormSkin,
 } from './constants.js';
-import { ROLE_REGISTRY, areVillagerPowersDisabled, getPlayerVoteWeight } from './roles.js';
+import { ROLE_REGISTRY, areVillagerPowersDisabled, getPlayerVoteWeight, hasNecromancerInMatch } from './roles.js';
 import {
   balanceRoles,
   evaluateSetup,
@@ -273,7 +273,10 @@ export class RoomManager {
   }
 
   public rebalanceIfAuto(room: RoomStateInternal, avoidPrevious = false): void {
-    if (room.phase !== 'LOBBY' || room.settings.setupMode !== 'AUTO') {
+    if (
+      room.phase !== 'LOBBY' ||
+      (room.settings.setupMode !== 'AUTO' && room.settings.setupMode !== 'FATE_DRAFT')
+    ) {
       return;
     }
 
@@ -283,6 +286,7 @@ export class RoomManager {
       mode: 'AUTO',
       style: room.settings.autoStyle,
       previousSignature: avoidPrevious ? room.lastDeckSignature : null,
+      winStreak: room.settings.autoStreakBalance ? (room.winStreak ?? null) : null,
     });
 
     room.settings.roleCounts = {
@@ -337,6 +341,9 @@ export class RoomManager {
       wolfDoubleBiteNight: null,
       villagerPowersDisabledFromNight: null,
       tannerWinnerId: null,
+      executionerTargetId: null,
+      executionerWinnerId: null,
+      apprenticeSeerPromoted: false,
       revealedMayorId: null,
       dousedPlayerIds: [],
       charmedPlayerIds: [],
@@ -769,6 +776,10 @@ export class RoomManager {
       room.settings.revealRoleOnDeath = partialSettings.revealRoleOnDeath;
     }
 
+    if (typeof partialSettings.autoStreakBalance === 'boolean') {
+      room.settings.autoStreakBalance = partialSettings.autoStreakBalance;
+    }
+
     if (
       partialSettings.tieVoteBehavior !== undefined &&
       this.isValidTieVoteBehavior(partialSettings.tieVoteBehavior)
@@ -784,8 +795,10 @@ export class RoomManager {
     }
 
     if (
-      room.settings.setupMode === 'AUTO' &&
-      (partialSettings.setupMode === 'AUTO' || partialSettings.autoStyle !== undefined)
+      (room.settings.setupMode === 'AUTO' || room.settings.setupMode === 'FATE_DRAFT') &&
+      (partialSettings.setupMode === 'AUTO' ||
+        partialSettings.setupMode === 'FATE_DRAFT' ||
+        partialSettings.autoStyle !== undefined)
     ) {
       this.rebalanceIfAuto(room);
     }
@@ -964,6 +977,10 @@ export class RoomManager {
     return this.rooms.size;
   }
 
+  public getAllRooms(): RoomStateInternal[] {
+    return Array.from(this.rooms.values());
+  }
+
   /** Updates a lobby room's public visibility and optional display name (host-only). */
   public setRoomVisibility(
     roomCode: string,
@@ -1021,11 +1038,18 @@ export class RoomManager {
         (isActiveGame || (viewerPlayerId && viewerPlayerId !== room.hostId)),
     );
 
+    const isFateDraftActive =
+      room.settings.setupMode === 'FATE_DRAFT' &&
+      isActiveGame &&
+      Boolean(room.draftInternal);
+
     const publicSettings: RoomSettings = {
       ...room.settings,
       roleCounts: shouldMaskRoleList
         ? createEmptyRoleCounts()
-        : { ...room.settings.roleCounts },
+        : isFateDraftActive && room.draftInternal
+          ? { ...room.draftInternal.publicDraftedCounts }
+          : { ...room.settings.roleCounts },
       rolePins: shouldMaskRoleList
         ? ({} as RoomSettings['rolePins'])
         : { ...room.settings.rolePins },
@@ -1108,6 +1132,31 @@ export class RoomManager {
         }
       : null;
 
+    const necromancerLockdownActive = hasNecromancerInMatch(room);
+    if (
+      room.settings.autoStreakBalance &&
+      room.winStreak &&
+      room.winStreak.count >= 2 &&
+      room.winStreak.faction &&
+      !publicSetupSummary.streakAdjustmentApplied
+    ) {
+      const facLabel = room.winStreak.faction === 'VILLAGER' ? 'Phe Dân' : 'Phe Sói';
+      publicSetupSummary.streakAdjustmentApplied = `Chuỗi thắng ${facLabel} (${room.winStreak.count} ván): tự động cân bằng bộ bài`;
+    }
+    const publicDraftState =
+      room.draftInternal && (isActiveGame || room.phase === 'ROLE_DRAFT')
+        ? {
+            active: room.phase === 'ROLE_DRAFT',
+            currentTurnNumber: Math.min(
+              room.draftInternal.currentIndex + 1,
+              room.draftInternal.turnOrderPlayerIds.length,
+            ),
+            totalPlayers: room.draftInternal.turnOrderPlayerIds.length,
+            history: [...room.draftInternal.history],
+            turnEndsAt: room.draftInternal.turnEndsAt,
+          }
+        : null;
+
     return {
       roomCode: room.roomCode,
       roomName: room.roomName,
@@ -1126,6 +1175,9 @@ export class RoomManager {
       silencedPlayerId: room.silencedPlayerId,
       revealedMayorId: room.revealedMayorId,
       pendingHunterId: room.pendingHunter?.hunterId ?? null,
+      winStreak: room.winStreak ? { ...room.winStreak } : { faction: null, count: 0 },
+      necromancerLockdownActive,
+      draftState: publicDraftState,
       activeHunterShotEffect: room.activeHunterShotEffect,
       villagerPowersDisabled: areVillagerPowersDisabled(room),
       activeEvent: room.activeEvent,
@@ -1240,7 +1292,7 @@ export class RoomManager {
   }
 
   private isValidSetupMode(value: unknown): value is SetupMode {
-    return value === 'AUTO' || value === 'HYBRID' || value === 'MANUAL';
+    return value === 'AUTO' || value === 'HYBRID' || value === 'MANUAL' || value === 'FATE_DRAFT';
   }
 
   private isValidAutoStyle(value: unknown): value is AutoStyle {

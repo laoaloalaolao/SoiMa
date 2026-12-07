@@ -78,6 +78,7 @@ export const CHARACTER_SKIN_GENDER: Readonly<Record<CharacterSkinId, VrmGender>>
   frieren: 'female',
   asuna_yuuki: 'female',
   hu_tao: 'female',
+  siesta: 'female',
   // Male Aura-Farming Roster (8) + Default Villager (1)
   piccolo: 'male',
   uchiha: 'male',
@@ -241,6 +242,7 @@ const EMOTE_TO_VRMA: Record<
   asuna_starburst_flash: { vrmaName: 'Jump', expression: 'happy', overlay: 'spin', capeStorm: true },
   hu_tao_spirit_march: { vrmaName: 'Clapping', expression: 'happy', overlay: 'spin', capeStorm: false },
   astolfo_bunny_hop: { vrmaName: 'Jump', expression: 'happy', overlay: 'stomp', capeStorm: true },
+  siesta_detective_musket: { vrmaName: 'Thinking', expression: 'relaxed', overlay: 'none', capeStorm: true },
   // Character-exclusive male aura-farming emotes (8)
   jotaro_star_platinum: { vrmaName: 'Angry', expression: 'angry', overlay: 'none', capeStorm: true },
   gojo_infinite_void: { vrmaName: 'Relax', expression: 'relaxed', overlay: 'hover', capeStorm: true },

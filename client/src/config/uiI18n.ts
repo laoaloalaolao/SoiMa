@@ -73,7 +73,7 @@ export interface UiStrings {
 
 const VI_STRINGS: UiStrings = {
   gameTitle: 'MA SÓI 3D',
-  gameTagline: '5–20 người · 23 vai · 9 sự kiện · Voice 3D',
+  gameTagline: '5–20 người · 25 vai · 9 sự kiện · Voice 3D',
   createRoom: 'Tạo phòng',
   publicRooms: 'Phòng công khai',
   joinByCode: 'Vào bằng mã',
@@ -139,7 +139,7 @@ const VI_STRINGS: UiStrings = {
 
 const EN_STRINGS: UiStrings = {
   gameTitle: 'WEREWOLF 3D',
-  gameTagline: '5–20 players · 23 roles · 9 events · 3D Voice',
+  gameTagline: '5–20 players · 25 roles · 9 events · 3D Voice',
   createRoom: 'Create Room',
   publicRooms: 'Public Rooms',
   joinByCode: 'Join Code',

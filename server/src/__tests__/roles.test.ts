@@ -215,6 +215,7 @@ describe('Extended Roles & DeathResolutionQueue', () => {
     const bg = room.players[2];
 
     // Night 1: Wolf bites Elder -> survives silently with 1 life left
+    room.settings.rules.bodyguardCanSelfProtect = true;
     engine.startNight(room);
     engine.handleBodyguardProtect(room, bg.id, bg.id);
     engine.handleWerewolfVote(room, wolf.id, elder.id);

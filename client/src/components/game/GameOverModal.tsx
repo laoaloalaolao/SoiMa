@@ -9,11 +9,17 @@ import {
   LogOut,
   Music,
   RotateCcw,
+  Scale,
   Skull,
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import type { Faction, PrivatePlayerState, PublicPlayer, RoomState } from '../../types/game';
+import type {
+  PrivatePlayerState,
+  PublicPlayer,
+  RoomState,
+  WinnerFaction,
+} from '../../types/game';
 import { getCharacterPortraitUrl } from '../../config/animeArt';
 import { ROLE_INFO } from '../../config/constants';
 import { useGameApp } from '../../stores/gameAppContext';
@@ -35,7 +41,7 @@ export interface GameOverModalProps {
   onLeaveRoom: () => void;
 }
 
-function getWinnerMeta(faction?: Faction): {
+function getWinnerMeta(faction?: WinnerFaction): {
   title: string;
   panelVariant: 'jade' | 'vermilion' | 'gilded' | 'paper';
   badgeVariant: GameBadgeVariant;
@@ -63,6 +69,12 @@ function getWinnerMeta(faction?: Faction): {
       return {
         title: 'Phe Thứ 3 Chiến Thắng!',
         panelVariant: 'gilded',
+        badgeVariant: 'gold',
+      };
+    case 'DRAW':
+      return {
+        title: 'Trận Đấu HÒA!',
+        panelVariant: 'paper',
         badgeVariant: 'gold',
       };
     default:
@@ -176,6 +188,8 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(
         <Heart className="h-5 w-5" />
       ) : room.winner?.faction === 'NEUTRAL' ? (
         <Sparkles className="h-5 w-5" />
+      ) : room.winner?.faction === 'DRAW' ? (
+        <Scale className="h-5 w-5" />
       ) : (
         <Trophy className="h-5 w-5" />
       );
@@ -299,7 +313,11 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(
               </IconMedallion>
 
               <GameBadge variant={didIWin ? 'gold' : 'paper'} size="md">
-                {didIWin ? 'Bạn thuộc phe chiến thắng' : 'Trận đấu đã kết thúc'}
+                {room.winner?.faction === 'DRAW'
+                  ? 'Kết quả Hòa — Không phe nào thắng'
+                  : didIWin
+                    ? 'Bạn thuộc phe chiến thắng'
+                    : 'Trận đấu đã kết thúc'}
               </GameBadge>
 
               {room.winner?.reason && (

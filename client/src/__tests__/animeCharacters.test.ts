@@ -42,6 +42,7 @@ const EXPECTED_ANIME_SKINS: CharacterSkinId[] = [
   'asuna_yuuki',
   'hu_tao',
   'astolfo',
+  'siesta',
 ];
 
 const NEW_LOOP_EMOTES: AuraEmoteId[] = [
@@ -60,6 +61,7 @@ const NEW_LOOP_EMOTES: AuraEmoteId[] = [
   'asuna_starburst_flash',
   'hu_tao_spirit_march',
   'astolfo_bunny_hop',
+  'siesta_detective_musket',
 ];
 
 const FORM_TOGGLE_EMOTES: AuraEmoteId[] = [
@@ -81,7 +83,7 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
       animeFemaleSkins.length >= 12,
       `Expected >= 12 anime_female skins, got ${animeFemaleSkins.length}`,
     );
-    assert.equal(animeFemaleSkins.length, 15);
+    assert.equal(animeFemaleSkins.length, 16);
 
     for (const skinId of EXPECTED_ANIME_SKINS) {
       const meta = animeFemaleSkins.find((s) => s.value === skinId);

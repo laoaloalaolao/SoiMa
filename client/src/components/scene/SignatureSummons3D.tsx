@@ -2275,6 +2275,148 @@ const OrbitingSignatureVfx: React.FC<OrbitingRibbonVfxProps> = ({
   );
 };
 
+const SiestaDetectiveMusketVfx: React.FC<{
+  isGhost: boolean;
+  reducedMotion: boolean;
+  skillAnchors?: SkillBoneAnchors;
+}> = ({ isGhost, reducedMotion, skillAnchors }) => {
+  const anchorGroupRef = useRef<THREE.Group>(null);
+  const reticleRef = useRef<THREE.Group>(null);
+  const beamRef = useRef<THREE.Mesh>(null);
+  const flashRef = useRef<THREE.Mesh>(null);
+
+  useFrame(({ clock }) => {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const t = clock.getElapsedTime();
+    const speed = reducedMotion ? 0.35 : 1;
+
+    if (anchorGroupRef.current) {
+      const pos = getBoneLocalPos(
+        skillAnchors?.rightHand,
+        skillAnchors?.rootRef,
+        _tmpAnchorA,
+        -0.18,
+        1.18,
+        0.52
+      );
+      anchorGroupRef.current.position.set(pos.x, pos.y, pos.z + 0.14);
+    }
+
+    if (reticleRef.current) {
+      reticleRef.current.rotation.z = t * 2.4 * speed;
+      const pulse = 1.0 + Math.sin(t * 6.0 * speed) * 0.08;
+      reticleRef.current.scale.setScalar(pulse);
+    }
+
+    const cycle = (t * 1.45 * speed) % 1;
+    const fireIntensity = cycle < 0.22 ? Math.sin((cycle / 0.22) * Math.PI) : 0.16;
+
+    if (beamRef.current) {
+      beamRef.current.scale.set(
+        0.55 + fireIntensity * 1.35,
+        1.0,
+        0.55 + fireIntensity * 1.35
+      );
+      const mat = beamRef.current.material as THREE.MeshBasicMaterial;
+      mat.opacity = (isGhost ? 0.3 : 0.72) * (0.35 + fireIntensity * 0.65);
+    }
+
+    if (flashRef.current) {
+      flashRef.current.scale.setScalar(0.6 + fireIntensity * 1.1);
+      const mat = flashRef.current.material as THREE.MeshBasicMaterial;
+      mat.opacity = (isGhost ? 0.25 : 0.85) * fireIntensity;
+    }
+  });
+
+  return (
+    <group>
+      <group ref={anchorGroupRef} position={[-0.18, 1.18, 0.66]}>
+        {/* Sapphire Detective Crosshair Reticle */}
+        <group ref={reticleRef}>
+          <mesh>
+            <ringGeometry args={[0.24, 0.29, 32]} />
+            <meshBasicMaterial
+              color="#38bdf8"
+              transparent
+              opacity={isGhost ? 0.35 : 0.88}
+              side={THREE.DoubleSide}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+          <mesh>
+            <ringGeometry args={[0.12, 0.15, 24]} />
+            <meshBasicMaterial
+              color="#e2e8f0"
+              transparent
+              opacity={isGhost ? 0.3 : 0.85}
+              side={THREE.DoubleSide}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+          <mesh>
+            <boxGeometry args={[0.64, 0.018, 0.01]} />
+            <meshBasicMaterial
+              color="#7dd3fc"
+              transparent
+              opacity={isGhost ? 0.3 : 0.82}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+          <mesh>
+            <boxGeometry args={[0.018, 0.64, 0.01]} />
+            <meshBasicMaterial
+              color="#7dd3fc"
+              transparent
+              opacity={isGhost ? 0.3 : 0.82}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
+        </group>
+
+        {/* Muzzle Star Flash */}
+        <mesh ref={flashRef}>
+          <octahedronGeometry args={[0.13, 0]} />
+          <meshBasicMaterial
+            color="#f8fafc"
+            transparent
+            opacity={0.75}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </mesh>
+
+        {/* Silver-Sapphire Musket Truth Beam shooting forward (+Z) */}
+        <mesh ref={beamRef} position={[0, 0, 1.25]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.028, 0.052, 2.4, 16, 1, true]} />
+          <meshBasicMaterial
+            color="#38bdf8"
+            transparent
+            opacity={0.68}
+            side={THREE.DoubleSide}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Orbiting Sapphire & Silver Deduction Shards */}
+      <OrbitingSignatureVfx
+        isGhost={isGhost}
+        reducedMotion={reducedMotion}
+        primaryColor="#38bdf8"
+        secondaryColor="#e2e8f0"
+        orbitSpeed={1.9}
+        count={6}
+        shape="diamond"
+      />
+    </group>
+  );
+};
+
 // ---------------------------------------------------------------------------
 // Main SignatureSummons3D Export
 // ---------------------------------------------------------------------------
@@ -2458,6 +2600,14 @@ const SignatureSummons3DInner: React.FC<SignatureSummons3DProps> = ({
           orbitSpeed={2.4}
           count={8}
           shape="diamond"
+        />
+      );
+    case 'siesta_detective_musket':
+      return (
+        <SiestaDetectiveMusketVfx
+          isGhost={isGhost}
+          reducedMotion={reducedMotion}
+          skillAnchors={skillAnchors}
         />
       );
     default:

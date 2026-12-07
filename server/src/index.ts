@@ -9,10 +9,12 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { RoomManager } from './roomManager.js';
 import { GameEngine } from './gameEngine.js';
+import { isWolfPackMember } from './roles.js';
 import {
   emitFilteredVoicePeers,
   registerSocketHandlers,
 } from './socketHandlers.js';
+import { registerDebugRoutes } from './debugHandlers.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 const rawOrigin = (process.env.CLIENT_ORIGIN || '*').trim();
@@ -95,6 +97,9 @@ const gameEngine = new GameEngine({
   onHunterShotEffect: (room, effect) => {
     io.to(room.roomCode).emit('game:hunter_shot_effect', effect);
   },
+  onReviveEffect: (room, effect) => {
+    io.to(room.roomCode).emit('game:revive_effect', effect);
+  },
   onSystemMessage: (room, text) => {
     const msg = {
       id: randomUUID(),
@@ -109,6 +114,21 @@ const gameEngine = new GameEngine({
       room.chatHistory.shift();
     }
     io.to(room.roomCode).emit('chat:message', msg);
+  },
+  onBotChat: (room, msg) => {
+    room.chatHistory.push(msg);
+    if (room.chatHistory.length > 150) {
+      room.chatHistory.shift();
+    }
+    if (msg.channel === 'WEREWOLF') {
+      for (const wolf of room.players) {
+        if (wolf.isAlive && isWolfPackMember(wolf) && wolf.socketId) {
+          io.to(wolf.socketId).emit('chat:message', msg);
+        }
+      }
+    } else {
+      io.to(room.roomCode).emit('chat:message', msg);
+    }
   },
 });
 
@@ -167,6 +187,8 @@ app.post('/api/public-url', (req, res) => {
   currentPublicUrl = raw.trim();
   res.status(200).json({ ok: true, publicUrl: currentPublicUrl });
 });
+
+registerDebugRoutes(app, io, roomManager, gameEngine);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

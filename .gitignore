@@ -21,4 +21,7 @@ graphify-out/
 # Raw external 3D model archives
 Model/
 
+# Local simulation logs
+server/sim-logs/
+
 

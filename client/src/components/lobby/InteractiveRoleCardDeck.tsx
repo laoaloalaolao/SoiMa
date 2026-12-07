@@ -44,7 +44,7 @@ type DeckFilter = 'ROOM' | 'ALL' | 'VILLAGER' | 'WEREWOLF' | 'NEUTRAL';
 const ROMAN_NUMERALS: readonly string[] = [
   'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
   'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX',
-  'XXI', 'XXII', 'XXIII',
+  'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV', 'XXVI',
 ];
 
 const ROLE_ARCANA_INDEX: Record<Role, string> = ALL_ROLES.reduce(

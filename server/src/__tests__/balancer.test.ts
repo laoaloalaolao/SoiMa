@@ -88,8 +88,11 @@ describe('Auto-Balancer (balancer.ts)', () => {
     expect(fromJson.rules?.serialKillerImmuneToWolf).toBe(true);
   });
 
-  it('Hỗ trợ đủ 23 vai trò & Sói Trắng (WHITE_WOLF) thuộc phe NEUTRAL nên không bao giờ là Sói duy nhất', () => {
-    expect(ALL_ROLE_IDS).toHaveLength(23);
+  it('Hỗ trợ đủ 26 vai trò & Sói Trắng (WHITE_WOLF) thuộc phe NEUTRAL nên không bao giờ là Sói duy nhất', () => {
+    expect(ALL_ROLE_IDS).toHaveLength(26);
+    expect(ALL_ROLE_IDS).toContain('APPRENTICE_SEER');
+    expect(ALL_ROLE_IDS).toContain('EXECUTIONER');
+    expect(ALL_ROLE_IDS).toContain('NECROMANCER');
 
     const whiteWolfOnly = createEmptyRoleCounts();
     whiteWolfOnly.WHITE_WOLF = 1;
@@ -109,6 +112,29 @@ describe('Auto-Balancer (balancer.ts)', () => {
       expect(result.roleCounts.WHITE_WOLF).toBe(1);
       expect(result.evaluation.factionCounts.WEREWOLF).toBeGreaterThanOrEqual(1);
       expect(result.evaluation.isValidToStart).toBe(true);
+    }
+
+    // Dependency checks for newly added roles
+    for (let n = 8; n <= 14; n += 1) {
+      const appRes = balanceRoles({
+        playerCount: n,
+        mode: 'HYBRID',
+        style: 'TACTICAL',
+        pinnedRoles: ['APPRENTICE_SEER'],
+      });
+      expect(appRes.roleCounts.APPRENTICE_SEER).toBe(1);
+      expect(appRes.roleCounts.SEER).toBeGreaterThanOrEqual(1);
+      expect(appRes.evaluation.isValidToStart).toBe(true);
+
+      const execRes = balanceRoles({
+        playerCount: n,
+        mode: 'HYBRID',
+        style: 'CHAOS',
+        pinnedRoles: ['EXECUTIONER'],
+      });
+      expect(execRes.roleCounts.EXECUTIONER).toBe(1);
+      expect(execRes.roleCounts.VILLAGER).toBeGreaterThanOrEqual(1);
+      expect(execRes.evaluation.isValidToStart).toBe(true);
     }
   });
 

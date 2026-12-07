@@ -1,7 +1,12 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import type { GameEventVisualTheme, HunterShotEffect } from '../../types/game';
+import type {
+  GameEventVisualTheme,
+  HunterShotEffect,
+  ReviveEffectPayload,
+} from '../../types/game';
+import { ReviveEffect3D } from './ReviveEffect3D';
 
 export interface SeatedPlayerPos {
   playerId: string;
@@ -13,6 +18,7 @@ export interface SceneEffects3DProps {
   myPlayerId: string;
   loverId: string | null;
   hunterShotEffect: HunterShotEffect | null;
+  reviveEffects?: ReviveEffectPayload[];
   activeEventTheme?: GameEventVisualTheme | null;
   reducedMotion?: boolean;
 }
@@ -542,6 +548,7 @@ const SceneEffects3DInner: React.FC<SceneEffects3DProps> = ({
   myPlayerId,
   loverId,
   hunterShotEffect,
+  reviveEffects = [],
   activeEventTheme = null,
   reducedMotion = false,
 }) => {
@@ -589,6 +596,19 @@ const SceneEffects3DInner: React.FC<SceneEffects3DProps> = ({
           reducedMotion={reducedMotion}
         />
       )}
+
+      {reviveEffects.map((revive) => {
+        const seatPos = playerPositionMap.get(revive.targetPlayerId);
+        if (!seatPos) return null;
+        return (
+          <ReviveEffect3D
+            key={revive.id}
+            effect={revive}
+            position={[seatPos[0], 0, seatPos[2]]}
+            reducedMotion={reducedMotion}
+          />
+        );
+      })}
     </group>
   );
 };

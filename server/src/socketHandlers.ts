@@ -9,7 +9,7 @@ import type {
   RoomStateInternal,
 } from './types.js';
 import { NIGHT_PHASES } from './constants.js';
-import { isWolfPackMember } from './roles.js';
+import { hasNecromancerInMatch, isWolfPackMember } from './roles.js';
 import type { RoomManager } from './roomManager.js';
 import type { GameEngine } from './gameEngine.js';
 
@@ -100,6 +100,14 @@ export function getVisibleVoicePeerIds(
   if (!isActiveGame) {
     return Array.from(room.voicePeerIds);
   }
+  // Strict Necromancer lockdown: dead players CANNOT hear/join night voice when Necromancer is in match!
+  if (
+    hasNecromancerInMatch(room) &&
+    !viewer.isAlive &&
+    NIGHT_PHASES.includes(room.phase)
+  ) {
+    return [];
+  }
   const playersById = new Map<string, PlayerState>();
   for (const p of room.players) {
     playersById.set(p.id, p);
@@ -184,11 +192,18 @@ function getVisibleChatHistory(
       );
     }
     if (msg.channel === 'GHOST') {
+      const isNecroTalking = Boolean(
+        player &&
+          player.isAlive &&
+          player.role === 'NECROMANCER' &&
+          !player.turnedWerewolf &&
+          room.phase === 'NIGHT_NECROMANCER',
+      );
       return Boolean(
         player &&
-          !player.isAlive &&
+          (!player.isAlive || isNecroTalking) &&
           !isLobbyOrGameOver &&
-          room.settings.rules.allowGhostChat
+          room.settings.rules.allowGhostChat,
       );
     }
     return false;
@@ -1342,6 +1357,9 @@ export function registerSocketHandlers(
             }
           }
           io.to(room.roomCode).emit('chat:message', msg);
+          if (!isLobbyOrGameOver) {
+            gameEngine.onPublicChatMessage(room, player.id, cleanText);
+          }
         } else if (channel === 'WEREWOLF') {
           if (room.activeEvent?.id === 'CURSED_SILENCE') {
             socket.emit('error:toast', {
@@ -1373,15 +1391,32 @@ export function registerSocketHandlers(
             });
             return;
           }
-          if (player.isAlive || isLobbyOrGameOver) {
+          const isNecroNightChat = Boolean(
+            player.isAlive &&
+              player.role === 'NECROMANCER' &&
+              !player.turnedWerewolf &&
+              room.phase === 'NIGHT_NECROMANCER',
+          );
+          if ((player.isAlive && !isNecroNightChat) || isLobbyOrGameOver) {
             socket.emit('error:toast', {
               message:
-                'Chỉ hồn ma mới có thể chat ở Kênh Hồn Ma trong khi trận đấu diễn ra.',
+                'Chỉ hồn ma (hoặc Chiêu Hồn Sư trong pha đêm của mình) mới có thể chat ở Kênh Hồn Ma.',
             });
             return;
           }
+          // Anonymize Necromancer's identity when chatting with the dead!
+          if (isNecroNightChat) {
+            msg.senderId = 'necromancer_anon';
+            msg.senderName = 'Kẻ Chiêu Hồn 🕯️';
+          }
           for (const p of room.players) {
-            if (!p.isAlive && p.socketId) {
+            const canReceive =
+              !p.isAlive ||
+              (p.isAlive &&
+                p.role === 'NECROMANCER' &&
+                !p.turnedWerewolf &&
+                room.phase === 'NIGHT_NECROMANCER');
+            if (canReceive && p.socketId) {
               io.to(p.socketId).emit('chat:message', msg);
             }
           }
@@ -1415,6 +1450,32 @@ export function registerSocketHandlers(
             ? err.message
             : 'Không thể tham gia kênh thoại.';
         sendError(socket, cb, message);
+      }
+    });
+
+    socket.on('game:necromancer_action', (rawPayload?: unknown, maybeCb?: unknown) => {
+      const cb = typeof rawPayload === 'function' ? rawPayload : maybeCb;
+      try {
+        const { room, player } = requireRoomAndPlayer(socket.id);
+        const payload = (rawPayload && typeof rawPayload === 'object' ? rawPayload : {}) as Record<string, unknown>;
+        const targetId = typeof payload.targetId === 'string' && payload.targetId.trim() ? payload.targetId.trim() : null;
+        gameEngine.handleNecromancerAction(room, player.id, targetId);
+        safeAck(cb, { ok: true });
+      } catch (err) {
+        sendError(socket, cb, err instanceof Error ? err.message : 'Không thể thực hiện chiêu hồn.');
+      }
+    });
+
+    socket.on('game:draft_pick', (rawPayload?: unknown, maybeCb?: unknown) => {
+      const cb = typeof rawPayload === 'function' ? rawPayload : maybeCb;
+      try {
+        const { room, player } = requireRoomAndPlayer(socket.id);
+        const payload = (rawPayload && typeof rawPayload === 'object' ? rawPayload : {}) as Record<string, unknown>;
+        const choice = typeof payload.choice === 'string' ? (payload.choice as any) : 'RANDOM';
+        const res = gameEngine.handleDraftPick(room, player.id, choice);
+        safeAck(cb, res);
+      } catch (err) {
+        sendError(socket, cb, err instanceof Error ? err.message : 'Không thể chọn vai trò.');
       }
     });
 
@@ -1490,6 +1551,14 @@ export function registerSocketHandlers(
         const isActiveGame =
           room.phase !== 'LOBBY' && room.phase !== 'GAME_OVER';
         if (isActiveGame && sender.isAlive !== target.isAlive) {
+          return;
+        }
+        if (
+          isActiveGame &&
+          hasNecromancerInMatch(room) &&
+          NIGHT_PHASES.includes(room.phase) &&
+          (!sender.isAlive || !target.isAlive)
+        ) {
           return;
         }
 

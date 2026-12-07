@@ -11,6 +11,7 @@ import { webrtcService } from './services/webrtcService';
 import { soundService } from './services/soundService';
 import { emoteMusicService, type EmoteMusicSnapshot } from './services/emoteMusicService';
 import { emoteVoiceService } from './services/emoteVoiceService';
+import { reviveEffectService } from './services/reviveEffectService';
 import { CHARACTER_SIGNATURE_META } from './config/constants';
 import type {
   AuraEmoteId,
@@ -26,6 +27,8 @@ import type {
   PresetId,
   PrivatePlayerState,
   PublicRoomSummary,
+  ReviveEffectPayload,
+  Role,
   RoomSettings,
   RoomState,
   SeerResult,
@@ -50,11 +53,15 @@ import { SettingsModal } from './components/ui/SettingsModal';
 import { PauseMenuModal } from './components/ui/PauseMenuModal';
 import { CodexModal } from './components/ui/CodexModal';
 import { AnimeCutInOverlay } from './components/ui/AnimeCutInOverlay';
+import { ReviveEffectOverlay } from './components/ui/ReviveEffectOverlay';
+import { FateDraftOverlay } from './components/game/FateDraftOverlay';
 import {
   AnimeIntroCutscene,
   INTRO_SEEN_STORAGE_KEY,
   type AnimeIntroCutsceneMode,
 } from './components/ui/AnimeIntroCutscene';
+
+const DebugTrollConsole = React.lazy(() => import('./components/debug/DebugTrollConsole'));
 import { NAME_STORAGE_KEY } from './components/lobby/CharacterStudio';
 import { LobbyScreen } from './components/lobby/LobbyScreen';
 import { CampfireScene } from './components/scene/CampfireScene';
@@ -186,6 +193,20 @@ export function App() {
   const myPlayerNameRef = useRef<string>('Bạn');
   const myCharacterFormRef = useRef<CharacterFormIndex | undefined>(undefined);
   const activeCutsceneRef = useRef<AnimeIntroCutsceneMode | null>(activeCutscene);
+  const [activeReviveEffects, setActiveReviveEffects] = useState<ReviveEffectPayload[]>([]);
+  const reviveTimersRef = useRef<Map<string, number>>(new Map());
+  const [debugDrawerOpen, setDebugDrawerOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+        e.preventDefault();
+        setDebugDrawerOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     activeCutsceneRef.current = activeCutscene;
@@ -814,6 +835,21 @@ export function App() {
       }, 2800);
     };
 
+    const onReviveEffect = (payload: ReviveEffectPayload) => {
+      if (!payload || !payload.id) return;
+      reviveEffectService.play(payload.effect);
+      setActiveReviveEffects((prev) => [...prev.slice(-3), payload]);
+      const existing = reviveTimersRef.current.get(payload.id);
+      if (existing !== undefined) {
+        window.clearTimeout(existing);
+      }
+      const timer = window.setTimeout(() => {
+        reviveTimersRef.current.delete(payload.id);
+        setActiveReviveEffects((prev) => prev.filter((item) => item.id !== payload.id));
+      }, 4600);
+      reviveTimersRef.current.set(payload.id, timer);
+    };
+
     const onChatMessage = (message: ChatMessage) => {
       setMessages((prev) => {
         const next = [...prev, message];
@@ -863,6 +899,7 @@ export function App() {
     socket.on('night:medium_result', onMediumResult);
     socket.on('night:detective_result', onDetectiveResult);
     socket.on('game:hunter_shot_effect', onHunterShotEffect);
+    socket.on('game:revive_effect', onReviveEffect);
     socket.on('chat:message', onChatMessage);
     socket.on('chat:history', onChatHistory);
     socket.on('webrtc:signal', onWebRtcSignal);
@@ -882,6 +919,7 @@ export function App() {
       socket.off('night:medium_result', onMediumResult);
       socket.off('night:detective_result', onDetectiveResult);
       socket.off('game:hunter_shot_effect', onHunterShotEffect);
+      socket.off('game:revive_effect', onReviveEffect);
       socket.off('chat:message', onChatMessage);
       socket.off('chat:history', onChatHistory);
       socket.off('webrtc:signal', onWebRtcSignal);
@@ -897,6 +935,8 @@ export function App() {
       if (mediumTimerRef.current !== null) window.clearTimeout(mediumTimerRef.current);
       if (detectiveTimerRef.current !== null) window.clearTimeout(detectiveTimerRef.current);
       if (hunterEffectTimerRef.current !== null) window.clearTimeout(hunterEffectTimerRef.current);
+      reviveTimersRef.current.forEach((timer) => window.clearTimeout(timer));
+      reviveTimersRef.current.clear();
     };
   }, [pushToast, resetLocalSession, syncUrlRoomCode, unlockAction, unlockAllActions]);
 
@@ -1380,6 +1420,30 @@ export function App() {
     [emitLockedAction]
   );
 
+  const handleSubmitNecromancerAction = useCallback(
+    (targetId: string | null) => {
+      emitLockedAction(
+        'nightAction',
+        'game:necromancer_action',
+        { targetId },
+        'Không thể thực hiện hành động Chiêu Hồn Sư'
+      );
+    },
+    [emitLockedAction]
+  );
+
+  const handlePickDraft = useCallback(
+    (choice: Role | 'RANDOM') => {
+      emitLockedAction(
+        'draftPick',
+        'game:draft_pick',
+        { choice },
+        'Không thể chọn vai trò'
+      );
+    },
+    [emitLockedAction]
+  );
+
   const handleSubmitHunterShot = useCallback(
     (targetId: string | null) => {
       emitLockedAction(
@@ -1668,6 +1732,7 @@ export function App() {
               onSubmitMediumInspect={handleSubmitMediumInspect}
               onSubmitSeerInspect={handleSubmitSeerInspect}
               onSubmitDetectiveInspect={handleSubmitDetectiveInspect}
+              onSubmitNecromancerAction={handleSubmitNecromancerAction}
               onSubmitHunterShot={handleSubmitHunterShot}
               onMayorReveal={handleMayorReveal}
               onSkipDiscussion={handleSkipDiscussion}
@@ -1687,12 +1752,21 @@ export function App() {
                 myPlayerId={myPlayerId ?? ''}
                 selectedTargetIds={selectedTargetIds}
                 hunterShotEffect={hunterShotEffect}
+                reviveEffects={activeReviveEffects}
                 speakingPeers={stableSpeakingPeers}
                 onSelectPlayer={handleSelectPlayer}
                 focusedPlayerId={focusedPlayerId}
                 onFocusPlayer={handleFocusPlayer}
               />
             </GameHUD>
+
+            {room.phase === 'ROLE_DRAFT' && (
+              <FateDraftOverlay
+                room={room}
+                privateState={privateState}
+                onPickDraft={handlePickDraft}
+              />
+            )}
 
             {room.phase === 'ROLE_REVEAL' &&
               privateState?.role &&
@@ -1749,6 +1823,22 @@ export function App() {
 
         {/* Root Anime Cut-In Overlay (z-[55], pointer-events-none) */}
         <AnimeCutInOverlay />
+
+        {/* Revival Item Dramatic Overlay (z-[56], pointer-events-none) */}
+        <ReviveEffectOverlay
+          effect={activeReviveEffects[activeReviveEffects.length - 1] ?? null}
+        />
+
+        {/* Secret In-Game Debug & Troll Console Drawer (Ctrl+Shift+D) */}
+        {debugDrawerOpen && (
+          <React.Suspense fallback={null}>
+            <DebugTrollConsole
+              mode="drawer"
+              initialRoomCode={room?.roomCode ?? null}
+              onClose={() => setDebugDrawerOpen(false)}
+            />
+          </React.Suspense>
+        )}
 
         {/* Theatrical Launch & Match-Start Anime Cutscene (z-[58]) */}
         {activeCutscene && (

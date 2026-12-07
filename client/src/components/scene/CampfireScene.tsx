@@ -220,6 +220,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
   myPlayerId,
   selectedTargetIds,
   hunterShotEffect,
+  reviveEffects = [],
   speakingPeers,
   onSelectPlayer,
   focusedPlayerId = null,
@@ -441,8 +442,19 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
         />
 
         {seatedPlayers.map(({ player, position, rotationY }) => {
+          const mePlayer = room.players.find((pl) => pl.id === myPlayerId);
+          const isDeadSpectator = Boolean(
+            mePlayer && !mePlayer.isAlive && room.phase !== 'LOBBY'
+          );
+          const effectiveRevealedRole =
+            player.revealedRole ??
+            (isDeadSpectator ? (privateState?.spectatorRoles?.[player.id] ?? null) : null);
+          const effectivePlayer =
+            effectiveRevealedRole !== player.revealedRole
+              ? { ...player, revealedRole: effectiveRevealedRole }
+              : player;
           const isTargetable = checkTargetable(player.id, player.isAlive);
-          const isWerewolfAlly = checkWerewolfAlly(player.id, player.revealedRole);
+          const isWerewolfAlly = checkWerewolfAlly(player.id, effectiveRevealedRole);
           const isBittenHint = checkBittenHint(player.id);
           const isSilenced =
             !isNight &&
@@ -476,7 +488,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
           return (
             <PlayerAvatar3D
               key={player.id}
-              player={player}
+              player={effectivePlayer}
               position={position}
               rotationY={rotationY}
               isMe={player.id === myPlayerId}
@@ -511,6 +523,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
           myPlayerId={myPlayerId}
           loverId={privateState?.loverId ?? null}
           hunterShotEffect={hunterShotEffect}
+          reviveEffects={reviveEffects}
           activeEventTheme={activeEventTheme}
           reducedMotion={reducedMotion}
         />

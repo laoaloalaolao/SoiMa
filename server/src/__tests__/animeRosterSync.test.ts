@@ -46,6 +46,7 @@ const EXPECTED_ANIME_SKINS: CharacterSkinId[] = [
   'asuna_yuuki',
   'hu_tao',
   'astolfo',
+  'siesta',
 ];
 
 interface EmittedEvent {
@@ -256,7 +257,7 @@ describe('Anime Character Roster, Exclusive Emotes & Dual-Form Multiplayer Sync'
   it('registers >= 12 new female/anime characters with bound exclusive emotes and dual-form metadata', () => {
     const newSkins = CHARACTER_SKINS.filter((skin) => !EXISTING_SKINS.has(skin));
     expect(newSkins.length).toBeGreaterThanOrEqual(12);
-    expect(newSkins.length).toBe(15);
+    expect(newSkins.length).toBe(16);
 
     for (const skin of EXPECTED_ANIME_SKINS) {
       expect(CHARACTER_SKINS).toContain(skin);

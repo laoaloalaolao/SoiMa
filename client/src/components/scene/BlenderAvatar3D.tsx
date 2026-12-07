@@ -99,6 +99,7 @@ const BONE_ANCHORED_SKILL_EMOTES = new Set<AuraEmoteId>([
   'saber_excalibur_oath',
   'makima_bang',
   'frieren_zoltraak',
+  'siesta_detective_musket',
 ]);
 
 const GALE_WIND_EMOTES = new Set<string>([
@@ -123,6 +124,7 @@ const STRONG_WIND_EMOTES = new Set<string>([
   'frieren_zoltraak',
   'kurumi_zafkiel_time',
   'makima_bang',
+  'siesta_detective_musket',
   'asuna_starburst_flash',
   'yor_thorn_dance',
   'nezuko_bakketsu_bloom',

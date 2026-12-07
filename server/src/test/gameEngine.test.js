@@ -497,6 +497,7 @@ describe('GameEngine Black-Box Acceptance Suite (v3.0 Overhaul)', () => {
       const sk = room.players[6];
 
       // Night 2: White Wolf targets WEREWOLF, Witch sees ONLY regular bittenPlayerIds (not whiteWolfTargetId)
+      room.settings.rules.bodyguardCanSelfProtect = true;
       room.dayNumber = 2;
       engine.startNight(room);
       engine.handleBodyguardProtect(room, bg.id, bg.id);

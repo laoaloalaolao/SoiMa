@@ -35,6 +35,7 @@ export const CHARACTER_PORTRAIT_URLS: Record<CharacterSkinId, string> = {
   asuna_yuuki: `/images/portraits/asuna_yuuki.png?v=${PORTRAIT_VERSION}`,
   hu_tao: `/images/portraits/hu_tao.png?v=${PORTRAIT_VERSION}`,
   astolfo: `/images/portraits/astolfo.png?v=${PORTRAIT_VERSION}`,
+  siesta: `/images/portraits/siesta.png?v=${PORTRAIT_VERSION}`,
 };
 
 export function getCharacterPortraitUrl(

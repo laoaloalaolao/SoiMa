@@ -119,6 +119,7 @@ const REAL_ANIME_VOICE_EMOTES: ReadonlySet<AuraEmoteId> = new Set<AuraEmoteId>([
   'asuna_starburst_flash',
   'hu_tao_spirit_march',
   'astolfo_bunny_hop',
+  'siesta_detective_musket',
 ]);
 
 interface DecodedVoiceClip {

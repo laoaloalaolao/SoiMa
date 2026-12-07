@@ -8,6 +8,7 @@ import {
   Eye,
   Flame,
   Ghost,
+  Layers,
   Maximize2,
   Menu,
   MessageSquare,
@@ -51,6 +52,7 @@ import { PhaseTimer } from './PhaseTimer';
 import { InGameActionDock } from './InGameActionDock';
 import { InGamePlayerSidebar } from './InGamePlayerSidebar';
 import { InGameRightPanel, type RightPanelTab } from './InGameRightPanel';
+import { MatchRoleDeckModal } from './MatchRoleDeckModal';
 import { renderRoleIconByKey } from './RoleCardReveal';
 import { VoiceAudioControls } from '../audio/VoiceAudioControls';
 import { PhaseTransitionBanner } from '../ui/PhaseTransitionBanner';
@@ -96,6 +98,7 @@ export interface GameHUDProps {
   onSubmitMediumInspect: (targetId: string) => void;
   onSubmitSeerInspect: (targetId: string) => void;
   onSubmitDetectiveInspect: (targetIds: string[]) => void;
+  onSubmitNecromancerAction: (targetId: string | null) => void;
   onSubmitHunterShot: (targetId: string | null) => void;
   onMayorReveal: () => void;
   onSkipDiscussion: () => void;
@@ -193,6 +196,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
   onSubmitMediumInspect,
   onSubmitSeerInspect,
   onSubmitDetectiveInspect,
+  onSubmitNecromancerAction,
   onSubmitHunterShot,
   onMayorReveal,
   onSkipDiscussion,
@@ -230,6 +234,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
   const [rightTab, setRightTab] = useState<RightPanelTab>('chat');
   const [unreadCount, setUnreadCount] = useState(0);
   const [eventExpanded, setEventExpanded] = useState(false);
+  const [roleDeckOpen, setRoleDeckOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
 
@@ -540,6 +545,19 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
             <span className="font-mono-code tabular-nums">
               {livingCount}/{room.players.length}
             </span>
+          </GameButton>
+
+          {/* Match Role Deck Button */}
+          <GameButton
+            size="sm"
+            variant={roleDeckOpen ? 'gold' : 'lacquer'}
+            onClick={() => setRoleDeckOpen(true)}
+            title="Xem tất cả vai trò có trong trận"
+            data-testid="hud-role-deck-btn"
+            className={compactBarBtnClass}
+            leftIcon={<Layers className="h-3.5 w-3.5" />}
+          >
+            <span className="hidden md:inline">Bộ Bài</span>
           </GameButton>
 
           {/* My Role / Intel Trigger */}
@@ -890,6 +908,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
               onSubmitMediumInspect={onSubmitMediumInspect}
               onSubmitSeerInspect={onSubmitSeerInspect}
               onSubmitDetectiveInspect={onSubmitDetectiveInspect}
+              onSubmitNecromancerAction={onSubmitNecromancerAction}
               onSubmitHunterShot={onSubmitHunterShot}
               onMayorReveal={onMayorReveal}
               onSkipDiscussion={onSkipDiscussion}
@@ -919,6 +938,12 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
           onFocusPlayer={onFocusPlayer}
         />
       </div>
+
+      <MatchRoleDeckModal
+        open={roleDeckOpen}
+        onClose={() => setRoleDeckOpen(false)}
+        room={room}
+      />
     </div>
   );
 };

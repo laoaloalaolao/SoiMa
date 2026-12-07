@@ -158,6 +158,15 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
     const isLobby = room.phase === 'LOBBY';
     const isGameOver = room.phase === 'GAME_OVER';
     const isRoleReveal = room.phase === 'ROLE_REVEAL';
+    const isNecroNightChat = Boolean(
+      isAlive &&
+        privateState?.role === 'NECROMANCER' &&
+        !privateState?.turnedWerewolf &&
+        room.phase === 'NIGHT_NECROMANCER'
+    );
+    const canAccessGhostChannel = Boolean(
+      (isDead || isNecroNightChat) && allowGhostChat && !isLobby && !isGameOver
+    );
 
     const totalUnread = useMemo(
       () => unreadByChannel.PUBLIC + unreadByChannel.WEREWOLF + unreadByChannel.GHOST,
@@ -175,6 +184,8 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
 
       if (prevAlive === true && isDead && allowGhostChat) {
         setActiveChannel('GHOST');
+      } else if (isNecroNightChat && prevPhase !== 'NIGHT_NECROMANCER' && allowGhostChat) {
+        setActiveChannel('GHOST');
       } else if (
         room.phase === 'NIGHT_WEREWOLF' &&
         prevPhase !== 'NIGHT_WEREWOLF' &&
@@ -184,13 +195,23 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
         setActiveChannel('WEREWOLF');
       } else if (activeChannel === 'WEREWOLF' && !isWolfPack) {
         setActiveChannel('PUBLIC');
-      } else if (activeChannel === 'GHOST' && (!isDead || !allowGhostChat)) {
+      } else if (activeChannel === 'GHOST' && !canAccessGhostChannel) {
         setActiveChannel('PUBLIC');
       }
 
       prevIsAliveRef.current = me?.isAlive;
       prevPhaseRef.current = room.phase;
-    }, [room.phase, isAlive, isDead, isWolfPack, allowGhostChat, activeChannel, me?.isAlive]);
+    }, [
+      room.phase,
+      isAlive,
+      isDead,
+      isNecroNightChat,
+      canAccessGhostChannel,
+      isWolfPack,
+      allowGhostChat,
+      activeChannel,
+      me?.isAlive,
+    ]);
 
     // Track per-channel unread counts
     useEffect(() => {
@@ -205,13 +226,18 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
         if (seenMessageIdsRef.current.has(msg.id)) continue;
         seenMessageIdsRef.current.add(msg.id);
 
-        if (msg.senderId === myPlayerId) continue;
+        if (
+          msg.senderId === myPlayerId ||
+          (msg.senderId === 'necromancer_anon' && privateState?.role === 'NECROMANCER')
+        ) {
+          continue;
+        }
         let targetChannel: ChannelType | null = null;
         if (msg.channel === 'PUBLIC' || msg.channel === 'SYSTEM') {
           targetChannel = 'PUBLIC';
         } else if (msg.channel === 'WEREWOLF' && isWolfPack) {
           targetChannel = 'WEREWOLF';
-        } else if (msg.channel === 'GHOST' && isDead && allowGhostChat) {
+        } else if (msg.channel === 'GHOST' && canAccessGhostChannel) {
           targetChannel = 'GHOST';
         }
         if (targetChannel && (!isChatVisible || activeChannel !== targetChannel)) {
@@ -230,7 +256,15 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
           GHOST: prev.GHOST + deltas.GHOST,
         }));
       }
-    }, [messages, isChatVisible, activeChannel, myPlayerId, isWolfPack, isDead, allowGhostChat]);
+    }, [
+      messages,
+      isChatVisible,
+      activeChannel,
+      myPlayerId,
+      isWolfPack,
+      canAccessGhostChannel,
+      privateState?.role,
+    ]);
 
     useEffect(() => {
       if (isChatVisible) {
@@ -273,7 +307,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
         return { canSend: true, lockHint: '' };
       }
       if (!allowGhostChat) return { canSend: false, lockHint: 'Kênh Hồn Ma đang tắt' };
-      if (!isDead) return { canSend: false, lockHint: 'Chỉ dành cho Hồn Ma' };
+      if (!isDead && !isNecroNightChat) return { canSend: false, lockHint: 'Chỉ dành cho Hồn Ma' };
       if (isLobby || isGameOver) return { canSend: false, lockHint: 'Chỉ mở trong trận đấu' };
       return { canSend: true, lockHint: '' };
     }, [
@@ -287,6 +321,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
       allowGhostChat,
       me?.isAlive,
       isDead,
+      isNecroNightChat,
     ]);
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -424,7 +459,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
             </button>
           )}
 
-          {isDead && allowGhostChat && (
+          {(isDead || isNecroNightChat) && allowGhostChat && (
             <button
               type="button"
               onClick={() => setActiveChannel('GHOST')}
@@ -446,6 +481,13 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
         </div>
 
         {/* Message List */}
+        {activeChannel === 'GHOST' && (isNecroNightChat || (isDead && room.necromancerLockdownActive)) && (
+          <div className="mx-2.5 mt-2 rounded-lg border border-purple-400/50 bg-purple-950/30 px-2.5 py-1.5 text-[11px] font-bold text-purple-200 leading-snug">
+            {isNecroNightChat
+              ? "🕯️ Bạn đang chat ẨN DANH dưới tên 'Kẻ Chiêu Hồn 🕯️' — người chết không thấy tên thật của bạn."
+              : '🕯️ Có Chiêu Hồn Sư trong trận: khóa xem vai trò nhưng vẫn chat hồn ma bình thường!'}
+          </div>
+        )}
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-2.5 space-y-2">
           {filteredMessages.length === 0 ? (
             <div className="flex h-40 items-center justify-center text-center text-xs font-semibold text-[var(--ink-muted)]">
@@ -463,7 +505,10 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                 );
               }
 
-              const isMe = Boolean(msg.senderId && msg.senderId === myPlayerId);
+              const isAnonNecroMe = Boolean(
+                msg.senderId === 'necromancer_anon' && privateState?.role === 'NECROMANCER'
+              );
+              const isMe = Boolean((msg.senderId && msg.senderId === myPlayerId) || isAnonNecroMe);
               const timeLabel = formatTime(msg.timestamp);
               const bubbleClass =
                 msg.channel === 'WEREWOLF'
@@ -485,7 +530,11 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                     }`}
                   >
                     <span className="text-[var(--ink-secondary)]">
-                      {isMe ? 'Bạn' : msg.senderName || 'Ẩn danh'}
+                      {isAnonNecroMe
+                        ? 'Bạn (Kẻ Chiêu Hồn 🕯️)'
+                        : isMe
+                          ? 'Bạn'
+                          : msg.senderName || 'Ẩn danh'}
                     </span>
                     {timeLabel && (
                       <span className="font-mono-code text-[10px] text-[var(--ink-muted)]">
@@ -523,7 +572,9 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                   activeChannel === 'WEREWOLF'
                     ? 'Nhắn cho Bầy Sói...'
                     : activeChannel === 'GHOST'
-                      ? 'Thì thầm cùng Hồn Ma...'
+                      ? isNecroNightChat
+                        ? 'Hỏi thăm linh hồn (ẩn danh)...'
+                        : 'Tán gẫu / cà khịa trong phòng Hồn Ma...'
                       : 'Nhắn tin cho Làng...'
                 }
                 containerClassName="min-w-0 flex-1"
@@ -609,6 +660,28 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                 <div className="flex items-center gap-1.5 rounded-lg border-2 border-[var(--jade-fill)] bg-[var(--jade-paper)] px-2.5 py-2 font-bold text-[var(--jade-ink)]">
                   <Shield className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Mạng Già Làng: {privateState.elderLives ?? 2}/2</span>
+                </div>
+              )}
+
+              {privateState.role === 'APPRENTICE_SEER' && !privateState.turnedWerewolf && (
+                <div className="flex items-center gap-1.5 rounded-lg border-2 border-[var(--border-gold)] bg-[var(--paper-gold-tint)] px-2.5 py-2 font-bold text-[var(--gold-text)]">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {privateState.isApprenticePromoted
+                      ? 'Đã kế thừa sức mạnh Tiên Tri (Soi mỗi đêm)'
+                      : 'Đang tập sự — Sẽ kế thừa khi Tiên Tri ngã xuống'}
+                  </span>
+                </div>
+              )}
+
+              {privateState.role === 'EXECUTIONER' && !privateState.turnedWerewolf && (
+                <div className="flex items-center gap-1.5 rounded-lg border-2 border-[var(--vermilion-fill)] bg-[var(--vermilion-paper)] px-2.5 py-2 font-bold text-[var(--vermilion-ink)]">
+                  <Skull className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {privateState.executionerTargetName
+                      ? `Mục tiêu treo cổ: ${privateState.executionerTargetName}`
+                      : 'Mục tiêu đã chết — Hóa thành Thằng Ngố (bị treo để thắng)'}
+                  </span>
                 </div>
               )}
 

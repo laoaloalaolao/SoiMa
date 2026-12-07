@@ -77,6 +77,7 @@ const EMOTE_SHOCKWAVE_COLORS: Record<Exclude<AuraEmoteId, 'none'>, string> = {
   asuna_starburst_flash: '#f87171',
   hu_tao_spirit_march: '#fb923c',
   astolfo_bunny_hop: '#f472b6',
+  siesta_detective_musket: '#38bdf8',
   // Character-exclusive male aura-farming emotes (8)
   jotaro_star_platinum: '#9333ea',
   gojo_infinite_void: '#a855f7',
@@ -1269,6 +1270,7 @@ const MAGIC_CIRCLE_COLORS: Partial<Record<AuraEmoteId, string>> = {
   frieren_zoltraak: '#38bdf8',
   kurumi_zafkiel_time: '#fbbf24',
   makima_bang: '#ef4444',
+  siesta_detective_musket: '#38bdf8',
 };
 
 const KI_RIBBON_EMOTE_COLORS: Partial<Record<AuraEmoteId, string>> = {

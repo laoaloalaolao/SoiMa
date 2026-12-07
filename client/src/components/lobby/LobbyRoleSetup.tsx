@@ -76,6 +76,7 @@ const MODE_OPTIONS: Array<{ id: SetupMode; label: string }> = [
   { id: 'AUTO', label: 'Tự động' },
   { id: 'HYBRID', label: 'Ghim / Cấm' },
   { id: 'MANUAL', label: 'Thủ công' },
+  { id: 'FATE_DRAFT', label: 'Khế Ước' },
 ];
 
 const AUTO_STYLE_OPTIONS: Array<{ id: AutoStyle; label: string; hint: string }> = [
@@ -91,7 +92,7 @@ const PRESET_OPTIONS: Array<{ id: PresetId; label: string; subtitle: string }> =
 ];
 
 const FACTION_FILTER_OPTIONS: Array<{ id: FactionFilter; label: string }> = [
-  { id: 'ALL', label: 'Tất cả (23)' },
+  { id: 'ALL', label: `Tất cả (${ALL_ROLES.length})` },
   { id: 'VILLAGER', label: 'Dân Làng' },
   { id: 'WEREWOLF', label: 'Ma Sói' },
   { id: 'NEUTRAL', label: 'Phe Thứ 3' },
@@ -468,8 +469,20 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                     <div className="font-mono-code text-base font-extrabold tabular-nums text-[#8F5E08] dark:text-[#F7DA7E]">
                       {factionCounts.thirdParty}
                     </div>
+                    {typeof setupSummary.neutralThreatTotal === 'number' &&
+                      typeof setupSummary.neutralThreatBudget === 'number' && (
+                        <div className="mt-0.5 text-[10px] font-mono-code font-bold text-[#8F5E08]/90 dark:text-[#F3CA68]/90">
+                          Đe dọa: {setupSummary.neutralThreatTotal}/{setupSummary.neutralThreatBudget}
+                        </div>
+                      )}
                   </div>
                 </div>
+
+                {setupSummary.streakAdjustmentApplied && (
+                  <div className="rounded-[8px] border-2 border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114] px-3 py-1.5 text-[11px] font-bold text-[#8F5E08] dark:text-[#F7DA7E]">
+                    ⚖️ {setupSummary.streakAdjustmentApplied}
+                  </div>
+                )}
 
                 {setupSummary.warnings.length > 0 && (
                   <div className="rounded-[8px] border-2 border-[#C93B2B] bg-[#FDE4DE] dark:bg-[#2A1716] px-3 py-2 text-xs font-bold text-[#8F2318] dark:text-[#FCA5A5]">
@@ -493,7 +506,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
               ) : (
                 <>
                   {/* Mode Switcher */}
-                  <div className="grid grid-cols-3 gap-1.5 min-w-0">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 min-w-0">
                     {MODE_OPTIONS.map((mode) => (
                       <GameButton
                         key={mode.id}
@@ -506,6 +519,8 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                             <Sparkles className="hidden min-[380px]:block h-3.5 w-3.5" />
                           ) : mode.id === 'HYBRID' ? (
                             <Pin className="hidden min-[380px]:block h-3.5 w-3.5" />
+                          ) : mode.id === 'FATE_DRAFT' ? (
+                            <Flame className="hidden min-[380px]:block h-3.5 w-3.5" />
                           ) : (
                             <Sliders className="hidden min-[380px]:block h-3.5 w-3.5" />
                           )
@@ -516,6 +531,19 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                       </GameButton>
                     ))}
                   </div>
+
+                  {/* FATE_DRAFT MODE */}
+                  {settings.setupMode === 'FATE_DRAFT' && (
+                    <div className="rounded-[9px] border-2 border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114] p-3.5 space-y-2 text-xs">
+                      <div className="flex items-center gap-2 font-display font-extrabold text-[#8F5E08] dark:text-[#F7DA7E]">
+                        <Flame className="h-4 w-4 shrink-0" />
+                        <span>Khế Ước Định Mệnh (Chọn Bài Luân Phiên)</span>
+                      </div>
+                      <p className="text-[#584836] dark:text-[#D5C9B5] leading-relaxed">
+                        Mỗi người nhận một <strong>số thứ tự bí mật (#1 → #{effectivePlayers})</strong>. Đến lượt mình, bạn được chọn <strong>1 trong 3 lá bài</strong> từ bộ bài cân bằng (công khai số thứ tự chọn vai gì), hoặc bấm <strong>Ngẫu Nhiên (Ẩn Vai)</strong> để nhận vai bí mật — ẩn hoàn toàn khỏi bảng Bộ Bài Trận Đấu (chỉ Tiên Tri soi ra được).
+                      </p>
+                    </div>
+                  )}
 
                   {/* AUTO MODE */}
                   {settings.setupMode === 'AUTO' && (

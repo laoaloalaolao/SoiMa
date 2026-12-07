@@ -74,6 +74,7 @@ export interface InGameActionDockProps {
   onSubmitMediumInspect: (targetId: string) => void;
   onSubmitSeerInspect: (targetId: string) => void;
   onSubmitDetectiveInspect: (targetIds: string[]) => void;
+  onSubmitNecromancerAction: (targetId: string | null) => void;
   onSubmitHunterShot: (targetId: string | null) => void;
   onMayorReveal: () => void;
   onSkipDiscussion: () => void;
@@ -107,6 +108,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
     onSubmitMediumInspect,
     onSubmitSeerInspect,
     onSubmitDetectiveInspect,
+    onSubmitNecromancerAction,
     onSubmitHunterShot,
     onMayorReveal,
     onSkipDiscussion,
@@ -1380,6 +1382,78 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                     }}
                   >
                     {targetId ? `Gọi hồn ${getPlayerName(targetId)}` : 'Gọi hồn'}
+                  </GameButton>
+                </div>
+              </>
+            )}
+          </GamePanel>
+        );
+      }
+
+      if (room.phase === 'NIGHT_NECROMANCER') {
+        const targetId = validSelectedDeadTargets[0] ?? null;
+        return wrapDock(
+          <GamePanel
+            variant="paper"
+            padding="sm"
+            ornate
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-purple-300">
+                <Ghost className="h-4 w-4" aria-hidden="true" />
+                <span className="font-display text-xs sm:text-sm font-extrabold">
+                  Chiêu Hồn Sư — Giao Cảm &amp; Hồi Sinh (45s)
+                </span>
+              </div>
+              <GameBadge variant="gold" size="sm">
+                1 lần / trận
+              </GameBadge>
+            </div>
+            <p className="mb-2 text-[11px] font-semibold text-[var(--ink-secondary)]">
+              Mở <strong>Chat → Kênh Hồn Ma</strong> để hỏi thăm người chết ẩn danh trước khi quyết định hồi sinh.
+            </p>
+            {effectiveNightSubmitted ? (
+              renderSubmittedBanner('Đã chốt quyết định Chiêu Hồn!')
+            ) : (
+              <>
+                {renderTargetBanner(
+                  targetId ? [targetId] : [],
+                  'Chọn 1 người đã chết để hồi sinh, hoặc Bỏ qua để giữ quyền',
+                  () => onSelectTarget(null)
+                )}
+                {renderPlayerChips(
+                  deadPlayers,
+                  targetId ? [targetId] : [],
+                  (id) => onSelectTarget(id),
+                  { tone: 'gold' }
+                )}
+                <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2">
+                  <GameButton
+                    variant="gold"
+                    size="sm"
+                    className={dockBtnClass}
+                    disabled={!targetId}
+                    loading={nightPending}
+                    leftIcon={<Sparkles className="h-4 w-4" />}
+                    onClick={() => {
+                      if (!targetId || nightPending) return;
+                      onSubmitNecromancerAction(targetId);
+                    }}
+                  >
+                    {targetId ? `Hồi sinh ${getPlayerName(targetId)}` : 'Hồi Sinh'}
+                  </GameButton>
+                  <GameButton
+                    variant="lacquer"
+                    size="sm"
+                    className={dockBtnClass}
+                    disabled={nightPending}
+                    onClick={() => {
+                      if (nightPending) return;
+                      onSubmitNecromancerAction(null);
+                    }}
+                  >
+                    Bỏ Qua (Giữ Quyền)
                   </GameButton>
                 </div>
               </>

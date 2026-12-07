@@ -345,7 +345,7 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
                     Lộ vai khi chết
                   </div>
                   <div className="text-[11px] font-medium text-[#584836] dark:text-[#C6B9A4] leading-snug">
-                    Hiển thị vai trò thật của người chết vào sáng hôm sau
+                    Mặc định tắt: Không lộ vai khi chết — chỉ người đã chết mới thấy vai trò của người sống và người đã chết
                   </div>
                 </div>
                 <ToggleSwitch
@@ -353,6 +353,26 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
                   disabled={!isHost}
                   ariaLabel="Lộ vai khi chết"
                   onChange={(revealRoleOnDeath) => onUpdateSettings({ revealRoleOnDeath })}
+                />
+              </div>
+
+              <div
+                title="Tự động điều chỉnh nhẹ sức mạnh phe đang có chuỗi thắng liên tiếp ở ván sau"
+                className="flex min-h-[44px] items-center justify-between gap-3 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-3 py-2.5 min-w-0"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold sm:text-sm">
+                    Tự cân bằng chuỗi thắng
+                  </div>
+                  <div className="text-[11px] font-medium text-[#584836] dark:text-[#C6B9A4] leading-snug">
+                    Mặc định bật: Nếu một phe thắng 2+ ván liên tiếp, ván sau tự điều chỉnh nhẹ trọng số/vai để giữ cân bằng
+                  </div>
+                </div>
+                <ToggleSwitch
+                  checked={settings.autoStreakBalance ?? true}
+                  disabled={!isHost}
+                  ariaLabel="Tự cân bằng chuỗi thắng"
+                  onChange={(autoStreakBalance) => onUpdateSettings({ autoStreakBalance })}
                 />
               </div>
 
