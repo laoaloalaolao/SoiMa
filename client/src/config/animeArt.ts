@@ -8,7 +8,7 @@ export const ANIME_ART_URLS = {
 
 export type AnimeArtKey = keyof typeof ANIME_ART_URLS;
 
-const PORTRAIT_VERSION = '2d_v1';
+const PORTRAIT_VERSION = '2d_v2';
 
 export const CHARACTER_PORTRAIT_URLS: Record<CharacterSkinId, string> = {
   none: `/images/portraits/none.png?v=${PORTRAIT_VERSION}`,

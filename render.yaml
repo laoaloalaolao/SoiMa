@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: ma-soi-3d
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /health
+    buildCommand: >-
+      npm --prefix client ci --include=dev &&
+      NODE_OPTIONS=--max-old-space-size=1536 npm --prefix client run build &&
+      npm --prefix server ci --include=dev &&
+      npm --prefix server run build
+    startCommand: node server/dist/index.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: CLIENT_ORIGIN
+        value: "*"

@@ -48,6 +48,8 @@ app.use(express.json({ limit: '100kb' }));
 const httpServer = createServer(app);
 const io = new Server(httpServer, {
   maxHttpBufferSize: 64 * 1024,
+  pingTimeout: 30000,
+  pingInterval: 15000,
   cors: {
     origin: corsOrigin,
     credentials: corsCredentials,
@@ -132,7 +134,8 @@ const gameEngine = new GameEngine({
   },
 });
 
-let currentPublicUrl: string | null = null;
+let currentPublicUrl: string | null =
+  (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').trim() || null;
 
 app.get('/health', (_req, res) => {
   res.status(200).json({
@@ -195,7 +198,27 @@ const __dirname = path.dirname(__filename);
 const clientDistDir = path.resolve(__dirname, '../../client/dist');
 
 if (fs.existsSync(clientDistDir)) {
-  app.use(express.static(clientDistDir));
+  app.use(
+    express.static(clientDistDir, {
+      setHeaders: (res, filePath) => {
+        const normalized = filePath.replace(/\\/g, '/');
+        if (normalized.endsWith('/manifest.webmanifest')) {
+          res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+          res.setHeader('Cache-Control', 'no-cache');
+        } else if (normalized.endsWith('/index.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else if (normalized.includes('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (
+          normalized.includes('/models/') ||
+          normalized.includes('/audio/') ||
+          normalized.includes('/images/')
+        ) {
+          res.setHeader('Cache-Control', 'public, max-age=604800');
+        }
+      },
+    })
+  );
   app.get('*', (req, res, next) => {
     if (
       req.path.startsWith('/socket.io') ||
@@ -205,6 +228,7 @@ if (fs.existsSync(clientDistDir)) {
       next();
       return;
     }
+    res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(clientDistDir, 'index.html'));
   });
 } else {
