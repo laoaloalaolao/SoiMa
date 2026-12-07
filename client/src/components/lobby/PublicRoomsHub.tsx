@@ -97,11 +97,11 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
     };
 
     return (
-      <div className="space-y-3">
+      <div className="space-y-3 min-w-0 overflow-x-hidden">
         {/* Quick Display Name Input when empty */}
         {!trimmedName && (
-          <GamePanel variant="gilded" noPadding className="p-3">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <GamePanel variant="gilded" noPadding className="p-3 min-w-0">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end min-w-0">
               <div className="flex-1 min-w-0">
                 <GameInput
                   ref={quickNameRef}
@@ -123,6 +123,7 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
                   size="md"
                   onClick={onOpenCharacterStudio}
                   icon={<Sparkles className="h-4 w-4" />}
+                  className="w-full sm:w-auto min-h-[44px] shrink-0"
                 >
                   Tủ nhân vật
                 </GameButton>
@@ -132,16 +133,20 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
         )}
 
         {/* Join By Code Bar */}
-        <GamePanel variant="default" noPadding className="p-3">
+        <GamePanel variant="default" noPadding className="p-3 min-w-0 space-y-1.5">
           <form
             onSubmit={handleJoinByCodeSubmit}
-            className="flex flex-col gap-2.5 sm:flex-row sm:items-end"
+            className="flex flex-col gap-2.5 sm:flex-row sm:items-end min-w-0"
           >
             <div className="flex-1 min-w-0">
               <GameInput
                 ref={codeInputRef}
                 label="Vào bằng mã"
                 maxLength={5}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
                 value={roomCodeInput}
                 onChange={(e) => {
                   const next = e.target.value
@@ -154,7 +159,6 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
                 placeholder="WOLF8"
                 icon={<KeyRound className="h-4 w-4" />}
                 className="font-mono-code font-extrabold tracking-[0.22em] uppercase"
-                error={formError && trimmedName ? formError : null}
               />
             </div>
 
@@ -165,24 +169,30 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
               loading={isJoining && joiningTarget === 'CODE'}
               disabled={!connected || isJoining || isCreating || roomCodeInput.trim().length === 0}
               icon={<Play className="h-4 w-4 fill-current" />}
+              className="w-full sm:w-auto min-h-[44px] px-5 shrink-0"
             >
               Vào phòng
             </GameButton>
           </form>
+          {formError && trimmedName && (
+            <p role="alert" className="text-xs font-bold text-[#8F2318] dark:text-[#F87171]">
+              {formError}
+            </p>
+          )}
         </GamePanel>
 
         {/* Public Rooms Grid */}
         <GamePanel
           variant="elevated"
           header={
-            <div className="flex items-center gap-2">
-              <Compass className="h-4 w-4 text-[#1F8260] dark:text-[#4ED1A0]" aria-hidden="true" />
-              <span>Phòng công khai</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <Compass className="h-4 w-4 shrink-0 text-[#1F8260] dark:text-[#4ED1A0]" aria-hidden="true" />
+              <span className="truncate">Phòng công khai</span>
               <GameBadge
                 variant={publicRooms.length > 0 ? 'jade' : 'neutral'}
                 size="xs"
                 pulse={publicRooms.length > 0}
-                className="font-mono-code tabular-nums"
+                className="font-mono-code tabular-nums shrink-0"
               >
                 {publicRooms.length}
               </GameBadge>
@@ -191,11 +201,12 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
           headerRight={
             <GameButton
               variant="lacquer"
-              size="xs"
+              size="sm"
               loading={isRefreshingPublicRooms}
               disabled={!connected || isRefreshingPublicRooms}
               onClick={onRefreshPublicRooms}
               icon={<RefreshCw className="h-3.5 w-3.5" />}
+              className="min-h-[38px] px-3 shrink-0"
             >
               Làm mới
             </GameButton>
@@ -211,7 +222,7 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
               </span>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 min-w-0">
               {publicRooms.map((item) => {
                 const isFull = item.playerCount >= item.maxPlayers;
                 const isJoiningThis = isJoining && joiningTarget === item.code;
@@ -220,11 +231,11 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
                     key={item.code}
                     variant={isFull ? 'crimson' : 'default'}
                     noPadding
-                    className="p-3 flex flex-col justify-between gap-2.5 animate-ui-pop-in"
+                    className="p-3 min-w-0 overflow-hidden flex flex-col justify-between gap-2.5 animate-ui-pop-in"
                   >
                     <div className="space-y-1.5 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-display text-sm font-extrabold truncate">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="font-display text-sm font-extrabold truncate min-w-0">
                           {item.roomName}
                         </span>
                         <GameBadge variant="gold" size="xs" className="font-mono-code shrink-0">
@@ -232,7 +243,7 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
                         </GameBadge>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 text-xs text-[#584836] dark:text-[#C6B9A4]">
+                      <div className="flex items-center justify-between gap-2 text-xs text-[#584836] dark:text-[#C6B9A4] min-w-0">
                         <span className="inline-flex items-center gap-1 min-w-0 truncate font-semibold">
                           <Crown className="h-3.5 w-3.5 shrink-0 text-[#8F5E08] dark:text-[#F3CA68]" aria-hidden="true" />
                           <span className="truncate">{item.hostName}</span>
@@ -262,6 +273,7 @@ export const PublicRoomsHub: React.FC<PublicRoomsHubProps> = React.memo(
                           <Play className="h-3.5 w-3.5 fill-current" />
                         )
                       }
+                      className="min-h-[42px]"
                     >
                       {isFull ? 'Đã đầy' : 'Tham gia'}
                     </GameButton>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Faction, Role, RoomState } from '../../types/game';
 import { ALL_ROLES, ROLE_INFO } from '../../config/constants';
+import { useGameApp } from '../../stores/gameAppContext';
 import { useUiPreferences } from '../../stores/uiPreferences';
 import { uiAudio } from '../../hooks/useUiSound';
 import {
@@ -196,6 +197,13 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
     className = '',
   }) {
     const { reducedEffects } = useUiPreferences();
+    const {
+      isMobileTouch,
+      isMobileLandscape,
+    } = useGameApp() as ReturnType<typeof useGameApp> & {
+      isMobileTouch?: boolean;
+      isMobileLandscape?: boolean;
+    };
     const isHero = variant === 'hero';
 
     const activeRoomRoles = useMemo<Role[]>(() => {
@@ -207,9 +215,17 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
     const [filter, setFilter] = useState<DeckFilter>(() => (hasRoomDeck ? 'ROOM' : 'ALL'));
     const [activeIndex, setActiveIndex] = useState<number>(0);
     const [flippedRole, setFlippedRole] = useState<Role | null>(null);
-    const [collapsed, setCollapsed] = useState<boolean>(false);
+    const [collapsed, setCollapsed] = useState<boolean>(() =>
+      !isHero && Boolean(isMobileLandscape)
+    );
+    const userToggledCollapseRef = useRef<boolean>(false);
     const [statusAnnouncement, setStatusAnnouncement] = useState<string>('');
     const [isDraggingMouse, setIsDraggingMouse] = useState<boolean>(false);
+
+    useEffect(() => {
+      if (isHero || userToggledCollapseRef.current) return;
+      setCollapsed(Boolean(isMobileLandscape));
+    }, [isHero, isMobileLandscape]);
 
     // Sync ROOM filter availability if room switches between AUTO and MANUAL/HYBRID
     useEffect(() => {
@@ -503,20 +519,21 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
       [handleStep]
     );
 
-    // Sliding window of up to 9 markers so markers always stay single-row with >=24px hit targets
+    // Sliding window of markers so markers always stay single-row with comfortable hit targets on 360px
     const markerIndices = useMemo<number[]>(() => {
       const total = cards.length;
-      if (total <= 9) {
+      const maxVisible = isMobileTouch ? 7 : 9;
+      if (total <= maxVisible) {
         return Array.from({ length: total }, (_, i) => i);
       }
-      const half = 4;
+      const half = Math.floor(maxVisible / 2);
       let start = Math.max(0, activeIndex - half);
-      const end = Math.min(total - 1, start + 8);
-      start = Math.max(0, end - 8);
+      const end = Math.min(total - 1, start + (maxVisible - 1));
+      start = Math.max(0, end - (maxVisible - 1));
       const out: number[] = [];
       for (let i = start; i <= end; i += 1) out.push(i);
       return out;
-    }, [cards.length, activeIndex]);
+    }, [cards.length, activeIndex, isMobileTouch]);
 
     const filterChips = useMemo<Array<{ id: DeckFilter; label: string }>>(() => {
       const list: Array<{ id: DeckFilter; label: string }> = [];
@@ -532,17 +549,33 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
       return list;
     }, [hasRoomDeck, activeRoomRoles.length]);
 
+    const trackSizingClass = isHero
+      ? isMobileLandscape
+        ? 'gap-2.5 py-1.5 px-[calc(50%-100px)]'
+        : 'gap-3 sm:gap-4 py-2.5 sm:py-3 px-[calc(50%-112px)] min-[390px]:px-[calc(50%-119px)] sm:px-[calc(50%-132px)]'
+      : isMobileLandscape
+        ? 'gap-2.5 py-1.5 px-[calc(50%-92px)]'
+        : 'gap-2.5 sm:gap-3.5 py-2 sm:py-2.5 px-[calc(50%-98px)] sm:px-[calc(50%-107px)]';
+
+    const cardSizingClass = isHero
+      ? isMobileLandscape
+        ? 'w-[200px] h-[232px]'
+        : 'w-[224px] min-[390px]:w-[238px] sm:w-[264px] h-[304px] min-[390px]:h-[328px] sm:h-[358px]'
+      : isMobileLandscape
+        ? 'w-[184px] h-[212px]'
+        : 'w-[196px] sm:w-[214px] h-[244px] sm:h-[264px]';
+
     const carouselTrackBlock = (
-      <div className="relative w-full">
+      <div className="relative w-full min-w-0">
         {/* Previous & Next Controls (before track in DOM order per modern-web-guidance) */}
         {cards.length > 1 && (
-          <div className="pointer-events-none absolute inset-y-0 inset-x-1.5 sm:inset-x-2.5 z-20 flex items-center justify-between">
+          <div className="pointer-events-none absolute inset-y-0 inset-x-1 sm:inset-x-2.5 z-20 flex items-center justify-between">
             <button
               type="button"
               onClick={() => handleStep(-1)}
               aria-label="Lá bài trước"
               title="Lá bài trước (←)"
-              className="pointer-events-auto flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border-2 border-[#241C14] bg-[#FFFCF5] dark:bg-[#231E18] dark:border-[#D4A548] text-[#241C14] dark:text-[#F4EDE0] shadow-paper-sm paper-press touch-manipulation"
+              className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#241C14] bg-[#FFFCF5] dark:bg-[#231E18] dark:border-[#D4A548] text-[#241C14] dark:text-[#F4EDE0] shadow-paper-sm paper-press touch-manipulation"
             >
               <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -551,7 +584,7 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
               onClick={() => handleStep(1)}
               aria-label="Lá bài tiếp theo"
               title="Lá bài tiếp theo (→)"
-              className="pointer-events-auto flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border-2 border-[#241C14] bg-[#FFFCF5] dark:bg-[#231E18] dark:border-[#D4A548] text-[#241C14] dark:text-[#F4EDE0] shadow-paper-sm paper-press touch-manipulation"
+              className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#241C14] bg-[#FFFCF5] dark:bg-[#231E18] dark:border-[#D4A548] text-[#241C14] dark:text-[#F4EDE0] shadow-paper-sm paper-press touch-manipulation"
             >
               <ChevronRight className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -574,9 +607,7 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
             'flex items-center overflow-x-auto carousel-track-clean select-none',
             isDraggingMouse ? 'cursor-grabbing' : 'cursor-grab snap-x snap-mandatory',
             !reducedEffects && !isDraggingMouse ? 'carousel-track-smooth' : '',
-            isHero
-              ? 'gap-3 sm:gap-4 py-3 px-[calc(50%-119px)] sm:px-[calc(50%-132px)]'
-              : 'gap-2.5 sm:gap-3.5 py-2.5 px-[calc(50%-98px)] sm:px-[calc(50%-107px)]',
+            trackSizingClass,
           ]
             .filter(Boolean)
             .join(' ')}
@@ -603,9 +634,7 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
                 aria-label={`${index + 1} / ${cards.length}: ${info.name}`}
                 className={[
                   'snap-center shrink-0 perspective-1000 transition-[transform,opacity] duration-200',
-                  isHero
-                    ? 'w-[238px] sm:w-[264px] h-[332px] sm:h-[358px]'
-                    : 'w-[196px] sm:w-[214px] h-[248px] sm:h-[264px]',
+                  cardSizingClass,
                   isActive
                     ? 'scale-100 opacity-100 z-10'
                     : 'scale-[0.88] opacity-75 hover:opacity-95 z-0',
@@ -690,22 +719,28 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
 
                       <div
                         className={`relative z-10 flex items-center justify-center rounded-2xl border-2 shadow-paper-sm ${style.medallionBg} ${style.accentText} ${
-                          isHero ? 'h-16 w-16 sm:h-[72px] sm:w-[72px]' : 'h-12 w-12'
+                          isHero && !isMobileLandscape
+                            ? 'h-14 w-14 min-[390px]:h-16 min-[390px]:w-16 sm:h-[72px] sm:w-[72px]'
+                            : 'h-11 w-11 sm:h-12 sm:w-12'
                         }`}
                       >
                         {renderRoleIconByKey(
                           info.iconKey,
-                          isHero ? 'h-8 w-8 sm:h-9 sm:w-9' : 'h-6 w-6'
+                          isHero && !isMobileLandscape
+                            ? 'h-7 w-7 min-[390px]:h-8 min-[390px]:w-8 sm:h-9 sm:w-9'
+                            : 'h-5 w-5 sm:h-6 sm:w-6'
                         )}
                       </div>
                     </div>
 
                     {/* Role Title & Short Preview */}
                     <div className="relative z-10 shrink-0 text-center space-y-1">
-                      <div className="flex items-center justify-center gap-1.5">
+                      <div className="flex items-center justify-center gap-1.5 min-w-0">
                         <h3
                           className={`font-display font-extrabold tracking-wide text-[var(--ink-primary)] truncate ${
-                            isHero ? 'text-lg sm:text-xl leading-tight' : 'text-sm sm:text-base leading-tight'
+                            isHero && !isMobileLandscape
+                              ? 'text-base min-[390px]:text-lg sm:text-xl leading-tight'
+                              : 'text-sm sm:text-base leading-tight'
                           }`}
                         >
                           {info.name}
@@ -818,10 +853,10 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
 
         {/* Marker Controls + Counter Row */}
         {cards.length > 1 && (
-          <div className="mt-1 flex items-center justify-center gap-2 px-3">
+          <div className="mt-1 flex items-center justify-center gap-1.5 sm:gap-2 px-2 min-w-0">
             <nav
               aria-label="Chọn lá bài"
-              className="flex items-center justify-center gap-0.5"
+              className="flex items-center justify-center gap-0.5 min-w-0"
             >
               {markerIndices.map((idx) => {
                 const isCurrent = idx === activeIndex;
@@ -836,7 +871,7 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
                       uiAudio.playClick();
                       scrollToIndex(idx);
                     }}
-                    className="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-md touch-manipulation transition-transform hover:scale-110"
+                    className="inline-flex min-h-[32px] min-w-[28px] items-center justify-center rounded-md touch-manipulation transition-transform hover:scale-110"
                   >
                     <span
                       aria-hidden="true"
@@ -851,7 +886,7 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
               })}
             </nav>
 
-            <span className="rounded-[5px] border border-[#D4A548]/60 bg-[#1C1712]/80 px-1.5 py-0.5 font-mono-code text-[10px] font-extrabold tabular-nums text-[#FCE8A6]">
+            <span className="shrink-0 rounded-[5px] border border-[#D4A548]/60 bg-[#1C1712]/80 px-1.5 py-0.5 font-mono-code text-[10px] font-extrabold tabular-nums text-[#FCE8A6]">
               {String(activeIndex + 1).padStart(2, '0')}/{String(cards.length).padStart(2, '0')}
             </span>
           </div>
@@ -868,26 +903,61 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
           role="region"
           aria-roledescription="carousel"
           aria-label="Bộ bài vai trò trong sảnh đợi"
-          className={className}
+          className={`min-w-0 ${className}`}
         >
           <GamePanel
             variant="dzo"
             ornateCorners
             noPadding
-            className="overflow-hidden"
+            className="overflow-hidden min-w-0"
           >
             {/* Header Strip */}
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#D4A548]/40 bg-[#2F271E] dark:bg-[#1E1914] px-3 py-2">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#D4A548]/40 bg-[#2F271E] dark:bg-[#1E1914] px-2.5 sm:px-3 py-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border-2 border-[#241C14] bg-[#FCE8A6] text-[#241C14] shadow-paper-badge">
                   <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
-                <span className="font-display text-sm font-extrabold text-[#FFF9EB] truncate">
+                <span className="font-display text-xs sm:text-sm font-extrabold text-[#FFF9EB] truncate">
                   Lướt Bộ Bài Vai Trò
                 </span>
+              </div>
 
-                {/* Filter Chips */}
-                <div className="flex flex-wrap items-center gap-1">
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!collapsed && (
+                  <GameButton
+                    variant="lacquer"
+                    size="xs"
+                    onClick={handleShuffle}
+                    title="Rút ngẫu nhiên 1 lá"
+                    icon={<Dices className="h-3.5 w-3.5" />}
+                    className="min-h-[38px] sm:min-h-[32px] px-2.5"
+                  >
+                    Ngẫu nhiên
+                  </GameButton>
+                )}
+
+                <GameButton
+                  variant="lacquer"
+                  size="icon"
+                  onClick={() => {
+                    userToggledCollapseRef.current = true;
+                    setCollapsed((prev) => !prev);
+                  }}
+                  aria-expanded={!collapsed}
+                  aria-label={collapsed ? 'Mở bộ bài' : 'Thu gọn bộ bài'}
+                  title={collapsed ? 'Mở bộ bài' : 'Thu gọn bộ bài'}
+                  className="h-10 w-10 sm:h-8 sm:w-8 px-0 shrink-0"
+                >
+                  {collapsed ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronUp className="h-4 w-4" />
+                  )}
+                </GameButton>
+              </div>
+
+              {!collapsed && (
+                <div className="w-full min-w-0 flex items-center gap-1.5 overflow-x-auto flex-nowrap sm:flex-wrap carousel-track-clean pt-0.5">
                   {filterChips.map((chip) => {
                     const active = filter === chip.id;
                     return (
@@ -900,7 +970,7 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
                           uiAudio.playClick();
                           setFilter(chip.id);
                         }}
-                        className={`min-h-[26px] rounded-[6px] border-[1.5px] px-2 py-0.5 text-[11px] font-extrabold transition-colors ${
+                        className={`min-h-[38px] sm:min-h-[30px] shrink-0 rounded-[7px] border-[1.5px] px-2.5 py-1 text-[11px] font-extrabold whitespace-nowrap touch-manipulation transition-colors ${
                           active
                             ? 'border-[#241C14] bg-[#E5B33A] text-[#241C14] shadow-paper-badge'
                             : 'border-[#5A4A35] bg-[#1C1712]/70 text-[#F4EDE0] hover:border-[#D4A548]'
@@ -911,38 +981,11 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
                     );
                   })}
                 </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <GameButton
-                  variant="lacquer"
-                  size="xs"
-                  onClick={handleShuffle}
-                  title="Rút ngẫu nhiên 1 lá"
-                  icon={<Dices className="h-3.5 w-3.5" />}
-                >
-                  Ngẫu nhiên
-                </GameButton>
-
-                <GameButton
-                  variant="lacquer"
-                  size="icon"
-                  onClick={() => setCollapsed((prev) => !prev)}
-                  aria-expanded={!collapsed}
-                  aria-label={collapsed ? 'Mở bộ bài' : 'Thu gọn bộ bài'}
-                  title={collapsed ? 'Mở bộ bài' : 'Thu gọn bộ bài'}
-                >
-                  {collapsed ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronUp className="h-4 w-4" />
-                  )}
-                </GameButton>
-              </div>
+              )}
             </div>
 
             {!collapsed && (
-              <div className="relative z-10 pb-2.5 pt-1">
+              <div className="relative z-10 pb-2.5 pt-1 min-w-0">
                 {carouselTrackBlock}
               </div>
             )}
@@ -960,7 +1003,7 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
         aria-roledescription="carousel"
         aria-label="Bộ bài tương tác Ma Sói 3D"
         data-testid="lobby-anime-hero-banner"
-        className={`relative w-full max-w-[680px] rounded-[14px] border-[3px] border-[#D4A548] bg-[#251F18] dark:bg-[#14110E] shadow-[8px_8px_0_#070605] overflow-hidden flex flex-col ${className}`}
+        className={`relative w-full max-w-[680px] min-w-0 rounded-[14px] border-[3px] border-[#D4A548] bg-[#251F18] dark:bg-[#14110E] shadow-[8px_8px_0_#070605] overflow-hidden flex flex-col ${className}`}
       >
         <OrnateCornerFiligree tone="gold" />
 
@@ -979,8 +1022,12 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
         </svg>
 
         {/* Top Bar: Faction Filter Chips + Random Card Deal */}
-        <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#D4A548]/35 bg-[#1C1712]/80 px-3.5 py-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          className={`relative z-20 flex items-center justify-between gap-2 border-b-2 border-[#D4A548]/35 bg-[#1C1712]/80 min-w-0 ${
+            isMobileLandscape ? 'px-2.5 py-1.5' : 'px-2.5 sm:px-3.5 py-2'
+          }`}
+        >
+          <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto flex-nowrap sm:flex-wrap carousel-track-clean">
             {filterChips.map((chip) => {
               const active = filter === chip.id;
               return (
@@ -993,15 +1040,17 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
                     uiAudio.playClick();
                     setFilter(chip.id);
                   }}
-                  className={`min-h-[28px] inline-flex items-center gap-1 rounded-[7px] border-[1.5px] px-2.5 py-0.5 text-[11px] font-extrabold transition-colors ${
+                  className={`${
+                    isMobileLandscape ? 'min-h-[32px]' : 'min-h-[38px] sm:min-h-[32px]'
+                  } shrink-0 inline-flex items-center gap-1 rounded-[7px] border-[1.5px] px-2.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap touch-manipulation transition-colors ${
                     active
                       ? 'border-[#241C14] bg-[#E5B33A] text-[#241C14] shadow-paper-badge'
                       : 'border-[#5A4A35] bg-[#251F18] text-[#F4EDE0] hover:border-[#D4A548]'
                   }`}
                 >
-                  {chip.id === 'VILLAGER' && <Shield className="h-3 w-3" aria-hidden="true" />}
-                  {chip.id === 'WEREWOLF' && <Skull className="h-3 w-3" aria-hidden="true" />}
-                  {chip.id === 'NEUTRAL' && <Sparkles className="h-3 w-3" aria-hidden="true" />}
+                  {chip.id === 'VILLAGER' && <Shield className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                  {chip.id === 'WEREWOLF' && <Skull className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                  {chip.id === 'NEUTRAL' && <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />}
                   <span>{chip.label}</span>
                 </button>
               );
@@ -1014,25 +1063,32 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
             onClick={handleShuffle}
             title="Rút ngẫu nhiên 1 lá bài"
             icon={<Dices className="h-3.5 w-3.5" />}
+            className={`${
+              isMobileLandscape ? 'min-h-[32px] px-2' : 'min-h-[38px] sm:min-h-[32px] px-2.5'
+            } shrink-0`}
           >
             Rút lá
           </GameButton>
         </div>
 
         {/* Center Swipeable Interactive Tarot Card Stage */}
-        <div className="relative z-10 py-2 sm:py-3">
+        <div className={`relative z-10 min-w-0 ${isMobileLandscape ? 'py-1' : 'py-1.5 sm:py-3'}`}>
           {carouselTrackBlock}
         </div>
 
         {/* Bottom Character Profile & Quick Codex Strip */}
-        <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5 border-t-2 border-[#D4A548]/35 bg-[#1C1712]/85 px-3.5 py-2.5">
+        <div
+          className={`relative z-20 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#D4A548]/35 bg-[#1C1712]/85 min-w-0 ${
+            isMobileLandscape ? 'px-2.5 py-1.5' : 'px-2.5 sm:px-3.5 py-2'
+          }`}
+        >
           {onOpenStudio && characterPortraitUrl ? (
             <button
               type="button"
               onClick={onOpenStudio}
-              className="inline-flex items-center gap-2 rounded-[9px] border-2 border-[#241C14] bg-[#FFFCF5] dark:bg-[#1A1612] p-1 pr-3 text-left shadow-paper-xs paper-press-mini"
+              className="inline-flex min-h-[42px] min-w-0 max-w-full items-center gap-2 rounded-[9px] border-2 border-[#241C14] bg-[#FFFCF5] dark:bg-[#1A1612] p-1 pr-2.5 text-left shadow-paper-xs paper-press-mini touch-manipulation"
             >
-              <span className="h-9 w-9 shrink-0 overflow-hidden rounded-[6px] border-2 border-[#241C14] bg-[#1C1712]">
+              <span className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 overflow-hidden rounded-[6px] border-2 border-[#241C14] bg-[#1C1712]">
                 <img
                   src={characterPortraitUrl}
                   alt={characterLabel ?? 'Nhân vật'}
@@ -1040,10 +1096,10 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
                 />
               </span>
               <div className="min-w-0">
-                <div className="font-display text-xs font-extrabold text-[#241C14] dark:text-[#F4EDE0] truncate max-w-[130px]">
+                <div className="font-display text-xs font-extrabold text-[#241C14] dark:text-[#F4EDE0] truncate max-w-[115px] sm:max-w-[140px]">
                   {playerName}
                 </div>
-                <div className="text-[11px] font-bold text-[#8F5E08] dark:text-[#F3CA68] truncate max-w-[130px]">
+                <div className="text-[11px] font-bold text-[#8F5E08] dark:text-[#F3CA68] truncate max-w-[115px] sm:max-w-[140px]">
                   {characterLabel}
                 </div>
               </div>
@@ -1052,16 +1108,19 @@ export const InteractiveRoleCardDeck: React.FC<InteractiveRoleCardDeckProps> = R
             <div />
           )}
 
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:inline text-[11px] font-bold text-[#C6B9A4]">
-              Kéo lướt · Chạm thẻ để lật
-            </span>
+          <div className="flex items-center gap-2 shrink-0">
+            {!isMobileLandscape && (
+              <span className="hidden md:inline text-[11px] font-bold text-[#C6B9A4]">
+                Kéo lướt · Chạm thẻ để lật
+              </span>
+            )}
             {onOpenCodex && (
               <GameButton
                 variant="gold"
                 size="xs"
                 onClick={onOpenCodex}
                 icon={<BookOpen className="h-3.5 w-3.5" />}
+                className={isMobileLandscape ? 'min-h-[34px] px-2.5' : 'min-h-[40px] sm:min-h-[34px] px-3'}
               >
                 Thư viện
               </GameButton>

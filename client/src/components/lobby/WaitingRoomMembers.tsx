@@ -74,25 +74,25 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
     const inviteUrl = `${inviteOrigin}?room=${room.roomCode}`;
 
     return (
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-12 min-w-0 overflow-x-hidden">
         {/* Interactive Swipeable Role Card Deck Showcase */}
-        <div className="lg:col-span-12">
+        <div className="md:col-span-12 min-w-0">
           <InteractiveRoleCardDeck variant="waiting" room={room} />
         </div>
 
         {/* Player Roster */}
-        <div className="lg:col-span-8">
+        <div className="md:col-span-7 lg:col-span-8 min-w-0">
           <GamePanel
             variant="elevated"
             ornateCorners
             header={
-              <div className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-[#8F5E08] dark:text-[#F3CA68]" aria-hidden="true" />
-                <span>Thành viên</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <Users className="h-4 w-4 shrink-0 text-[#8F5E08] dark:text-[#F3CA68]" aria-hidden="true" />
+                <span className="truncate">Thành viên</span>
                 <GameBadge
                   variant={playerCount >= MIN_PLAYERS ? 'jade' : 'gold'}
                   size="xs"
-                  className="font-mono-code tabular-nums"
+                  className="font-mono-code tabular-nums shrink-0"
                 >
                   {playerCount}/{MAX_PLAYERS}
                 </GameBadge>
@@ -103,19 +103,20 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
               playerCount < MAX_PLAYERS && (
                 <GameButton
                   variant="jade"
-                  size="xs"
+                  size="sm"
                   loading={isAddingBot}
                   disabled={!connected || isAddingBot}
                   onClick={onAddBot}
                   icon={<Bot className="h-3.5 w-3.5" />}
                   rightIcon={<Plus className="h-3 w-3" />}
+                  className="min-h-[38px] px-3 shrink-0"
                 >
                   Thêm Bot
                 </GameButton>
               )
             }
           >
-            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 xl:grid-cols-2 min-w-0">
               {room.players.map((player, index) => {
                 const isPlayerHost = player.id === room.hostId;
                 const isMe = player.id === myPlayerId;
@@ -133,7 +134,7 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
                 return (
                   <div
                     key={player.id}
-                    className={`relative flex items-center justify-between gap-2.5 overflow-hidden rounded-[9px] border-2 pl-3 pr-2.5 py-2 shadow-paper-xs transition-colors ${
+                    className={`relative flex min-w-0 items-center justify-between gap-2.5 overflow-hidden rounded-[9px] border-2 pl-3 pr-2.5 py-2 shadow-paper-xs transition-colors ${
                       isSpeaking
                         ? 'border-[#1F8260] bg-[#DDF5E9] dark:bg-[#13251F] ring-2 ring-[#1F8260]/50'
                         : isMe
@@ -148,7 +149,7 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
                       style={{ backgroundColor: accentColor }}
                     />
 
-                    <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <div className="relative h-10 w-10 shrink-0">
                         <div className="h-full w-full overflow-hidden rounded-[7px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#251F18]">
                           <img
@@ -170,8 +171,8 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="truncate font-display text-sm font-extrabold">
+                        <div className="flex flex-wrap items-center gap-1 min-w-0">
+                          <span className="truncate font-display text-sm font-extrabold max-w-full">
                             {player.name}
                           </span>
                           {isPlayerHost && (
@@ -186,8 +187,10 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
                           )}
                         </div>
 
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#584836] dark:text-[#C6B9A4]">
-                          <span className="truncate font-semibold">{characterLabel}</span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-[#584836] dark:text-[#C6B9A4] min-w-0">
+                          <span className="truncate font-semibold max-w-[140px] sm:max-w-[190px]">
+                            {characterLabel}
+                          </span>
                           {player.isBot ? (
                             <GameBadge variant="sky" size="xs" icon={<Bot className="h-2.5 w-2.5" />}>
                               BOT
@@ -218,9 +221,9 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
                         onClick={() => onRemoveBot(player.id)}
                         aria-label={`Xóa Bot ${player.name}`}
                         title="Xóa Bot"
-                        className="h-8 w-8 px-0 shrink-0"
+                        className="h-10 w-10 px-0 shrink-0"
                       >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </GameButton>
                     )}
                   </div>
@@ -240,20 +243,20 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
         </div>
 
         {/* Invite & Room Code Share */}
-        <div className="lg:col-span-4">
+        <div className="md:col-span-5 lg:col-span-4 min-w-0">
           <GamePanel
             variant="gilded"
             ornateCorners
             header={
-              <div className="flex items-center gap-2">
-                <Share2 className="h-4 w-4 text-[#8F5E08] dark:text-[#F3CA68]" aria-hidden="true" />
-                <span>Mã phòng</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <Share2 className="h-4 w-4 shrink-0 text-[#8F5E08] dark:text-[#F3CA68]" aria-hidden="true" />
+                <span className="truncate">Mã phòng</span>
               </div>
             }
           >
-            <div className="space-y-3">
-              <div className="rounded-[9px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#15120E] p-3.5 text-center shadow-paper-xs">
-                <div className="font-mono-code text-3xl font-extrabold tracking-[0.26em] text-[#8F5E08] dark:text-[#F3CA68] tabular-nums">
+            <div className="space-y-3 min-w-0">
+              <div className="rounded-[9px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#15120E] p-3 sm:p-3.5 text-center shadow-paper-xs min-w-0 overflow-hidden">
+                <div className="font-mono-code text-2xl sm:text-3xl font-extrabold tracking-[0.2em] pl-[0.2em] text-[#8F5E08] dark:text-[#F3CA68] tabular-nums break-all">
                   {room.roomCode}
                 </div>
                 <div className="mt-2 flex justify-center">
@@ -267,13 +270,14 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2 min-w-0">
                 <GameButton
                   variant="gold"
                   size="md"
                   fullWidth
                   onClick={onCopyCode}
                   icon={copiedCode ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  className="min-h-[44px] min-w-0"
                 >
                   {copiedCode ? 'Đã chép mã' : 'Sao chép mã'}
                 </GameButton>
@@ -284,12 +288,13 @@ export const WaitingRoomMembers: React.FC<WaitingRoomMembersProps> = React.memo(
                   fullWidth
                   onClick={onCopyInviteLink}
                   icon={copiedLink ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+                  className="min-h-[44px] min-w-0"
                 >
                   {copiedLink ? 'Đã chép link' : 'Sao chép link mời'}
                 </GameButton>
               </div>
 
-              <div className="rounded-[8px] border border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-2.5 py-2">
+              <div className="rounded-[8px] border border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-2.5 py-2 min-w-0">
                 <p className="break-all font-mono-code text-[11px] font-semibold text-[#584836] dark:text-[#C6B9A4]">
                   {inviteUrl}
                 </p>

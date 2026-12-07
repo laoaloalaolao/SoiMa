@@ -1798,3 +1798,29 @@ export function useDocumentHidden(): boolean {
 
   return hidden;
 }
+
+export function useCoarseTouch(): boolean {
+  const [isCoarseTouch, setIsCoarseTouch] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(pointer: coarse)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(pointer: coarse)');
+    const onChange = () => setIsCoarseTouch(mq.matches);
+    onChange();
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    mq.addListener(onChange);
+    return () => mq.removeListener(onChange);
+  }, []);
+
+  return isCoarseTouch;
+}

@@ -162,11 +162,11 @@ export const SettingsModal = React.memo<SettingsModalProps>(function SettingsMod
             </GamePanel>
 
             <GamePanel noPadding className="px-3 py-2">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                 <SettingIconMedallion tone="jade" size="md">
                   <Sliders className="h-4 w-4" />
                 </SettingIconMedallion>
-                <div className="flex-1 min-w-0">
+                <div className="flex-1 min-w-[140px]">
                   <GameSlider
                     label={t.sfxVol}
                     value={sfxVolume}
@@ -181,6 +181,7 @@ export const SettingsModal = React.memo<SettingsModalProps>(function SettingsMod
                   variant="lacquer"
                   size="xs"
                   onClick={playTestSfx}
+                  className="shrink-0"
                   icon={<Play className="h-3 w-3 fill-current" />}
                 >
                   {t.testSfx}

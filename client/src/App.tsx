@@ -44,6 +44,7 @@ import {
   type GameCutInState,
 } from './stores/gameAppContext';
 import { ESC_PRIORITY, useEscapeHandler } from './hooks/useEscapeManager';
+import { useMobileViewport } from './hooks/useMobileViewport';
 import { GameButton, GamePanel } from './components/ui';
 import { SettingsModal } from './components/ui/SettingsModal';
 import { PauseMenuModal } from './components/ui/PauseMenuModal';
@@ -142,6 +143,14 @@ export function App() {
   const [voiceLinesEnabled, setVoiceLinesEnabled] = useState<boolean>(() =>
     emoteVoiceService.isVoiceEnabled()
   );
+
+  const {
+    isMobileTouch,
+    isMobileLandscape,
+    isFullscreen,
+    canFullscreen,
+    toggleFullscreen,
+  } = useMobileViewport();
 
   const {
     pendingActions,
@@ -1495,6 +1504,17 @@ export function App() {
     setPauseMenuOpen(true);
   }, []);
 
+  const handleToggleFullscreen = useCallback(() => {
+    void toggleFullscreen().then((result) => {
+      if (result === 'ios_pwa_hint') {
+        pushToast(
+          'Trên iPhone, chọn Chia sẻ → Thêm vào MH chính để chơi toàn màn hình.',
+          'info'
+        );
+      }
+    });
+  }, [pushToast, toggleFullscreen]);
+
   // Value-stabilize speakingPeers so high-frequency micLevel ticks do not re-render CampfireScene
   const stableSpeakingPeers = useMemo(() => {
     const next = voiceSnapshot.speakingPeers;
@@ -1551,6 +1571,11 @@ export function App() {
       openSettings: handleOpenSettings,
       openCodex: handleOpenCodex,
       openPauseMenu: handleOpenPauseMenu,
+      isMobileTouch,
+      isMobileLandscape,
+      isFullscreen,
+      canFullscreen,
+      onToggleFullscreen: handleToggleFullscreen,
     }),
     [
       publicRooms,
@@ -1570,6 +1595,11 @@ export function App() {
       handleOpenSettings,
       handleOpenCodex,
       handleOpenPauseMenu,
+      isMobileTouch,
+      isMobileLandscape,
+      isFullscreen,
+      canFullscreen,
+      handleToggleFullscreen,
     ]
   );
 
@@ -1606,7 +1636,7 @@ export function App() {
             onTogglePeerLocalMute={handleTogglePeerLocalMute}
           />
         ) : (
-          <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-lacquer-deep)]">
+          <div className="relative h-[var(--app-height,100dvh)] w-full overflow-hidden bg-[var(--bg-lacquer-deep)]">
             <GameHUD
               room={room}
               privateState={privateState}
@@ -1731,7 +1761,7 @@ export function App() {
         )}
 
         {toasts.length > 0 && (
-          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 w-full max-w-md px-4 pointer-events-none">
+          <div className="fixed top-2 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 w-full max-w-md pt-safe px-safe pointer-events-none">
             {toasts.map((toast) => {
               const panelVariant =
                 toast.tone === 'success'

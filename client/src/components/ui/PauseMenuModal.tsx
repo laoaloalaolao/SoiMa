@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { GameBadge, GameButton, GameModal, GamePanel } from './index';
 import { useUiPreferences } from '../../stores/uiPreferences';
+import { useGameApp } from '../../stores/gameAppContext';
 import { getUiStrings } from '../../config/uiI18n';
 import { ROLE_INFO } from '../../config/constants';
 import type { PrivatePlayerState, RoomState } from '../../types/game';
@@ -48,6 +49,9 @@ export const PauseMenuModal = React.memo<PauseMenuModalProps>(function PauseMenu
     toggleLanguage,
   } = useUiPreferences();
   const t = getUiStrings(language);
+  const { isMobileLandscape = false } = useGameApp() as ReturnType<typeof useGameApp> & {
+    isMobileLandscape?: boolean;
+  };
 
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const wasLeavingRef = useRef(false);
@@ -81,9 +85,9 @@ export const PauseMenuModal = React.memo<PauseMenuModalProps>(function PauseMenu
       title={t.pause}
       icon={<Pause className="h-4 w-4" />}
       tone="gold"
-      size="sm"
+      size={isMobileLandscape ? 'md' : 'sm'}
     >
-      <div className="space-y-3">
+      <div className="space-y-2.5 sm:space-y-3">
         {/* Match summary stamp card */}
         {room && (
           <GamePanel variant="gilded" noPadding className="px-3 py-2.5">
@@ -119,12 +123,13 @@ export const PauseMenuModal = React.memo<PauseMenuModalProps>(function PauseMenu
         )}
 
         {/* 1-tap utility strip */}
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-3 gap-1.5 min-w-0">
           <GameButton
             variant="lacquer"
             size="sm"
             onClick={toggleLightDark}
             title={t.themeLabel}
+            className="min-w-0"
             icon={
               resolvedTheme === 'dark' ? (
                 <Sun className="h-3.5 w-3.5" />
@@ -141,6 +146,7 @@ export const PauseMenuModal = React.memo<PauseMenuModalProps>(function PauseMenu
             size="sm"
             onClick={toggleReducedEffects}
             title={t.liteMode}
+            className="min-w-0"
             icon={<Zap className="h-3.5 w-3.5" />}
           >
             Lite
@@ -151,6 +157,7 @@ export const PauseMenuModal = React.memo<PauseMenuModalProps>(function PauseMenu
             size="sm"
             onClick={toggleLanguage}
             title={t.languageLabel}
+            className="min-w-0"
             icon={<Globe className="h-3.5 w-3.5" />}
           >
             {language.toUpperCase()}
@@ -161,7 +168,7 @@ export const PauseMenuModal = React.memo<PauseMenuModalProps>(function PauseMenu
         <div className="space-y-2 pt-0.5">
           <GameButton
             variant="gold"
-            size="lg"
+            size={isMobileLandscape ? 'md' : 'lg'}
             fullWidth
             onClick={onClose}
             icon={<Play className="h-4 w-4 fill-current" />}
@@ -169,36 +176,38 @@ export const PauseMenuModal = React.memo<PauseMenuModalProps>(function PauseMenu
             {t.resume}
           </GameButton>
 
-          <GameButton
-            variant="lacquer"
-            size="md"
-            fullWidth
-            onClick={() => {
-              onClose();
-              onOpenSettings();
-            }}
-            icon={<Settings className="h-4 w-4" />}
-          >
-            {t.settings}
-          </GameButton>
+          <div className={isMobileLandscape ? 'grid grid-cols-2 gap-2' : 'space-y-2'}>
+            <GameButton
+              variant="lacquer"
+              size={isMobileLandscape ? 'sm' : 'md'}
+              fullWidth
+              onClick={() => {
+                onClose();
+                onOpenSettings();
+              }}
+              icon={<Settings className="h-4 w-4" />}
+            >
+              {t.settings}
+            </GameButton>
 
-          <GameButton
-            variant="lacquer"
-            size="md"
-            fullWidth
-            onClick={() => {
-              onClose();
-              onOpenCodex();
-            }}
-            icon={<BookOpen className="h-4 w-4" />}
-          >
-            {t.codex}
-          </GameButton>
+            <GameButton
+              variant="lacquer"
+              size={isMobileLandscape ? 'sm' : 'md'}
+              fullWidth
+              onClick={() => {
+                onClose();
+                onOpenCodex();
+              }}
+              icon={<BookOpen className="h-4 w-4" />}
+            >
+              {t.codex}
+            </GameButton>
+          </div>
 
           {!confirmingLeave ? (
             <GameButton
               variant="vermilion"
-              size="md"
+              size={isMobileLandscape ? 'sm' : 'md'}
               fullWidth
               onClick={() => setConfirmingLeave(true)}
               icon={<LogOut className="h-4 w-4" />}

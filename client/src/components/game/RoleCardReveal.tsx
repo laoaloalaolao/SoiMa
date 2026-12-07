@@ -30,6 +30,7 @@ import type { Faction, PrivatePlayerState, PublicPlayer, Role } from '../../type
 import { ROLE_INFO, type RoleIconKey } from '../../config/constants';
 import { ANIME_ART_URLS } from '../../config/animeArt';
 import { ESC_PRIORITY, useEscapeHandler } from '../../hooks/useEscapeManager';
+import { useGameApp } from '../../stores/gameAppContext';
 import {
   GameBadge,
   GameButton,
@@ -145,6 +146,9 @@ export const RoleCardReveal: React.FC<RoleCardRevealProps> = React.memo(
     phaseDurationSec,
     onCardFlip,
   }) {
+    const { isMobileLandscape = false } = useGameApp() as ReturnType<typeof useGameApp> & {
+      isMobileLandscape?: boolean;
+    };
     const [flipped, setFlipped] = useState(false);
     const [acknowledged, setAcknowledged] = useState(false);
     const titleId = useId();
@@ -180,7 +184,7 @@ export const RoleCardReveal: React.FC<RoleCardRevealProps> = React.memo(
 
     if (acknowledged) {
       return (
-        <div className="fixed inset-x-3 bottom-4 z-50 flex justify-center pointer-events-none">
+        <div className="fixed inset-x-3 bottom-2 z-50 flex justify-center pointer-events-none pb-safe px-safe">
           <GamePanel
             variant="gilded"
             padding="sm"
@@ -218,13 +222,25 @@ export const RoleCardReveal: React.FC<RoleCardRevealProps> = React.memo(
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-[#120E0B]/85 p-3 sm:p-5 animate-modal-backdrop-in"
+        className={`fixed inset-0 z-50 h-[var(--app-height,100dvh)] overflow-y-auto overscroll-contain bg-[#120E0B]/85 px-safe pt-safe pb-safe animate-modal-backdrop-in ${
+          isMobileLandscape ? '' : 'md:p-5'
+        }`}
       >
-        <div className="min-h-full w-full flex flex-col items-center justify-center py-2">
-          <div className="relative flex w-full max-w-[356px] sm:max-w-[384px] flex-col items-center gap-4">
+        <div className="min-h-full w-full flex flex-col items-center justify-center py-1 sm:py-2">
+          <div
+            className={`relative flex w-full items-center ${
+              isMobileLandscape
+                ? 'max-w-2xl flex-row justify-center gap-4'
+                : 'max-w-[356px] sm:max-w-[384px] flex-col gap-3 sm:gap-4'
+            }`}
+          >
             {/* Pure CSS 3D Paper Craft Tarot Card */}
             <div
-              className="relative z-10 w-full h-[404px] sm:h-[436px] shrink-0 perspective-1000 cursor-pointer select-none"
+              className={`relative z-10 shrink-0 perspective-1000 cursor-pointer select-none ${
+                isMobileLandscape
+                  ? 'w-[min(280px,46vw)] h-[min(310px,calc(var(--app-height,100dvh)-2rem))]'
+                  : 'w-full h-[min(396px,calc(var(--app-height,100dvh)-10.5rem))] sm:h-[min(436px,calc(var(--app-height,100dvh)-10.5rem))]'
+              }`}
               onClick={handleManualFlip}
               role="button"
               tabIndex={0}
@@ -355,7 +371,11 @@ export const RoleCardReveal: React.FC<RoleCardRevealProps> = React.memo(
             </div>
 
             {/* Countdown + CTA */}
-            <div className="relative z-10 w-full flex flex-col items-center gap-2.5 shrink-0">
+            <div
+              className={`relative z-10 flex flex-col items-center gap-2.5 shrink-0 ${
+                isMobileLandscape ? 'w-[min(240px,42vw)]' : 'w-full'
+              }`}
+            >
               <PhaseTimer
                 phaseEndsAt={phaseEndsAt}
                 phaseDurationSec={phaseDurationSec}
@@ -364,7 +384,7 @@ export const RoleCardReveal: React.FC<RoleCardRevealProps> = React.memo(
               />
               <GameButton
                 variant="gold"
-                size="lg"
+                size={isMobileLandscape ? 'md' : 'lg'}
                 fullWidth
                 onClick={handleAcknowledge}
                 leftIcon={<Check className="h-4 w-4" />}

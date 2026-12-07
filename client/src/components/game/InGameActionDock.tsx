@@ -112,7 +112,15 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
     onSkipDiscussion,
     onSubmitDayVote,
   }) {
-    const { isActionPending } = useGameApp();
+    const { isActionPending, isMobileLandscape = false } = useGameApp() as ReturnType<
+      typeof useGameApp
+    > & {
+      isMobileLandscape?: boolean;
+    };
+    const dockScrollClass = isMobileLandscape
+      ? 'max-h-[42dvh] overflow-y-auto overscroll-contain custom-scrollbar'
+      : 'max-h-[46dvh] overflow-y-auto overscroll-contain custom-scrollbar';
+    const dockBtnClass = isMobileLandscape ? 'min-h-[36px]' : 'min-h-[42px] sm:min-h-[36px]';
 
     const [wolfSeerTargetId, setWolfSeerTargetId] = useState<string | null>(null);
     const [alphaSelectedTargetId, setAlphaSelectedTargetId] = useState<string | null>(null);
@@ -305,13 +313,19 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       return null;
     }
 
+    const wrapDock = (panel: React.ReactNode) => (
+      <div className="pointer-events-none flex w-full max-w-[calc(100vw-0.75rem)] justify-center pb-safe px-safe">
+        {panel}
+      </div>
+    );
+
     const renderTargetBanner = (
       pickedIds: string[],
       hintText: string,
       onClear?: () => void
     ) => (
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] px-2.5 py-1.5 text-xs">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] px-2.5 py-1.5 text-xs">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <Crosshair
             className={`h-3.5 w-3.5 shrink-0 ${
               pickedIds.length > 0 ? 'text-[var(--gold-text)]' : 'text-[var(--ink-muted)]'
@@ -336,7 +350,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               type="button"
               onClick={onClear}
               aria-label="Bỏ chọn mục tiêu"
-              className="inline-flex h-6 items-center gap-1 rounded-md border border-[var(--border-ink)] bg-[var(--paper-cream)] px-2 text-[10px] font-extrabold text-[var(--ink-secondary)] hover:bg-[var(--vermilion-paper)] hover:text-[var(--vermilion-ink)]"
+              className="inline-flex min-h-[30px] sm:min-h-[24px] items-center gap-1 rounded-md border border-[var(--border-ink)] bg-[var(--paper-cream)] px-2 text-[11px] sm:text-[10px] font-extrabold text-[var(--ink-secondary)] hover:bg-[var(--vermilion-paper)] hover:text-[var(--vermilion-ink)]"
             >
               <X className="h-3 w-3" aria-hidden="true" />
               <span>Xóa</span>
@@ -345,7 +359,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
           <button
             type="button"
             onClick={onOpenPlayerDrawer}
-            className="inline-flex h-6 items-center gap-1 rounded-md border border-[var(--border-ink)] bg-[var(--paper-gold-tint)] px-2 text-[10px] font-extrabold text-[var(--gold-text)] hover:bg-[var(--gold-main)] hover:text-[#241C14]"
+            className="inline-flex min-h-[30px] sm:min-h-[24px] items-center gap-1 rounded-md border border-[var(--border-ink)] bg-[var(--paper-gold-tint)] px-2 text-[11px] sm:text-[10px] font-extrabold text-[var(--gold-text)] hover:bg-[var(--gold-main)] hover:text-[#241C14]"
           >
             <Users className="h-3 w-3" aria-hidden="true" />
             <span>Danh sách</span>
@@ -374,8 +388,15 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               ? 'border-[var(--border-solid-btn)] bg-[var(--sky-fill)] text-white shadow-paper-xs'
               : 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs';
 
+      const chipListClass = isMobileLandscape
+        ? 'flex flex-nowrap items-center justify-start gap-1.5 overflow-x-auto overscroll-x-contain custom-scrollbar px-0.5 py-0.5'
+        : 'flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-1.5 overflow-x-auto sm:overflow-x-visible sm:max-h-24 sm:overflow-y-auto overscroll-contain custom-scrollbar px-0.5 py-0.5';
+      const chipHeightClass = isMobileLandscape
+        ? 'min-h-[36px]'
+        : 'min-h-[42px] sm:min-h-[36px]';
+
       return (
-        <div className="flex max-h-24 flex-wrap items-center justify-center gap-1.5 overflow-y-auto custom-scrollbar px-0.5 py-0.5">
+        <div className={chipListClass}>
           {players.map((player) => {
             const isSelected = selectedIds.includes(player.id);
             const isDisabled = options?.disabledIds?.has(player.id) ?? false;
@@ -388,7 +409,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                 disabled={isDisabled}
                 data-keep-ink={isSelected && tone === 'gold' ? 'true' : undefined}
                 onClick={() => onPick(player.id)}
-                className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border-2 font-extrabold transition-transform active:translate-y-[1px] ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border-2 font-extrabold transition-transform active:translate-y-[1px] ${chipHeightClass} ${
                   options?.compact ? 'px-2.5 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'
                 } ${
                   isDisabled
@@ -399,13 +420,13 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                 }`}
               >
                 {isSelected && selectedIds.length > 1 && (
-                  <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#241C14] bg-[#FFFCF5] text-[10px] font-black text-[#241C14]">
+                  <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#241C14] bg-[#FFFCF5] text-[10px] font-black text-[#241C14]">
                     {selectOrder}
                   </span>
                 )}
-                <span className="max-w-[116px] truncate">{player.name}</span>
+                <span className="max-w-[132px] truncate">{player.name}</span>
                 {player.id === myPlayerId && (
-                  <span className="text-[10px] opacity-80">(Bạn)</span>
+                  <span className="shrink-0 text-[10px] opacity-80">(Bạn)</span>
                 )}
               </button>
             );
@@ -424,12 +445,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
     // 1. HUNTER_SHOT
     if (room.phase === 'HUNTER_SHOT') {
       if (privateState?.canHunterShoot) {
-        return (
+        return wrapDock(
           <GamePanel
             variant="vermilion"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl max-h-[44dvh] overflow-y-auto overscroll-contain custom-scrollbar animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
@@ -464,6 +485,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               <GameButton
                 variant="vermilion"
                 size="sm"
+                className={dockBtnClass}
                 disabled={!activeHunterTargetId || hunterPending}
                 loading={hunterPending}
                 leftIcon={<Crosshair className="h-4 w-4" />}
@@ -479,6 +501,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               <GameButton
                 variant="lacquer"
                 size="sm"
+                className={dockBtnClass}
                 disabled={hunterPending}
                 loading={hunterPending}
                 onClick={() => {
@@ -493,7 +516,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
         );
       }
 
-      return (
+      return wrapDock(
         <GamePanel
           variant="vermilion"
           padding="sm"
@@ -509,11 +532,13 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
 
     // 2. Dead / Ghost Banner
     if (me && !me.isAlive) {
-      return (
+      return wrapDock(
         <GamePanel
           variant="paper"
           padding="sm"
-          className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 px-4 py-2 animate-panel-in"
+          className={`pointer-events-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3 ${
+            isMobileLandscape ? 'px-3 py-1.5' : 'px-4 py-2'
+          } animate-panel-in`}
         >
           <div className="flex items-center gap-2">
             <Ghost className="h-4 w-4 shrink-0 text-[var(--sky-ink)]" aria-hidden="true" />
@@ -524,6 +549,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
           <GameButton
             variant="lacquer"
             size="sm"
+            className={dockBtnClass}
             leftIcon={<Sparkles className="h-3.5 w-3.5 text-[var(--gold-text)]" />}
             onClick={onToggleAura}
           >
@@ -537,12 +563,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
     if (me?.isAlive && isNight && nightPrompt?.active) {
       if (room.phase === 'NIGHT_CUPID') {
         const picked = validSelectedTargets.slice(0, 2);
-        return (
+        return wrapDock(
           <GamePanel
             variant="gilded"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
@@ -570,6 +596,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="gold"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={picked.length !== 2}
                     loading={nightPending}
                     leftIcon={<Heart className="h-4 w-4" />}
@@ -589,12 +616,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
 
       if (room.phase === 'NIGHT_BODYGUARD') {
         const targetId = validSelectedTargets[0] ?? null;
-        return (
+        return wrapDock(
           <GamePanel
             variant="jade"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex items-center gap-2 text-[var(--jade-ink)]">
               <Shield className="h-4 w-4" aria-hidden="true" />
@@ -621,6 +648,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="jade"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={!targetId}
                     loading={nightPending}
                     leftIcon={<Shield className="h-4 w-4" />}
@@ -640,12 +668,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
 
       if (room.phase === 'NIGHT_SILENCER') {
         const targetId = validSelectedTargets[0] ?? null;
-        return (
+        return wrapDock(
           <GamePanel
             variant="paper"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex items-center gap-2 text-[var(--sky-ink)]">
               <VolumeX className="h-4 w-4" aria-hidden="true" />
@@ -672,6 +700,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="gold"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={!targetId}
                     loading={nightPending}
                     leftIcon={<VolumeX className="h-4 w-4" />}
@@ -698,12 +727,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
             voterId !== myPlayerId && Array.isArray(targets) && targets.length > 0
         );
 
-        return (
+        return wrapDock(
           <GamePanel
             variant="vermilion"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl max-h-[44dvh] overflow-y-auto overscroll-contain custom-scrollbar space-y-2 animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} space-y-2 animate-panel-in`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
@@ -752,6 +781,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               <GameButton
                 variant="vermilion"
                 size="sm"
+                className={dockBtnClass}
                 disabled={picked.length === 0 || picked.length > maxTargets}
                 loading={nightPending}
                 leftIcon={<Skull className="h-4 w-4" />}
@@ -787,6 +817,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                       <GameButton
                         variant="gold"
                         size="sm"
+                        className={dockBtnClass}
                         disabled={!wolfSeerTargetId}
                         loading={wolfSeerPending}
                         leftIcon={<Eye className="h-3.5 w-3.5" />}
@@ -826,12 +857,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
           alphaSelectedTargetId && alphaCandidateIds.includes(alphaSelectedTargetId)
             ? alphaSelectedTargetId
             : alphaCandidateIds[0] ?? null;
-        return (
+        return wrapDock(
           <GamePanel
             variant="vermilion"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
@@ -862,6 +893,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="gold"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={!alphaTargetId || nightPending}
                     loading={nightPending}
                     leftIcon={<Flame className="h-4 w-4" />}
@@ -877,6 +909,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="lacquer"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={nightPending}
                     loading={nightPending}
                     leftIcon={<Skull className="h-4 w-4 text-[var(--vermilion-ink)]" />}
@@ -897,12 +930,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       if (room.phase === 'NIGHT_WHITE_WOLF') {
         const candidates = livingPlayers.filter((p) => p.id !== myPlayerId);
         const targetId = validSelectedTargets.find((id) => id !== myPlayerId) ?? null;
-        return (
+        return wrapDock(
           <GamePanel
             variant="paper"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex items-center gap-2 text-[var(--ink-primary)]">
               <Ghost className="h-4 w-4" aria-hidden="true" />
@@ -929,6 +962,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="vermilion"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={!targetId}
                     loading={nightPending}
                     leftIcon={<Skull className="h-4 w-4" />}
@@ -942,6 +976,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="lacquer"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={nightPending}
                     loading={nightPending}
                     onClick={() => {
@@ -972,12 +1007,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                 ? `Đầu độc ${getPlayerName(witchPoisonTargetId)}`
                 : 'Không dùng bình';
 
-        return (
+        return wrapDock(
           <GamePanel
             variant="jade"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-2xl max-h-[46dvh] overflow-y-auto overscroll-contain custom-scrollbar animate-panel-in"
+            className={`pointer-events-auto w-full max-w-2xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[var(--jade-ink)]">
@@ -1034,6 +1069,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                             <GameButton
                               key={victimId}
                               size="sm"
+                              className={dockBtnClass}
                               variant={isSaving ? 'jade' : 'lacquer'}
                               disabled={selfSaveBlocked}
                               onClick={() => handleToggleWitchHeal(victimId)}
@@ -1080,6 +1116,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant={witchPoisonTargetId && !witchSaveTargetId ? 'vermilion' : 'jade'}
                     size="sm"
+                    className={dockBtnClass}
                     loading={nightPending}
                     leftIcon={<FlaskConical className="h-4 w-4" />}
                     onClick={() => {
@@ -1103,12 +1140,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       if (room.phase === 'NIGHT_SERIAL_KILLER') {
         const candidates = livingPlayers.filter((p) => p.id !== myPlayerId);
         const targetId = validSelectedTargets.find((id) => id !== myPlayerId) ?? null;
-        return (
+        return wrapDock(
           <GamePanel
             variant="vermilion"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex items-center gap-2 text-[var(--vermilion-ink)]">
               <Skull className="h-4 w-4" aria-hidden="true" />
@@ -1133,6 +1170,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="vermilion"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={!targetId}
                     loading={nightPending}
                     leftIcon={<Skull className="h-4 w-4" />}
@@ -1160,12 +1198,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
         const targetId =
           validSelectedTargets.find((id) => id !== myPlayerId && !dousedSet.has(id)) ?? null;
 
-        return (
+        return wrapDock(
           <GamePanel
             variant="gilded"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[var(--gold-text)]">
@@ -1201,6 +1239,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="gold"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={!targetId}
                     loading={nightPending}
                     leftIcon={<Droplets className="h-4 w-4" />}
@@ -1214,6 +1253,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="vermilion"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={livingDoused.length === 0}
                     loading={nightPending}
                     leftIcon={<Flame className="h-4 w-4" />}
@@ -1243,12 +1283,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
           .filter((id) => id !== myPlayerId && !charmedSet.has(id))
           .slice(0, maxTargets);
 
-        return (
+        return wrapDock(
           <GamePanel
             variant="gilded"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[var(--gold-text)]">
@@ -1278,6 +1318,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="gold"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={picked.length < 1 || picked.length > maxTargets}
                     loading={nightPending}
                     leftIcon={<Music className="h-4 w-4" />}
@@ -1297,12 +1338,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
 
       if (room.phase === 'NIGHT_MEDIUM') {
         const targetId = validSelectedDeadTargets[0] ?? null;
-        return (
+        return wrapDock(
           <GamePanel
             variant="paper"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex items-center gap-2 text-[var(--sky-ink)]">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -1329,6 +1370,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="gold"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={!targetId}
                     loading={nightPending}
                     leftIcon={<Sparkles className="h-4 w-4" />}
@@ -1349,12 +1391,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       if (room.phase === 'NIGHT_SEER') {
         const candidates = livingPlayers.filter((p) => p.id !== myPlayerId);
         const targetId = validSelectedTargets.find((id) => id !== myPlayerId) ?? null;
-        return (
+        return wrapDock(
           <GamePanel
             variant="gilded"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex items-center gap-2 text-[var(--gold-text)]">
               <Eye className="h-4 w-4" aria-hidden="true" />
@@ -1381,6 +1423,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="gold"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={!targetId}
                     loading={nightPending}
                     leftIcon={<Eye className="h-4 w-4" />}
@@ -1401,12 +1444,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       if (room.phase === 'NIGHT_DETECTIVE') {
         const candidates = livingPlayers.filter((p) => p.id !== myPlayerId);
         const picked = validSelectedTargets.filter((id) => id !== myPlayerId).slice(0, 2);
-        return (
+        return wrapDock(
           <GamePanel
             variant="paper"
             padding="sm"
             ornate
-            className="pointer-events-auto w-full max-w-xl animate-panel-in"
+            className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[var(--sky-ink)]">
@@ -1434,6 +1477,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
                   <GameButton
                     variant="gold"
                     size="sm"
+                    className={dockBtnClass}
                     disabled={picked.length !== 2}
                     loading={nightPending}
                     leftIcon={<Search className="h-4 w-4" />}
@@ -1454,11 +1498,13 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
 
     // 4. Sleeping Night Status
     if (me?.isAlive && isNight) {
-      return (
+      return wrapDock(
         <GamePanel
           variant="paper"
           padding="sm"
-          className="pointer-events-auto flex flex-wrap items-center justify-center gap-3 px-4 py-2 animate-panel-in"
+          className={`pointer-events-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3 ${
+            isMobileLandscape ? 'px-3 py-1.5' : 'px-4 py-2'
+          } animate-panel-in`}
         >
           <div className="flex items-center gap-2">
             <Moon className="h-4 w-4 shrink-0 text-[var(--sky-ink)]" aria-hidden="true" />
@@ -1469,6 +1515,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
           <GameButton
             variant={hasActiveAura || showMusicBanner ? 'gold' : 'lacquer'}
             size="sm"
+            className={dockBtnClass}
             leftIcon={<Sparkles className="h-3.5 w-3.5" />}
             onClick={onToggleAura}
           >
@@ -1493,11 +1540,13 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
           : 0;
       const alreadySkipped = Boolean(room.skipDiscussionVotes?.includes(myPlayerId));
 
-      return (
+      return wrapDock(
         <GamePanel
           variant="gilded"
           padding="sm"
-          className="pointer-events-auto flex max-w-2xl flex-wrap items-center justify-center gap-2 px-3.5 py-2 animate-panel-in"
+          className={`pointer-events-auto flex max-w-2xl flex-wrap items-center justify-center gap-1.5 sm:gap-2 ${
+            isMobileLandscape ? 'px-2.5 py-1.5' : 'px-3 sm:px-3.5 py-2'
+          } animate-panel-in`}
         >
           <div className="flex items-center gap-1.5 text-[var(--ink-primary)]">
             <Sun className="h-4 w-4 shrink-0 text-[var(--gold-text)]" aria-hidden="true" />
@@ -1515,6 +1564,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               <GameButton
                 variant="gold"
                 size="sm"
+                className={dockBtnClass}
                 loading={mayorPending}
                 leftIcon={<Award className="h-4 w-4" />}
                 onClick={() => {
@@ -1529,6 +1579,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
             <GameButton
               variant={alreadySkipped ? 'jade' : 'lacquer'}
               size="sm"
+              className={dockBtnClass}
               disabled={isSilentDawn || skipPending || requiredSkipCount === 0}
               loading={skipPending}
               title={
@@ -1560,6 +1611,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
             <GameButton
               variant={auraPopoverOpen || hasActiveAura ? 'gold' : 'lacquer'}
               size="sm"
+              className={dockBtnClass}
               leftIcon={<Sparkles className="h-4 w-4" />}
               onClick={onToggleAura}
             >
@@ -1570,6 +1622,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               <GameButton
                 variant={currentAuraEmote === skinSignatureEmote.value ? 'gold' : 'lacquer'}
                 size="sm"
+                className={dockBtnClass}
                 leftIcon={<Zap className="h-3.5 w-3.5 text-[var(--gold-text)]" />}
                 onClick={() => onSetAuraState({ auraEmote: skinSignatureEmote.value })}
                 title={skinSignatureEmote.label}
@@ -1582,6 +1635,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               <GameButton
                 variant="vermilion"
                 size="sm"
+                className={dockBtnClass}
                 leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
                 onClick={() => onSetAuraState({ auraEmote: dualFormMeta.toggleEmote })}
                 title={`Đổi dạng: ${dualFormMeta.forms[currentFormIndex].label}`}
@@ -1600,12 +1654,12 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
       const targetId = validSelectedTargets.find((id) => id !== myPlayerId) ?? null;
       const effectiveDayVote = me?.votedForId ?? submittedDayVote;
 
-      return (
+      return wrapDock(
         <GamePanel
           variant="vermilion"
           padding="sm"
           ornate
-          className="pointer-events-auto w-full max-w-xl max-h-[44dvh] overflow-y-auto overscroll-contain custom-scrollbar animate-panel-in"
+          className={`pointer-events-auto w-full max-w-xl ${dockScrollClass} animate-panel-in`}
         >
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-[var(--vermilion-ink)]">
@@ -1650,6 +1704,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
               <GameButton
                 variant="gold"
                 size="sm"
+                className={dockBtnClass}
                 loading={mayorPending}
                 leftIcon={<Award className="h-4 w-4" />}
                 onClick={() => {
@@ -1664,6 +1719,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
             <GameButton
               variant="vermilion"
               size="sm"
+              className={dockBtnClass}
               disabled={!targetId}
               loading={votePending}
               leftIcon={<Skull className="h-4 w-4" />}
@@ -1679,6 +1735,7 @@ export const InGameActionDock: React.FC<InGameActionDockProps> = React.memo(
             <GameButton
               variant="lacquer"
               size="sm"
+              className={dockBtnClass}
               disabled={votePending}
               onClick={() => {
                 if (votePending) return;

@@ -74,7 +74,10 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
       onToggleVoiceLines,
       emoteMusicVolume,
       onChangeEmoteMusicVolume,
-    } = useGameApp();
+      isMobileLandscape = false,
+    } = useGameApp() as ReturnType<typeof useGameApp> & {
+      isMobileLandscape?: boolean;
+    };
 
     const [open, setOpen] = useState(false);
     const [mobileTop, setMobileTop] = useState<number>(84);
@@ -124,7 +127,10 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
         const next = !prev;
         if (next && triggerBarRef.current && typeof window !== 'undefined') {
           const rect = triggerBarRef.current.getBoundingClientRect();
-          const clampedTop = Math.max(58, Math.min(rect.bottom + 8, window.innerHeight - 260));
+          const clampedTop = Math.max(
+            44,
+            Math.min(rect.bottom + 6, Math.max(44, window.innerHeight - 190))
+          );
           setMobileTop(Math.round(clampedTop));
         }
         return next;
@@ -183,10 +189,15 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
           ? 'bg-[var(--gold-main)]'
           : 'bg-[var(--jade-fill)]';
 
+    const barBtnClass = isMobileLandscape ? 'min-h-[30px] px-2 py-0.5' : '';
+
     return (
       <div ref={containerRef} className="relative inline-flex items-center">
         {/* Quick Control Bar */}
-        <div ref={triggerBarRef} className="inline-flex items-center gap-1.5">
+        <div
+          ref={triggerBarRef}
+          className={`inline-flex items-center ${isMobileLandscape ? 'gap-1' : 'gap-1.5'}`}
+        >
           <GameButton
             size="sm"
             variant={isSilenced ? 'lacquer' : micActiveAndUnmuted ? 'jade' : 'lacquer'}
@@ -207,7 +218,7 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
                   ? 'Tắt micro [M]'
                   : 'Bật micro [M]'
             }
-            className={isMySpeaking ? 'ring-2 ring-[var(--jade-fill)]' : ''}
+            className={`${isMySpeaking ? 'ring-2 ring-[var(--jade-fill)]' : ''} ${barBtnClass}`}
             leftIcon={
               isSilenced ? (
                 <Lock className="h-3.5 w-3.5" />
@@ -231,6 +242,7 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
             aria-haspopup="dialog"
             aria-label="Cài đặt âm thanh và micro"
             title="Âm thanh & Micro"
+            className={barBtnClass}
             leftIcon={
               isSpeakerMuted ? (
                 <VolumeX className="h-3.5 w-3.5 text-[var(--vermilion-ink)]" />
@@ -250,7 +262,11 @@ export const VoiceAudioControls: React.FC<VoiceAudioControlsProps> = React.memo(
             aria-modal="false"
             aria-labelledby={titleId}
             style={{ '--popover-mobile-top': `${mobileTop}px` } as React.CSSProperties}
-            className="fixed left-3 right-3 top-[var(--popover-mobile-top,5.5rem)] ml-auto w-auto max-w-[356px] max-h-[calc(100dvh-var(--popover-mobile-top,5.5rem)-0.75rem)] z-40 sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[348px] sm:max-h-[76vh] flex flex-col animate-modal-panel-in"
+            className={`fixed left-3 right-3 top-[var(--popover-mobile-top,4rem)] ml-auto w-auto max-w-[356px] max-h-[calc(var(--app-height,100dvh)-var(--popover-mobile-top,4rem)-var(--safe-bottom,0px)-0.75rem)] z-40 px-safe flex flex-col animate-modal-panel-in ${
+              isMobileLandscape
+                ? ''
+                : 'sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-2 sm:px-0 sm:w-[348px] sm:max-h-[min(76vh,calc(var(--app-height,100dvh)-4.5rem))]'
+            }`}
           >
             <GamePanel
               variant="paper"

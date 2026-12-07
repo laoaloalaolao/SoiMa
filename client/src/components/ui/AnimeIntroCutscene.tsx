@@ -101,7 +101,7 @@ export const AnimeIntroCutscene: React.FC<AnimeIntroCutsceneProps> = React.memo(
         />
 
         {/* Top-Right Skip Button */}
-        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20 pt-safe pr-safe">
           <GameButton
             variant="gold"
             size="md"

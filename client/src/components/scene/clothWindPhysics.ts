@@ -43,6 +43,8 @@ interface TrackedClothBone {
   /** Legacy outward flare axis for procedural Blender skirts. */
   outX: number;
   outZ: number;
+  /** Clean rest-pose quaternion captured before any AnimationMixer keyframes run. */
+  restQuat: THREE.Quaternion;
   /** Base quaternion written by AnimationMixer (or rest pose if unkeyed). */
   lastBaseQuat: THREE.Quaternion;
   /** Final quaternion written by applyRealtimeClothWind on the previous frame. */
@@ -95,7 +97,7 @@ const BOWTAIL_RE = /^BowTail_([LR])_(\d+)$/;
 
 // Strict exclusion list for external-model auto-detection (never touch core, limbs, face, front bangs, armor)
 const EXTERNAL_EXCL_RE =
-  /^(Root|J_Bip_)|finger|thumb|index|(?:hand|finger|f_)[^\s]*middle|middle(?:finger|_?\d)|ring|pinky|little|palm|親指|人指|中指|薬指|小指|eye|brow|jaw|mouth|lip|tongue|tooth|ear|toe|twist|helper|repair|adj|roll|collar|paulder|spaulder|guard|sleeve|袖|肩|腕|ひじ|肘|手|足|膝|ひざ|腰|尻|胸|乳|breast|bust|butt|crotch|groin|front|bang|fhair|hair_f|f_hair|前髪|weapon|sword|pole|staff|unused|knuckle|flappy|hat/i;
+  /^(Root|J_Bip_)|finger|thumb|index|(?:hand|finger|f_)[_\s-]*middle|middle[_\s-]*finger|^[lr]_?middle_?\d|ring|pinky|little|palm|親指|人指|中指|薬指|小指|eye|brow|jaw|mouth|lip|tongue|tooth|ear|toe|twist|helper|repair|adj|roll|collar|paulder|spaulder|guard|sleeve|袖|肩|腕|ひじ|肘|手|足|膝|ひざ|腰|尻|胸|乳|breast|bust|butt|crotch|groin|front|bang|fhair|hair_f|f_hair|前髪|weapon|sword|pole|staff|unused|knuckle|flappy|hat/i;
 
 const EXTERNAL_CAPE_RE =
   /cape|cloak|coat|mant|マント|コート|topshem|cloth_f|cloth_b|robe/i;
@@ -151,6 +153,7 @@ function classifyLegacyBone(obj: THREE.Object3D): TrackedClothBone | null {
     useLocalAxes: false,
     outX,
     outZ,
+    restQuat: obj.quaternion.clone(),
     lastBaseQuat: obj.quaternion.clone(),
     lastFinalQuat: obj.quaternion.clone(),
     hasApplied: false,
@@ -392,6 +395,7 @@ function getOrBuildClothRig(root: THREE.Object3D): ClothWindRig {
         useLocalAxes: true,
         outX,
         outZ,
+        restQuat: bone.quaternion.clone(),
         lastBaseQuat: bone.quaternion.clone(),
         lastFinalQuat: bone.quaternion.clone(),
         hasApplied: false,
@@ -408,6 +412,15 @@ function getOrBuildClothRig(root: THREE.Object3D): ClothWindRig {
   };
   clothRigCache.set(root, rig);
   return rig;
+}
+
+/**
+ * Eagerly captures rest-pose quaternions and character-space cloth axes BEFORE
+ * AnimationMixer applies any emote/pose keyframes. Prevents twisted initial axes
+ * and lets external capes override baked inward-folding animation keyframes.
+ */
+export function initClothWindRig(root: THREE.Object3D): void {
+  getOrBuildClothRig(root);
 }
 
 /**
@@ -471,8 +484,13 @@ export function applyRealtimeClothWind(
     const entry = bones[i];
     const bone = entry.bone;
 
-    // Preserve clean base quaternion whether the clip keyframed this bone or left it static
-    if (entry.hasApplied && quatAlmostEqual(bone.quaternion, entry.lastFinalQuat)) {
+    // Preserve clean base quaternion whether the clip keyframed this bone or left it static.
+    // For external capes, always start from clean restQuat so baked Blender clip keyframes
+    // (e.g. Piccolo MonarchDomain / PiccoloFlex) never fold or pin cape columns into the legs.
+    if (entry.useLocalAxes && entry.kind === 'cape') {
+      bone.quaternion.copy(entry.restQuat);
+      entry.lastBaseQuat.copy(entry.restQuat);
+    } else if (entry.hasApplied && quatAlmostEqual(bone.quaternion, entry.lastFinalQuat)) {
       bone.quaternion.copy(entry.lastBaseQuat);
     } else {
       entry.lastBaseQuat.copy(bone.quaternion);
@@ -517,7 +535,7 @@ export function applyRealtimeClothWind(
             innerClearance +
             absLag * 0.12 +
             (0.5 + 0.5 * w) * 0.075 * ampScale * drama;
-          liftRad = clamp(baseLift, isAuraWind ? 0.30 : 0.02, 0.62);
+          liftRad = clamp(baseLift, isAuraWind ? 0.34 : 0.06, 0.56);
           cumLift = liftRad;
         } else {
           const segRipple = (0.064 + 0.025 * Math.min(k - 1, 4)) * chainAtten;
@@ -526,11 +544,17 @@ export function applyRealtimeClothWind(
             meanCarry +
             absLag * 0.03 * u +
             w * segRipple * ampScale * rippleDrama;
-          liftRad = clamp(raw, -0.10, 0.46);
-          // Enforce cumulative backward-lift floor so center/inner columns NEVER fold forward into legs/calves
-          const minCumLift = isAuraWind ? 0.32 + innerFactor * 0.16 : 0.04;
+          liftRad = clamp(raw, -0.10, 0.42);
+          // Enforce cumulative backward-lift floor & ceiling so capes NEVER fold forward
+          // into legs/calves AND NEVER flip over the character's head during high-drama Aura wind.
+          const minCumLift = isAuraWind
+            ? 0.36 + innerFactor * 0.14
+            : 0.08 + innerFactor * 0.06;
+          const maxCumLift = isAuraWind ? 1.18 : 0.55;
           if (cumLift + liftRad < minCumLift) {
             liftRad = minCumLift - cumLift;
+          } else if (cumLift + liftRad > maxCumLift) {
+            liftRad = maxCumLift - cumLift;
           }
           cumLift += liftRad;
         }

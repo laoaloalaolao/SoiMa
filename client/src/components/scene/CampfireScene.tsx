@@ -6,7 +6,7 @@ import { Eye, RotateCcw } from 'lucide-react';
 import { VillageEnvironment } from './VillageEnvironment';
 import { PlayerAvatar3D } from './PlayerAvatar3D';
 import { SceneEffects3D } from './SceneEffects3D';
-import { useDocumentHidden, useReducedMotion } from './sceneAssets';
+import { useCoarseTouch, useDocumentHidden, useReducedMotion } from './sceneAssets';
 import { ESC_PRIORITY, useEscapeHandler } from '../../hooks/useEscapeManager';
 import { ROLE_INFO } from '../../config/constants';
 import type { CampfireSceneProps, Role } from '../../types/game';
@@ -227,6 +227,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
 }) => {
   const reducedMotion = useReducedMotion();
   const isPageHidden = useDocumentHidden();
+  const isMobileTouch = useCoarseTouch();
 
   const isNight = room.phase.startsWith('NIGHT_');
 
@@ -423,11 +424,11 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
   const isBloodMoon = activeEventTheme === 'BLOOD_MOON';
 
   return (
-    <div className="relative h-full w-full overflow-hidden select-none">
+    <div className="relative h-full w-full overflow-hidden touch-none select-none">
       <Canvas
         frameloop={isPageHidden ? 'never' : 'always'}
         shadows={reducedMotion ? false : { type: THREE.PCFShadowMap }}
-        dpr={reducedMotion ? 1 : [1, 1.5]}
+        dpr={reducedMotion || isMobileTouch ? 1 : [1, 1.5]}
         gl={{ antialias: !reducedMotion, powerPreference: 'high-performance' }}
         camera={{ fov: 50, near: 0.1, far: 120, position: [0, 7.2, 13.0] }}
       >
@@ -436,6 +437,7 @@ export const CampfireScene: React.FC<CampfireSceneProps> = ({
           playerCount={room.players.length}
           activeEventTheme={activeEventTheme}
           reducedMotion={reducedMotion}
+          isMobile={isMobileTouch}
         />
 
         {seatedPlayers.map(({ player, position, rotationY }) => {

@@ -43,6 +43,7 @@ import {
   isDualFormSkin,
 } from '../../config/constants';
 import type { EmoteMusicSnapshot } from '../../services/emoteMusicService';
+import { useGameApp } from '../../stores/gameAppContext';
 import {
   GameBadge,
   GameButton,
@@ -108,6 +109,11 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
     focusedPlayerId = null,
     onFocusPlayer,
   }) {
+    const { isMobileLandscape = false } = useGameApp() as ReturnType<typeof useGameApp> & {
+      isMobileLandscape?: boolean;
+    };
+    const effectiveIsDesktop = isDesktop && !isMobileLandscape;
+
     const [activeChannel, setActiveChannel] = useState<ChannelType>('PUBLIC');
     const [inputText, setInputText] = useState('');
     const [unreadByChannel, setUnreadByChannel] = useState<Record<ChannelType, number>>({
@@ -122,7 +128,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
     const prevPhaseRef = useRef<string>(room.phase);
 
     const isChatVisible =
-      activeTab === 'chat' && (isDesktop ? !desktopCollapsed : mobileOpen);
+      activeTab === 'chat' && (effectiveIsDesktop ? !desktopCollapsed : mobileOpen);
 
     const me = useMemo(
       () => room.players.find((p) => p.id === myPlayerId) ?? null,
@@ -379,7 +385,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
             type="button"
             onClick={() => setActiveChannel('PUBLIC')}
             data-keep-ink={activeChannel === 'PUBLIC' ? 'true' : undefined}
-            className={`flex flex-1 items-center justify-center gap-1 rounded-lg border-2 px-2 py-1 text-[11px] font-extrabold transition-colors ${
+            className={`flex flex-1 min-h-[34px] sm:min-h-[28px] items-center justify-center gap-1 rounded-lg border-2 px-2 py-1 text-[11px] font-extrabold transition-colors ${
               activeChannel === 'PUBLIC'
                 ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
                 : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:bg-[var(--paper-cream)]'
@@ -398,7 +404,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
             <button
               type="button"
               onClick={() => setActiveChannel('WEREWOLF')}
-              className={`flex flex-1 items-center justify-center gap-1 rounded-lg border-2 px-2 py-1 text-[11px] font-extrabold transition-colors ${
+              className={`flex flex-1 min-h-[34px] sm:min-h-[28px] items-center justify-center gap-1 rounded-lg border-2 px-2 py-1 text-[11px] font-extrabold transition-colors ${
                 activeChannel === 'WEREWOLF'
                   ? 'border-[var(--border-solid-btn)] bg-[var(--vermilion-fill)] text-white shadow-paper-xs'
                   : 'border-transparent text-[var(--vermilion-ink)] hover:border-[var(--vermilion-fill)] hover:bg-[var(--vermilion-paper)]'
@@ -422,7 +428,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
             <button
               type="button"
               onClick={() => setActiveChannel('GHOST')}
-              className={`flex flex-1 items-center justify-center gap-1 rounded-lg border-2 px-2 py-1 text-[11px] font-extrabold transition-colors ${
+              className={`flex flex-1 min-h-[34px] sm:min-h-[28px] items-center justify-center gap-1 rounded-lg border-2 px-2 py-1 text-[11px] font-extrabold transition-colors ${
                 activeChannel === 'GHOST'
                   ? 'border-[var(--border-solid-btn)] bg-[var(--sky-fill)] text-white shadow-paper-xs'
                   : 'border-transparent text-[var(--sky-ink)] hover:border-[var(--sky-fill)] hover:bg-[var(--sky-paper)]'
@@ -500,9 +506,14 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
         </div>
 
         {/* Input Footer */}
-        <div className="border-t-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] p-2 shrink-0">
+        <div
+          className="border-t-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] px-2 pt-2 shrink-0"
+          style={{
+            paddingBottom: 'calc(var(--keyboard-inset, 0px) + var(--safe-bottom, 0px) + 0.5rem)',
+          }}
+        >
           {canSend ? (
-            <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
+            <form onSubmit={handleSubmit} className="flex items-center gap-1.5 min-w-0">
               <GameInput
                 aria-label="Nhập tin nhắn"
                 value={inputText}
@@ -515,7 +526,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                       ? 'Thì thầm cùng Hồn Ma...'
                       : 'Nhắn tin cho Làng...'
                 }
-                className="flex-1"
+                containerClassName="min-w-0 flex-1"
               />
               <GameButton
                 type="submit"
@@ -538,7 +549,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
     );
 
     const intelBody = (
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 space-y-3 text-xs">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 pb-[calc(var(--safe-bottom,0px)+0.75rem)] space-y-3 text-xs">
         {privateState && myRoleInfo ? (
           <>
             <div className="rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-gold-tint)] p-3 shadow-paper-xs space-y-2">
@@ -741,7 +752,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
     );
 
     const auraBody = (
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 space-y-3.5">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-3 pb-[calc(var(--safe-bottom,0px)+0.75rem)] space-y-3.5">
         {onFocusPlayer && me && (
           <GameButton
             variant={isFocusedOnMe ? 'gold' : 'lacquer'}
@@ -755,7 +766,7 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
                 onFocusPlayer(null);
               } else {
                 onFocusPlayer(myPlayerId);
-                if (!isDesktop) onCloseMobile();
+                if (!effectiveIsDesktop) onCloseMobile();
               }
             }}
           >
@@ -1004,8 +1015,8 @@ export const InGameRightPanel: React.FC<InGameRightPanelProps> = React.memo(
       </div>
     );
 
-    // Mobile/Tablet Overlay Drawer (< 1120px)
-    if (!isDesktop) {
+    // Mobile/Tablet & Mobile Landscape Overlay Drawer (< 1120px or isMobileLandscape)
+    if (!effectiveIsDesktop) {
       return (
         <GameDrawer
           open={mobileOpen}

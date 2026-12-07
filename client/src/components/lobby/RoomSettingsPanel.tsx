@@ -84,18 +84,18 @@ const TimerSliderControl: React.FC<TimerSliderControlProps> = React.memo(
     return (
       <div
         title={tooltip}
-        className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 space-y-2"
+        className="min-w-0 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 space-y-2.5"
       >
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <GameButton
             variant="lacquer"
             size="xs"
             disabled={!isHost || draftValue <= min}
             onClick={() => handleStep(-step)}
             aria-label={`Giảm ${label}`}
-            className="h-8 w-8 px-0 shrink-0"
+            className="h-10 w-10 px-0 shrink-0"
           >
-            <Minus className="h-3.5 w-3.5" />
+            <Minus className="h-4 w-4" />
           </GameButton>
 
           <div className="flex-1 min-w-0">
@@ -122,13 +122,13 @@ const TimerSliderControl: React.FC<TimerSliderControlProps> = React.memo(
             disabled={!isHost || draftValue >= max}
             onClick={() => handleStep(step)}
             aria-label={`Tăng ${label}`}
-            className="h-8 w-8 px-0 shrink-0"
+            className="h-10 w-10 px-0 shrink-0"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-4 w-4" />
           </GameButton>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5 min-w-0">
           {presets.map((sec) => (
             <GameButton
               key={sec}
@@ -136,7 +136,7 @@ const TimerSliderControl: React.FC<TimerSliderControlProps> = React.memo(
               size="xs"
               disabled={!isHost}
               onClick={() => handlePreset(sec)}
-              className="flex-1 min-w-[48px] font-mono-code tabular-nums"
+              className="flex-1 min-w-[48px] min-h-[38px] sm:min-h-[32px] px-1.5 font-mono-code tabular-nums"
             >
               {sec}s
             </GameButton>
@@ -196,15 +196,15 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
     const ruleToggles = RULE_OPTIONS.filter((rule) => rule.key !== 'eventsEnabled');
 
     return (
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-12 min-w-0 overflow-x-hidden">
         {/* Left: Room Info & Phase Timers */}
-        <div className="space-y-3.5 lg:col-span-6">
+        <div className="space-y-3.5 lg:col-span-6 min-w-0">
           <GamePanel
             variant="elevated"
             header={
-              <div className="flex items-center gap-2">
-                {room.isPublic ? <Globe className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
-                <span>Hiển thị phòng</span>
+              <div className="flex items-center gap-2 min-w-0">
+                {room.isPublic ? <Globe className="h-4 w-4 shrink-0" /> : <Lock className="h-4 w-4 shrink-0" />}
+                <span className="truncate">Hiển thị phòng</span>
               </div>
             }
             headerRight={
@@ -215,7 +215,7 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
               )
             }
           >
-            <form onSubmit={handleSaveRoomMeta} className="space-y-3">
+            <form onSubmit={handleSaveRoomMeta} className="space-y-3 min-w-0">
               <GameInput
                 label="Tên phòng"
                 maxLength={40}
@@ -237,6 +237,7 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
                   disabled={!isHost}
                   onClick={() => setDraftPublic(true)}
                   icon={<Globe className="h-3.5 w-3.5" />}
+                  className="min-h-[42px] min-w-0 px-2"
                 >
                   Công khai
                 </GameButton>
@@ -246,6 +247,7 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
                   disabled={!isHost}
                   onClick={() => setDraftPublic(false)}
                   icon={<Lock className="h-3.5 w-3.5" />}
+                  className="min-h-[42px] min-w-0 px-2"
                 >
                   Riêng tư
                 </GameButton>
@@ -260,6 +262,7 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
                   loading={isUpdatingVisibility}
                   disabled={isUpdatingVisibility || !visibilityDirty}
                   icon={<Save className="h-3.5 w-3.5" />}
+                  className="min-h-[42px]"
                 >
                   Lưu thay đổi
                 </GameButton>
@@ -315,13 +318,13 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
         </div>
 
         {/* Right: Rules, Tie Vote & Events */}
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-6 min-w-0">
           <GamePanel
             variant="elevated"
             header={
-              <div className="flex items-center gap-2">
-                <Shield className="h-4 w-4 text-[#1F8260] dark:text-[#4ED1A0]" />
-                <span>Luật chơi</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <Shield className="h-4 w-4 shrink-0 text-[#1F8260] dark:text-[#4ED1A0]" />
+                <span className="truncate">Luật chơi</span>
               </div>
             }
             headerRight={
@@ -332,14 +335,19 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
               )
             }
           >
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 min-w-0">
               <div
                 title="Hiển thị vai trò thật của người chết vào sáng hôm sau"
-                className="flex items-center justify-between gap-3 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-3 py-2"
+                className="flex min-h-[44px] items-center justify-between gap-3 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-3 py-2.5 min-w-0"
               >
-                <span className="text-xs font-extrabold sm:text-sm">
-                  Lộ vai khi chết
-                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold sm:text-sm">
+                    Lộ vai khi chết
+                  </div>
+                  <div className="text-[11px] font-medium text-[#584836] dark:text-[#C6B9A4] leading-snug">
+                    Hiển thị vai trò thật của người chết vào sáng hôm sau
+                  </div>
+                </div>
                 <ToggleSwitch
                   checked={settings.revealRoleOnDeath}
                   disabled={!isHost}
@@ -348,19 +356,21 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
                 />
               </div>
 
-              <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 space-y-2">
+              <div className="min-w-0 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 space-y-2">
                 <span className="block font-display text-xs font-extrabold uppercase tracking-wider text-[#584836] dark:text-[#C6B9A4]">
                   Hòa phiếu
                 </span>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 min-w-0">
                   {TIE_VOTE_BEHAVIOR_OPTIONS.map((opt) => (
                     <GameButton
                       key={opt.value}
                       variant={currentTieBehavior === opt.value ? 'gold' : 'lacquer'}
                       size="xs"
+                      fullWidth
                       disabled={!isHost}
                       title={opt.description}
                       onClick={() => handleTieVoteChange(opt.value)}
+                      className="min-h-[42px] min-w-0 px-2.5"
                     >
                       {opt.label}
                     </GameButton>
@@ -368,11 +378,11 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
                 </div>
               </div>
 
-              <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold sm:text-sm">
-                    <Sparkles className="h-3.5 w-3.5 text-[#8F5E08] dark:text-[#F3CA68]" />
-                    <span>Sự kiện ngẫu nhiên</span>
+              <div className="min-w-0 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold sm:text-sm min-w-0">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#8F5E08] dark:text-[#F3CA68]" />
+                    <span className="truncate">Sự kiện ngẫu nhiên</span>
                   </span>
                   <ToggleSwitch
                     checked={eventsEnabled}
@@ -381,15 +391,17 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
                     onChange={() => handleToggleRule('eventsEnabled')}
                   />
                 </div>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-1.5 min-w-0">
                   {EVENT_FREQUENCY_OPTIONS.map((opt) => (
                     <GameButton
                       key={opt.value}
                       variant={currentEventFreq === opt.value ? 'gold' : 'lacquer'}
                       size="xs"
+                      fullWidth
                       disabled={!isHost || !eventsEnabled}
                       title={opt.description}
                       onClick={() => handleEventFrequencyChange(opt.value)}
+                      className="min-h-[40px] sm:min-h-[34px] min-w-0 px-2"
                     >
                       {opt.label}
                     </GameButton>
@@ -397,24 +409,33 @@ export const RoomSettingsPanel: React.FC<RoomSettingsPanelProps> = React.memo(
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 min-w-0">
                 <span className="block font-display text-xs font-extrabold uppercase tracking-wider text-[#584836] dark:text-[#C6B9A4]">
                   Quy tắc ({ruleToggles.length})
                 </span>
-                <div className="max-h-[290px] space-y-1.5 overflow-y-auto overscroll-contain custom-scrollbar pr-1">
+                <div className="space-y-2 lg:max-h-[320px] lg:overflow-y-auto overscroll-contain custom-scrollbar pr-0.5">
                   {ruleToggles.map((rule) => {
                     const enabled = Boolean(settings.rules?.[rule.key]);
                     return (
                       <div
                         key={rule.key}
                         title={rule.description}
-                        className={`flex items-center justify-between gap-2 rounded-[8px] border-2 px-3 py-2 ${
+                        className={`flex min-h-[44px] min-w-0 items-center justify-between gap-3 rounded-[8px] border-2 px-3 py-2.5 ${
                           enabled
                             ? 'border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114]'
                             : 'border-[#CFC0A6] dark:border-[#3F3528] bg-[#FFFCF5] dark:bg-[#1A1612]'
                         }`}
                       >
-                        <span className="truncate text-xs font-bold">{rule.title}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-extrabold leading-snug break-words">
+                            {rule.title}
+                          </div>
+                          {rule.description && (
+                            <div className="mt-0.5 text-[11px] font-medium text-[#584836] dark:text-[#C6B9A4] leading-snug">
+                              {rule.description}
+                            </div>
+                          )}
+                        </div>
                         <ToggleSwitch
                           checked={enabled}
                           disabled={!isHost}

@@ -5,6 +5,7 @@ import { OrnateCornerFiligree } from './OrnateCornerFiligree';
 import { IconMedallion } from './IconMedallion';
 import { GameButton } from './GameButton';
 import { ESC_PRIORITY, useEscapeHandler } from '../../hooks/useEscapeManager';
+import { useGameApp } from '../../stores/gameAppContext';
 
 export interface GameDrawerProps {
   open: boolean;
@@ -33,6 +34,9 @@ export const GameDrawer = React.memo<GameDrawerProps>(function GameDrawer({
   className = '',
   children,
 }) {
+  const { isMobileLandscape = false } = useGameApp() as ReturnType<typeof useGameApp> & {
+    isMobileLandscape?: boolean;
+  };
   const titleId = useId();
 
   useEscapeHandler(open && closeOnEscape, ESC_PRIORITY.DRAWER, onClose);
@@ -62,11 +66,19 @@ export const GameDrawer = React.memo<GameDrawerProps>(function GameDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
-        className={`relative z-10 h-dvh w-full max-w-[92vw] sm:max-w-[420px] flex flex-col border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1A1612] text-[#241C14] dark:text-[#F4EDE0] shadow-paper-modal anime-paper-surface overflow-hidden animate-ui-pop-in ${sideBorder} ${className}`}
+        className={`relative z-10 h-[var(--app-height,100dvh)] w-full ${
+          isMobileLandscape ? 'max-w-[min(84vw,380px)]' : 'max-w-[min(92vw,420px)]'
+        } ${
+          side === 'left' ? 'pl-safe' : 'pr-safe'
+        } flex flex-col border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1A1612] text-[#241C14] dark:text-[#F4EDE0] shadow-paper-modal anime-paper-surface overflow-hidden animate-ui-pop-in ${sideBorder} ${className}`}
       >
         <OrnateCornerFiligree tone="gold" />
 
-        <div className="relative z-20 flex items-center justify-between gap-2.5 border-b-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFF5D6] dark:bg-[#282114] px-3.5 py-2.5 pt-safe shrink-0">
+        <div
+          className={`relative z-20 flex items-center justify-between gap-2.5 border-b-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFF5D6] dark:bg-[#282114] px-3.5 ${
+            isMobileLandscape ? 'pb-1.5' : 'pb-2.5'
+          } pt-safe shrink-0`}
+        >
           <div className="flex items-center gap-2 min-w-0">
             {icon && <IconMedallion size="sm">{icon}</IconMedallion>}
             <div className="min-w-0">
@@ -90,7 +102,7 @@ export const GameDrawer = React.memo<GameDrawerProps>(function GameDrawer({
             size="xs"
             onClick={onClose}
             aria-label="Đóng"
-            className="h-8 w-8 px-0"
+            className="h-8 w-8 px-0 shrink-0"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </GameButton>
@@ -101,7 +113,11 @@ export const GameDrawer = React.memo<GameDrawerProps>(function GameDrawer({
         </div>
 
         {footer && (
-          <div className="relative z-20 border-t-2 border-[#241C14] dark:border-[#5A4A35] bg-[#F7F0E0] dark:bg-[#16120F] px-3.5 py-2.5 pb-safe shrink-0">
+          <div
+            className={`relative z-20 border-t-2 border-[#241C14] dark:border-[#5A4A35] bg-[#F7F0E0] dark:bg-[#16120F] px-3.5 ${
+              isMobileLandscape ? 'pt-1.5' : 'pt-2.5'
+            } pb-safe shrink-0`}
+          >
             {footer}
           </div>
         )}

@@ -37,7 +37,10 @@ export const AnimeCutInOverlay = React.memo<AnimeCutInOverlayProps>(
     durationMs = DEFAULT_CUT_IN_DURATION_MS,
     className,
   }) {
-    const { activeCutIn: contextCutIn } = useGameApp();
+    const { activeCutIn: contextCutIn, isMobileLandscape = false } =
+      useGameApp() as ReturnType<typeof useGameApp> & {
+        isMobileLandscape?: boolean;
+      };
     const sourceCutIn = activeCutInProp !== undefined ? activeCutInProp : contextCutIn;
     const [dismissedTriggerId, setDismissedTriggerId] = useState<number | null>(null);
 
@@ -94,7 +97,16 @@ export const AnimeCutInOverlay = React.memo<AnimeCutInOverlayProps>(
           {/* Top-Right Skill Crest Tag */}
           <div
             data-keep-ink="true"
-            className="pointer-events-none absolute top-14 sm:top-16 right-3 sm:right-8 max-w-[88vw] -skew-x-12 rounded-lg border-2 border-[#241C14] bg-[#FCE8A6] px-3.5 py-1.5 shadow-paper-md animate-panel-in"
+            style={
+              isMobileLandscape
+                ? { right: 'calc(0.75rem + var(--safe-right, 0px))' }
+                : undefined
+            }
+            className={`pointer-events-none absolute max-w-[88vw] -skew-x-12 rounded-lg border-2 border-[#241C14] bg-[#FCE8A6] shadow-paper-md animate-panel-in ${
+              isMobileLandscape
+                ? 'top-11 px-2.5 py-1'
+                : 'top-14 sm:top-16 right-3 sm:right-8 px-3.5 py-1.5'
+            }`}
           >
             <div className="flex items-center gap-2 skew-x-12 text-[#241C14]">
               {renderEffectIcon(spec)}
@@ -113,11 +125,25 @@ export const AnimeCutInOverlay = React.memo<AnimeCutInOverlayProps>(
               borderTopColor: '#E5B33A',
               borderBottomColor: '#241C14',
             }}
-            className="pointer-events-none absolute inset-x-[-4%] bottom-[11%] sm:bottom-[12%] -rotate-2 border-y-[3px] bg-[#1C1712]/95 py-2.5 sm:py-3.5 px-7 sm:px-12 shadow-paper-lg animate-panel-in"
+            className={`pointer-events-none absolute inset-x-[-4%] -rotate-2 border-y-[3px] bg-[#1C1712]/95 shadow-paper-lg animate-panel-in ${
+              isMobileLandscape
+                ? 'bottom-[7%] py-1.5 px-8'
+                : 'bottom-[11%] sm:bottom-[12%] py-2.5 sm:py-3.5 px-7 sm:px-12'
+            }`}
           >
-            <div className="relative mx-auto flex max-w-5xl items-center gap-3.5 sm:gap-6">
+            <div
+              className={`relative mx-auto flex max-w-5xl items-center ${
+                isMobileLandscape ? 'gap-3 px-safe' : 'gap-3.5 sm:gap-6'
+              }`}
+            >
               {portraitUrl && (
-                <div className="relative h-20 w-24 sm:h-28 sm:w-36 md:h-32 md:w-40 shrink-0 -skew-x-12 overflow-hidden rounded-lg border-[2.5px] border-[#E5B33A] bg-[#251F18] shadow-paper-md">
+                <div
+                  className={`relative shrink-0 -skew-x-12 overflow-hidden rounded-lg border-[2.5px] border-[#E5B33A] bg-[#251F18] shadow-paper-md ${
+                    isMobileLandscape
+                      ? 'h-14 w-20'
+                      : 'h-20 w-24 sm:h-28 sm:w-36 md:h-32 md:w-40'
+                  }`}
+                >
                   <img
                     src={portraitUrl}
                     alt={characterLabel}
@@ -127,28 +153,46 @@ export const AnimeCutInOverlay = React.memo<AnimeCutInOverlayProps>(
                 </div>
               )}
 
-              <div className="min-w-0 flex-1 flex flex-col gap-1">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1 flex flex-col gap-0.5 sm:gap-1">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <span
                     data-keep-ink="true"
-                    className="inline-flex items-center gap-1.5 rounded-md border-[1.5px] border-[#241C14] bg-[#E5B33A] px-2.5 py-0.5 text-[11px] font-extrabold text-[#241C14]"
+                    className="inline-flex items-center gap-1.5 rounded-md border-[1.5px] border-[#241C14] bg-[#E5B33A] px-2 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-[#241C14]"
                   >
-                    <span className="max-w-[180px] truncate">{visibleCutIn.playerName}</span>
+                    <span className="max-w-[160px] sm:max-w-[180px] truncate">
+                      {visibleCutIn.playerName}
+                    </span>
                   </span>
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#F7DA7E] truncate">
+                  <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-[#F7DA7E] truncate">
                     {characterLabel}
                   </span>
                 </div>
 
-                <p className="font-display text-base sm:text-2xl md:text-[26px] font-extrabold tracking-wide text-[#FFF9EB] leading-snug">
+                <p
+                  className={`font-display font-extrabold tracking-wide text-[#FFF9EB] ${
+                    isMobileLandscape
+                      ? 'text-sm leading-tight truncate'
+                      : 'text-base sm:text-2xl md:text-[26px] leading-snug'
+                  }`}
+                >
                   「{spec.japaneseLine}」
                 </p>
 
-                <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-4">
-                  <p className="text-[11px] sm:text-xs italic font-semibold text-[#C6B9A4] truncate">
+                <div
+                  className={`flex ${
+                    isMobileLandscape
+                      ? 'flex-row items-baseline justify-between gap-2'
+                      : 'flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-4'
+                  }`}
+                >
+                  <p className="text-[10px] sm:text-xs italic font-semibold text-[#C6B9A4] truncate">
                     {spec.romaji}
                   </p>
-                  <p className="text-xs sm:text-sm font-extrabold text-[#F7DA7E]">
+                  <p
+                    className={`font-extrabold text-[#F7DA7E] truncate ${
+                      isMobileLandscape ? 'text-[11px]' : 'text-xs sm:text-sm'
+                    }`}
+                  >
                     {spec.vietnameseLine}
                   </p>
                 </div>

@@ -148,7 +148,11 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(
     onPlayAgain,
     onLeaveRoom,
   }) {
-    const { isActionPending } = useGameApp();
+    const { isActionPending, isMobileLandscape = false } = useGameApp() as ReturnType<
+      typeof useGameApp
+    > & {
+      isMobileLandscape?: boolean;
+    };
     const isPlayAgainPending = isActionPending('playAgain');
     const isLeavePending = isActionPending('leaveRoom');
     const [minimized, setMinimized] = useState(false);
@@ -178,7 +182,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(
 
     if (minimized) {
       return (
-        <div className="fixed inset-x-3 bottom-4 z-40 flex justify-center pointer-events-none">
+        <div className="fixed inset-x-3 bottom-2 z-40 flex justify-center pointer-events-none pb-safe px-safe">
           <GamePanel
             variant={winnerMeta.panelVariant}
             padding="sm"
@@ -274,8 +278,13 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(
       >
         <div className="space-y-4">
           {/* Winner Summary Banner */}
-          <GamePanel variant={winnerMeta.panelVariant} padding="md" ornate className="text-center">
-            <div className="flex flex-col items-center gap-2">
+          <GamePanel
+            variant={winnerMeta.panelVariant}
+            padding={isMobileLandscape ? 'sm' : 'md'}
+            ornate
+            className="text-center"
+          >
+            <div className="flex flex-col items-center gap-1.5 sm:gap-2">
               <IconMedallion
                 variant={
                   winnerMeta.badgeVariant === 'vermilion'
@@ -284,7 +293,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = React.memo(
                       ? 'jade'
                       : 'gold'
                 }
-                size="lg"
+                size={isMobileLandscape ? 'md' : 'lg'}
               >
                 {headerIcon}
               </IconMedallion>

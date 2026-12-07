@@ -5,6 +5,7 @@ import { OrnateCornerFiligree, type CornerFiligreeTone } from './OrnateCornerFil
 import { IconMedallion, type IconMedallionTone } from './IconMedallion';
 import { GameButton } from './GameButton';
 import { ESC_PRIORITY, useEscapeHandler } from '../../hooks/useEscapeManager';
+import { useGameApp } from '../../stores/gameAppContext';
 
 export type GameModalTone = 'gold' | 'jade' | 'vermilion';
 export type GameModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
@@ -30,7 +31,7 @@ const SIZE_CLASSES: Record<GameModalSize, string> = {
   md: 'max-w-md',
   lg: 'max-w-2xl',
   xl: 'max-w-4xl',
-  full: 'max-w-[96vw] h-[92dvh]',
+  full: 'max-w-[96vw] h-[calc(var(--app-height,100dvh)-1.25rem)]',
 };
 
 const HEADER_TONE_CLASSES: Record<GameModalTone, string> = {
@@ -57,6 +58,9 @@ export const GameModal = React.memo<GameModalProps>(function GameModal({
   bodyClassName = '',
   children,
 }) {
+  const { isMobileLandscape = false } = useGameApp() as ReturnType<typeof useGameApp> & {
+    isMobileLandscape?: boolean;
+  };
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -131,7 +135,9 @@ export const GameModal = React.memo<GameModalProps>(function GameModal({
 
   const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#140F0B]/82 dark:bg-[#050403]/88 animate-modal-backdrop-in"
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-[#140F0B]/82 dark:bg-[#050403]/88 animate-modal-backdrop-in px-safe pt-safe pb-safe ${
+        isMobileLandscape ? '' : 'md:p-4'
+      }`}
       onMouseDown={(e) => {
         pointerDownOnBackdropRef.current = e.target === e.currentTarget;
       }}
@@ -152,7 +158,8 @@ export const GameModal = React.memo<GameModalProps>(function GameModal({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
-        className={`relative w-full max-h-[90dvh] flex flex-col rounded-[13px] border-[2.5px] border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1A1612] text-[#241C14] dark:text-[#F4EDE0] shadow-paper-modal anime-paper-surface overflow-hidden animate-modal-panel-in outline-none ${SIZE_CLASSES[size]} ${className}`}
+        style={{ maxHeight: 'min(calc(var(--app-height, 100dvh) - 1.25rem), 100%)' }}
+        className={`relative w-full max-h-[calc(var(--app-height,100dvh)-1.25rem)] flex flex-col rounded-[13px] border-[2.5px] border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1A1612] text-[#241C14] dark:text-[#F4EDE0] shadow-paper-modal anime-paper-surface overflow-hidden animate-modal-panel-in outline-none ${SIZE_CLASSES[size]} ${className}`}
       >
         <div
           aria-hidden="true"
@@ -162,18 +169,22 @@ export const GameModal = React.memo<GameModalProps>(function GameModal({
 
         {(title || showCloseButton) && (
           <div
-            className={`relative z-20 flex items-center justify-between gap-3 px-4 py-3 shrink-0 ${HEADER_TONE_CLASSES[tone]}`}
+            className={`relative z-20 flex items-center justify-between gap-2.5 shrink-0 ${
+              isMobileLandscape ? 'px-3 py-2' : 'px-3.5 sm:px-4 py-2.5 sm:py-3'
+            } ${HEADER_TONE_CLASSES[tone]}`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               {icon && (
-                <IconMedallion tone={medallionTone} size="md">
+                <IconMedallion tone={medallionTone} size={isMobileLandscape ? 'sm' : 'md'}>
                   {icon}
                 </IconMedallion>
               )}
               {title && (
                 <h2
                   id={titleId}
-                  className="font-display text-lg font-extrabold tracking-wide text-[#241C14] dark:text-[#F4EDE0] truncate leading-tight"
+                  className={`font-display font-extrabold tracking-wide text-[#241C14] dark:text-[#F4EDE0] truncate leading-tight ${
+                    isMobileLandscape ? 'text-base' : 'text-base sm:text-lg'
+                  }`}
                 >
                   {title}
                 </h2>
@@ -187,7 +198,7 @@ export const GameModal = React.memo<GameModalProps>(function GameModal({
                 onClick={onClose}
                 aria-label="Đóng"
                 title="Đóng (Esc)"
-                className="h-8 w-8 px-0"
+                className="h-8 w-8 px-0 shrink-0"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </GameButton>
@@ -196,13 +207,19 @@ export const GameModal = React.memo<GameModalProps>(function GameModal({
         )}
 
         <div
-          className={`relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar p-4 ${bodyClassName}`}
+          className={`relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar ${
+            isMobileLandscape ? 'p-3' : 'p-3.5 sm:p-4'
+          } ${bodyClassName}`}
         >
           {children}
         </div>
 
         {footer && (
-          <div className="relative z-20 flex items-center justify-end gap-2 px-4 py-3 border-t-2 border-[#241C14] dark:border-[#5A4A35] bg-[#F7F0E0] dark:bg-[#16120F] shrink-0">
+          <div
+            className={`relative z-20 flex items-center justify-end gap-2 border-t-2 border-[#241C14] dark:border-[#5A4A35] bg-[#F7F0E0] dark:bg-[#16120F] shrink-0 ${
+              isMobileLandscape ? 'px-3 py-2' : 'px-3.5 sm:px-4 py-2.5 sm:py-3'
+            }`}
+          >
             {footer}
           </div>
         )}

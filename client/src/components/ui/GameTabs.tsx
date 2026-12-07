@@ -62,7 +62,7 @@ function GameTabsInner<T extends string = string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-1 overflow-x-auto rounded-[10px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#EDE1C9] dark:bg-[#15120E] p-1 shadow-[inset_0_2px_0_rgba(36,28,20,0.12)] ${
+      className={`inline-flex items-center gap-1 overflow-x-auto overscroll-x-contain custom-scrollbar rounded-[10px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#EDE1C9] dark:bg-[#15120E] p-1 shadow-[inset_0_2px_0_rgba(36,28,20,0.12)] ${
         fullWidth ? 'w-full' : 'max-w-full'
       } ${className}`}
     >
@@ -96,7 +96,7 @@ function GameTabsInner<T extends string = string>({
             className={[
               'relative inline-flex items-center justify-center gap-1.5 shrink-0 rounded-[7px] font-display font-extrabold whitespace-nowrap select-none transition-colors duration-100',
               'disabled:opacity-45 disabled:cursor-not-allowed',
-              size === 'sm' ? 'min-h-[32px] px-2.5 py-1 text-xs' : 'min-h-[36px] px-3.5 py-1.5 text-sm',
+              size === 'sm' ? 'min-h-[36px] sm:min-h-[32px] px-2.5 py-1 text-xs' : 'min-h-[40px] sm:min-h-[36px] px-3.5 py-1.5 text-sm',
               fullWidth ? 'flex-1' : '',
               isActive
                 ? 'btn-cel-gold border-2 border-[#241C14] shadow-paper-xs animate-tab-pill-in'

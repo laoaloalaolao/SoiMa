@@ -121,7 +121,7 @@ export const CodexModal = React.memo<CodexModalProps>(function CodexModal({
                       aria-expanded={isOpen}
                       onClick={() => setExpandedRole(isOpen ? null : roleId)}
                       title={info.description}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-[var(--paper-gold-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gold-main)]"
+                      className="flex min-h-[42px] w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-[var(--paper-gold-tint)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--gold-main)]"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span style={{ color: info.color }} className="shrink-0">

@@ -15,6 +15,7 @@ export interface VillageEnvironmentProps {
   playerCount: number;
   activeEventTheme?: GameEventVisualTheme | null;
   reducedMotion?: boolean;
+  isMobile?: boolean;
 }
 
 interface StoneData {
@@ -114,8 +115,10 @@ const GRASS_PALETTES = ['#1e462a', '#245432', '#2b6138', '#1b3f26'];
 const CABIN_WALL_COLORS = ['#6b442a', '#784c30', '#5e3b24', '#72472c'];
 const CABIN_ROOF_COLORS = ['#3d251e', '#472c22', '#36211b', '#422820'];
 
-const EMBER_COUNT = 24;
-const STAR_COUNT = 180;
+const EMBER_COUNT_DESKTOP = 24;
+const EMBER_COUNT_MOBILE = 12;
+const STAR_COUNT_DESKTOP = 180;
+const STAR_COUNT_MOBILE = 90;
 const TREE_COUNT = 40;
 const GRASS_COUNT = 140;
 
@@ -273,8 +276,12 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
   playerCount,
   activeEventTheme = null,
   reducedMotion = false,
+  isMobile = false,
 }) => {
   const { scene } = useThree();
+  const emberCount = isMobile ? EMBER_COUNT_MOBILE : EMBER_COUNT_DESKTOP;
+  const starCount = isMobile ? STAR_COUNT_MOBILE : STAR_COUNT_DESKTOP;
+  const shadowMapSize = isMobile ? 512 : 1024;
 
   const nightFactorRef = useRef<number>(isNight ? 1 : 0);
   const bgColorRef = useRef<THREE.Color>(
@@ -354,9 +361,9 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
   const embers = useMemo<EmberData[]>(() => {
     const rand = createSeededRandom(7331);
     const list: EmberData[] = [];
-    for (let i = 0; i < EMBER_COUNT; i++) {
+    for (let i = 0; i < emberCount; i++) {
       list.push({
-        phase: i / EMBER_COUNT + rand() * 0.15,
+        phase: i / emberCount + rand() * 0.15,
         speed: 0.2 + rand() * 0.22,
         maxHeight: 2.2 + rand() * 1.7,
         driftRadius: 0.18 + rand() * 0.36,
@@ -366,7 +373,7 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
       });
     }
     return list;
-  }, []);
+  }, [emberCount]);
 
   const cabins = useMemo<CabinData[]>(() => {
     const rand = createSeededRandom(55109);
@@ -504,11 +511,11 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
 
   const starGeometry = useMemo(() => {
     const rand = createSeededRandom(314159);
-    const positions = new Float32Array(STAR_COUNT * 3);
-    const colors = new Float32Array(STAR_COUNT * 3);
+    const positions = new Float32Array(starCount * 3);
+    const colors = new Float32Array(starCount * 3);
     const c = new THREE.Color();
 
-    for (let i = 0; i < STAR_COUNT; i++) {
+    for (let i = 0; i < starCount; i++) {
       const theta = rand() * Math.PI * 2;
       const phi = Math.acos(0.18 + rand() * 0.82);
       const r = 46 + rand() * 12;
@@ -534,7 +541,7 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return geometry;
-  }, []);
+  }, [starCount]);
 
   const sharedGeometries = useMemo(() => {
     return {
@@ -622,6 +629,11 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
   useEffect(() => {
     return () => {
       starGeometry.dispose();
+    };
+  }, [starGeometry]);
+
+  useEffect(() => {
+    return () => {
       Object.values(sharedGeometries).forEach((geo) => geo.dispose());
       windowMaterial.dispose();
       cauldronBrewMaterial.dispose();
@@ -629,13 +641,22 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
       Object.values(sharedMaterials).forEach((mat) => mat.dispose());
     };
   }, [
-    starGeometry,
     sharedGeometries,
     windowMaterial,
     cauldronBrewMaterial,
     cauldronEmberMaterial,
     sharedMaterials,
   ]);
+
+  useEffect(() => {
+    const light = dirLightRef.current;
+    if (!light) return;
+    light.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+    if (light.shadow.map) {
+      light.shadow.map.dispose();
+      light.shadow.map = null;
+    }
+  }, [shadowMapSize]);
 
   // Populate 4 InstancedMesh instances for the pine forest
   useLayoutEffect(() => {
@@ -874,7 +895,7 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
 
     if (emberMeshRef.current) {
       const emberSpeedMult = reducedMotion ? 0.25 : 1;
-      for (let i = 0; i < EMBER_COUNT; i++) {
+      for (let i = 0; i < embers.length; i++) {
         const e = embers[i];
         const progress =
           (t * e.speed * fireActivity * emberSpeedMult + e.phase) % 1;
@@ -952,7 +973,7 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
         position={[20, 18, 16]}
         intensity={1.35}
         color="#ffd6a5"
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-bias={-0.0005}
         shadow-camera-left={-22}
         shadow-camera-right={22}
@@ -1139,10 +1160,11 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
           />
         </mesh>
 
-        {/* 24 Rising glowing ember particles */}
+        {/* Rising glowing ember particles (24 desktop / 12 mobile) */}
         <instancedMesh
+          key={`embers-${emberCount}`}
           ref={emberMeshRef}
-          args={[sharedGeometries.ember, undefined, EMBER_COUNT]}
+          args={[sharedGeometries.ember, undefined, emberCount]}
           frustumCulled={false}
         >
           <meshStandardMaterial
@@ -1495,7 +1517,7 @@ const VillageEnvironmentInner: React.FC<VillageEnvironmentProps> = ({
         </mesh>
       </group>
 
-      {/* Starfield Dome (180 stars) */}
+      {/* Starfield Dome (180 desktop / 90 mobile) */}
       <points
         ref={starPointsRef}
         geometry={starGeometry}

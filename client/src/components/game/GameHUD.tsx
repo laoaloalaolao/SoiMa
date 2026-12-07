@@ -8,8 +8,10 @@ import {
   Eye,
   Flame,
   Ghost,
+  Maximize2,
   Menu,
   MessageSquare,
+  Minimize2,
   Moon,
   RefreshCw,
   Scale,
@@ -52,6 +54,7 @@ import { InGameRightPanel, type RightPanelTab } from './InGameRightPanel';
 import { renderRoleIconByKey } from './RoleCardReveal';
 import { VoiceAudioControls } from '../audio/VoiceAudioControls';
 import { PhaseTransitionBanner } from '../ui/PhaseTransitionBanner';
+import { useGameApp } from '../../stores/gameAppContext';
 
 export interface GameHUDProps {
   room: RoomState;
@@ -204,9 +207,22 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
   onFocusPlayer,
   children,
 }) => {
+  const {
+    isMobileTouch = false,
+    isMobileLandscape = false,
+    isFullscreen = false,
+    onToggleFullscreen,
+  } = useGameApp() as ReturnType<typeof useGameApp> & {
+    isMobileTouch?: boolean;
+    isMobileLandscape?: boolean;
+    isFullscreen?: boolean;
+    onToggleFullscreen?: () => void;
+  };
+
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.matchMedia('(min-width: 1120px)').matches : true
   );
+  const effectiveIsDesktop = isDesktop && !isMobileLandscape;
   const [leftCollapsed, setLeftCollapsed] = useState(false);
   const [rightCollapsed, setRightCollapsed] = useState(false);
   const [mobileLeftOpen, setMobileLeftOpen] = useState(false);
@@ -244,7 +260,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
 
   const openRightPanelTab = useCallback(
     (tab: RightPanelTab) => {
-      if (isDesktop) {
+      if (effectiveIsDesktop) {
         if (!rightCollapsed && rightTab === tab) {
           setRightCollapsed(true);
         } else {
@@ -261,17 +277,17 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
         }
       }
     },
-    [isDesktop, rightCollapsed, rightTab, mobileRightOpen]
+    [effectiveIsDesktop, rightCollapsed, rightTab, mobileRightOpen]
   );
 
   const handleTogglePlayers = useCallback(() => {
-    if (isDesktop) {
+    if (effectiveIsDesktop) {
       setLeftCollapsed((prev) => !prev);
     } else {
       setMobileLeftOpen((prev) => !prev);
       setMobileRightOpen(false);
     }
-  }, [isDesktop]);
+  }, [effectiveIsDesktop]);
 
   // Global keyboard shortcuts (guarded against inputs and active modals)
   useEffect(() => {
@@ -412,20 +428,42 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
   const showMusicBanner = Boolean(isMusicPlaying && activeTrack && activeTrack.kind !== 'sfx');
   const hasActiveAura = currentAuraPose !== 'none' || currentAuraEmote !== 'none';
 
-  const isAuraOpen = (isDesktop ? !rightCollapsed : mobileRightOpen) && rightTab === 'aura';
+  const isAuraOpen = (effectiveIsDesktop ? !rightCollapsed : mobileRightOpen) && rightTab === 'aura';
   const phaseTitle = phaseInfo?.title ?? room.phase;
+  const compactBarBtnClass = isMobileLandscape ? 'min-h-[30px] px-2 py-0.5' : '';
 
   return (
-    <div className="h-dvh w-screen flex flex-col overflow-hidden bg-[var(--bg-lacquer-deep)] select-none">
+    <div className="h-[var(--app-height,100dvh)] w-screen flex flex-col overflow-hidden bg-[var(--bg-lacquer-deep)] select-none">
       {/* TOP TACTICAL BAR */}
-      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--border-ink)] bg-[var(--bg-lacquer-surface)] px-2.5 py-1.5 sm:px-3">
+      <header
+        style={
+          isMobileLandscape
+            ? { paddingTop: 'max(0.25rem, var(--safe-top, 0px))' }
+            : undefined
+        }
+        className={`relative z-30 flex shrink-0 items-center justify-between border-b-2 border-[var(--border-ink)] bg-[var(--bg-lacquer-surface)] px-safe pt-safe ${
+          isMobileLandscape
+            ? 'flex-nowrap gap-1 pb-1'
+            : 'flex-wrap gap-1.5 sm:gap-2 pb-1.5'
+        }`}
+      >
         {/* Left Status Cluster */}
         <GamePanel
           variant="paper"
           padding="none"
-          className="flex items-center gap-1.5 px-2.5 py-1 sm:gap-2"
+          className={`flex min-w-0 items-center ${
+            isMobileLandscape
+              ? 'gap-1 px-1.5 py-0.5 shrink'
+              : 'gap-1.5 px-2 py-1 sm:gap-2 sm:px-2.5'
+          }`}
         >
-          <span className="hidden md:inline font-display text-xs font-extrabold text-[var(--gold-text)] tracking-wide">
+          <span
+            className={
+              isMobileLandscape
+                ? 'hidden'
+                : 'hidden md:inline font-display text-xs font-extrabold text-[var(--gold-text)] tracking-wide'
+            }
+          >
             Ma Sói 3D
           </span>
 
@@ -433,12 +471,16 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
             variant={phaseBadgeMeta.variant}
             size="sm"
             icon={phaseBadgeMeta.icon}
-            className="max-w-[140px] sm:max-w-[200px] truncate"
+            className={
+              isMobileLandscape
+                ? 'max-w-[108px] truncate'
+                : 'max-w-[125px] sm:max-w-[200px] truncate'
+            }
           >
             {phaseTitle}
           </GameBadge>
 
-          <GameBadge variant="paper" size="sm">
+          <GameBadge variant="paper" size="sm" className="shrink-0">
             {isNight ? 'Đêm' : 'Ngày'} {room.dayNumber}
           </GameBadge>
 
@@ -453,7 +495,11 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
             type="button"
             onClick={handleCopyCode}
             title="Sao chép mã phòng"
-            className="hidden sm:inline-flex items-center gap-1 rounded-md border-[1.5px] border-[var(--border-ink)] bg-[var(--paper-ivory)] px-1.5 py-0.5 font-mono-code text-[10px] font-extrabold text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]"
+            className={
+              isMobileLandscape
+                ? 'hidden'
+                : 'hidden sm:inline-flex items-center gap-1 rounded-md border-[1.5px] border-[var(--border-ink)] bg-[var(--paper-ivory)] px-1.5 py-0.5 font-mono-code text-[10px] font-extrabold text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]'
+            }
           >
             <span>#{room.roomCode}</span>
             {copiedCode ? (
@@ -468,14 +514,27 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
         <GamePanel
           variant="paper"
           padding="none"
-          className="flex flex-wrap items-center gap-1.5 px-2 py-1"
+          className={`flex items-center ${
+            isMobileLandscape
+              ? 'flex-nowrap gap-1 px-1.5 py-0.5 shrink-0'
+              : 'flex-wrap gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-1'
+          }`}
         >
           {/* Players Toggle */}
           <GameButton
             size="sm"
-            variant={isDesktop ? (!leftCollapsed ? 'jade' : 'lacquer') : mobileLeftOpen ? 'jade' : 'lacquer'}
+            variant={
+              effectiveIsDesktop
+                ? !leftCollapsed
+                  ? 'jade'
+                  : 'lacquer'
+                : mobileLeftOpen
+                  ? 'jade'
+                  : 'lacquer'
+            }
             onClick={handleTogglePlayers}
             title="Danh sách người chơi [P]"
+            className={compactBarBtnClass}
             leftIcon={<Users className="h-3.5 w-3.5" />}
           >
             <span className="font-mono-code tabular-nums">
@@ -488,15 +547,24 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
             <GameButton
               size="sm"
               variant={
-                (isDesktop ? !rightCollapsed : mobileRightOpen) && rightTab === 'intel'
+                (effectiveIsDesktop ? !rightCollapsed : mobileRightOpen) && rightTab === 'intel'
                   ? 'gold'
                   : 'lacquer'
               }
               onClick={() => openRightPanelTab('intel')}
               title={`Vai trò: ${myRoleInfo.name} [R]`}
+              className={compactBarBtnClass}
               leftIcon={renderRoleIconByKey(myRoleInfo.iconKey, 'h-3.5 w-3.5')}
             >
-              <span className="hidden sm:inline max-w-[110px] truncate">{myRoleInfo.name}</span>
+              <span
+                className={
+                  isMobileLandscape
+                    ? 'hidden'
+                    : 'hidden sm:inline max-w-[110px] truncate'
+                }
+              >
+                {myRoleInfo.name}
+              </span>
               {intelCount > 0 && (
                 <span className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#241C14] bg-[var(--vermilion-fill)] px-1 font-mono-code text-[9px] font-extrabold text-white">
                   {intelCount}
@@ -509,12 +577,13 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
           <GameButton
             size="sm"
             variant={
-              (isDesktop ? !rightCollapsed : mobileRightOpen) && rightTab === 'chat'
+              (effectiveIsDesktop ? !rightCollapsed : mobileRightOpen) && rightTab === 'chat'
                 ? 'gold'
                 : 'lacquer'
             }
             onClick={() => openRightPanelTab('chat')}
             title="Trò chuyện [C]"
+            className={compactBarBtnClass}
             leftIcon={<MessageSquare className="h-3.5 w-3.5" />}
           >
             <span className="hidden lg:inline">Chat</span>
@@ -532,6 +601,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
             variant={isAuraOpen || hasActiveAura || showMusicBanner ? 'gold' : 'lacquer'}
             onClick={() => openRightPanelTab('aura')}
             title="Aura & Emote [A]"
+            className={compactBarBtnClass}
             leftIcon={<Sparkles className="h-3.5 w-3.5" />}
           >
             <span className="hidden xl:inline">Aura</span>
@@ -545,6 +615,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
               data-testid="hud-form-toggle-btn"
               onClick={() => onSetAuraState({ auraEmote: dualFormMeta.toggleEmote })}
               title={`Đổi dạng: ${dualFormMeta.forms[currentFormIndex].label}`}
+              className={compactBarBtnClass}
               leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
             >
               <span className="hidden xl:inline">Form {currentFormIndex}</span>
@@ -566,6 +637,26 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
             onTogglePeerLocalMute={onTogglePeerLocalMute}
           />
 
+          {/* Mobile 1-Tap Fullscreen Toggle */}
+          {isMobileTouch && (
+            <GameButton
+              size="sm"
+              variant={isFullscreen ? 'gold' : 'lacquer'}
+              onClick={() => onToggleFullscreen?.()}
+              aria-label={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              title={isFullscreen ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
+              data-testid="hud-fullscreen-btn"
+              className={compactBarBtnClass}
+              leftIcon={
+                isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )
+              }
+            />
+          )}
+
           {/* Pause Menu Button */}
           <GameButton
             size="sm"
@@ -573,9 +664,10 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
             onClick={onOpenPauseMenu}
             aria-label="Mở Menu Tạm Dừng (Esc)"
             title="Tạm dừng [Esc]"
+            className={compactBarBtnClass}
             leftIcon={<Menu className="h-3.5 w-3.5" />}
           >
-            <span className="hidden sm:inline">Menu</span>
+            <span className={isMobileLandscape ? 'hidden' : 'hidden sm:inline'}>Menu</span>
           </GameButton>
         </GamePanel>
       </header>
@@ -584,7 +676,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
       <div className="relative flex flex-1 min-h-0 overflow-hidden">
         {/* LEFT COLUMN: Players Sidebar / Mini-Rail / Mobile Drawer */}
         <InGamePlayerSidebar
-          isDesktop={isDesktop}
+          isDesktop={effectiveIsDesktop}
           desktopCollapsed={leftCollapsed}
           onToggleDesktopCollapse={() => setLeftCollapsed((prev) => !prev)}
           mobileOpen={mobileLeftOpen}
@@ -606,12 +698,17 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
           {children}
 
           {/* Top Center Overlays (Active Event + Phase Banner + Dramatic Banners) */}
-          <div className="pointer-events-none absolute inset-x-2 top-2.5 z-20 flex flex-col items-center gap-2">
+          <div
+            className={`pointer-events-none absolute inset-x-2 z-20 flex flex-col items-center px-safe ${
+              isMobileLandscape ? 'top-1 gap-1' : 'top-2.5 gap-2'
+            }`}
+          >
             <PhaseTransitionBanner
               inline
               phase={room.phase}
               dayNumber={room.dayNumber}
               activeEvent={room.activeEvent}
+              className="max-h-[42dvh] overflow-y-auto overscroll-contain custom-scrollbar"
             />
             {room.activeEvent && (
               <div className="pointer-events-auto flex max-w-full flex-col items-center">
@@ -620,7 +717,9 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
                   onClick={() => setEventExpanded((prev) => !prev)}
                   aria-expanded={eventExpanded}
                   data-keep-ink="true"
-                  className="inline-flex min-h-[32px] max-w-[90vw] items-center gap-1.5 rounded-full border-2 border-[#241C14] bg-[#FCE8A6] px-3 py-1 text-xs font-extrabold text-[#241C14] shadow-paper-sm"
+                  className={`inline-flex max-w-[90vw] items-center gap-1.5 rounded-full border-2 border-[#241C14] bg-[#FCE8A6] px-3 text-xs font-extrabold text-[#241C14] shadow-paper-sm ${
+                    isMobileLandscape ? 'min-h-[28px] py-0.5 text-[11px]' : 'min-h-[32px] py-1'
+                  }`}
                 >
                   {renderActiveEventIcon(room.activeEvent)}
                   <span className="truncate">Sự kiện: {room.activeEvent.title}</span>
@@ -629,7 +728,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
                   <GamePanel
                     variant="gilded"
                     padding="sm"
-                    className="mt-1.5 max-w-md text-center text-xs font-bold text-[var(--ink-primary)] animate-panel-in"
+                    className="mt-1.5 max-w-md max-h-[32dvh] overflow-y-auto overscroll-contain custom-scrollbar text-center text-xs font-bold text-[var(--ink-primary)] animate-panel-in"
                   >
                     {room.activeEvent.description}
                   </GamePanel>
@@ -640,9 +739,9 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
             {room.phase === 'MORNING_ANNOUNCEMENT' && room.morningAnnouncement?.message && (
               <GamePanel
                 variant="gilded"
-                padding="md"
+                padding={isMobileLandscape ? 'sm' : 'md'}
                 ornate
-                className="pointer-events-auto max-w-lg text-center animate-panel-in"
+                className="pointer-events-auto max-w-lg max-h-[42dvh] overflow-y-auto overscroll-contain custom-scrollbar text-center animate-panel-in"
               >
                 <div className="mb-1 flex items-center justify-center gap-1.5 text-[var(--gold-text)]">
                   <Sun className="h-4 w-4" aria-hidden="true" />
@@ -650,7 +749,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
                     Thông Báo Bình Minh
                   </span>
                 </div>
-                <p className="text-sm font-bold text-[var(--ink-primary)]">
+                <p className="text-xs sm:text-sm font-bold text-[var(--ink-primary)]">
                   {room.morningAnnouncement.message}
                 </p>
               </GamePanel>
@@ -659,9 +758,9 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
             {room.phase === 'VOTE_RESULT' && room.voteResult?.message && (
               <GamePanel
                 variant="vermilion"
-                padding="md"
+                padding={isMobileLandscape ? 'sm' : 'md'}
                 ornate
-                className="pointer-events-auto max-w-lg text-center animate-panel-in"
+                className="pointer-events-auto max-w-lg max-h-[42dvh] overflow-y-auto overscroll-contain custom-scrollbar text-center animate-panel-in"
               >
                 <div className="mb-1 flex items-center justify-center gap-1.5 text-[var(--vermilion-ink)]">
                   <Skull className="h-4 w-4" aria-hidden="true" />
@@ -669,7 +768,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
                     Kết Quả Bỏ Phiếu
                   </span>
                 </div>
-                <p className="text-sm font-bold text-[var(--ink-primary)]">
+                <p className="text-xs sm:text-sm font-bold text-[var(--ink-primary)]">
                   {room.voteResult.message}
                 </p>
               </GamePanel>
@@ -680,13 +779,13 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
                 variant={seerFlashResult.isWerewolf ? 'vermilion' : 'jade'}
                 padding="sm"
                 ornate
-                className="pointer-events-auto max-w-md px-4 py-2.5 text-center animate-panel-in"
+                className="pointer-events-auto max-w-md max-h-[42dvh] overflow-y-auto overscroll-contain custom-scrollbar px-4 py-2 text-center animate-panel-in"
               >
                 <div className="mb-0.5 flex items-center justify-center gap-1.5 text-xs font-extrabold uppercase">
                   <Eye className="h-4 w-4" aria-hidden="true" />
                   <span>Thị Kiến Tiên Tri</span>
                 </div>
-                <p className="text-sm font-extrabold">
+                <p className="text-xs sm:text-sm font-extrabold">
                   {seerFlashResult.targetName}:{' '}
                   {seerFlashResult.isWerewolf ? 'PHE ÁC (Ma Sói)' : 'PHE THIỆN'}
                 </p>
@@ -698,13 +797,13 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
                 variant="vermilion"
                 padding="sm"
                 ornate
-                className="pointer-events-auto max-w-md px-4 py-2.5 text-center animate-panel-in"
+                className="pointer-events-auto max-w-md max-h-[42dvh] overflow-y-auto overscroll-contain custom-scrollbar px-4 py-2 text-center animate-panel-in"
               >
                 <div className="mb-0.5 flex items-center justify-center gap-1.5 text-xs font-extrabold uppercase">
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   <span>Sói Tiên Tri</span>
                 </div>
-                <p className="text-sm font-extrabold">
+                <p className="text-xs sm:text-sm font-extrabold">
                   {wolfSeerFlashResult.targetName} là{' '}
                   {ROLE_INFO[wolfSeerFlashResult.role]?.name ?? wolfSeerFlashResult.roleName}
                 </p>
@@ -716,13 +815,13 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
                 variant="gilded"
                 padding="sm"
                 ornate
-                className="pointer-events-auto max-w-md px-4 py-2.5 text-center animate-panel-in"
+                className="pointer-events-auto max-w-md max-h-[42dvh] overflow-y-auto overscroll-contain custom-scrollbar px-4 py-2 text-center animate-panel-in"
               >
                 <div className="mb-0.5 flex items-center justify-center gap-1.5 text-xs font-extrabold uppercase text-[var(--gold-text)]">
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   <span>Cô Đồng</span>
                 </div>
-                <p className="text-sm font-extrabold text-[var(--ink-primary)]">
+                <p className="text-xs sm:text-sm font-extrabold text-[var(--ink-primary)]">
                   {mediumFlashResult.targetName} là{' '}
                   {ROLE_INFO[mediumFlashResult.role]?.name ?? mediumFlashResult.roleName}
                 </p>
@@ -734,13 +833,13 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
                 variant={detectiveFlashResult.sameFaction ? 'jade' : 'vermilion'}
                 padding="sm"
                 ornate
-                className="pointer-events-auto max-w-md px-4 py-2.5 text-center animate-panel-in"
+                className="pointer-events-auto max-w-md max-h-[42dvh] overflow-y-auto overscroll-contain custom-scrollbar px-4 py-2 text-center animate-panel-in"
               >
                 <div className="mb-0.5 flex items-center justify-center gap-1.5 text-xs font-extrabold uppercase">
                   <Search className="h-4 w-4" aria-hidden="true" />
                   <span>Thám Tử</span>
                 </div>
-                <p className="text-sm font-extrabold">
+                <p className="text-xs sm:text-sm font-extrabold">
                   {detectiveFlashResult.targetNames[0]} &amp; {detectiveFlashResult.targetNames[1]}:{' '}
                   {detectiveFlashResult.sameFaction ? 'CÙNG PHE' : 'KHÁC PHE'}
                 </p>
@@ -760,7 +859,11 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
           </div>
 
           {/* Bottom Center Action Dock */}
-          <div className="pointer-events-none absolute inset-x-2 bottom-2.5 z-20 flex justify-center">
+          <div
+            className={`pointer-events-none absolute inset-x-1.5 z-20 flex justify-center ${
+              isMobileLandscape ? 'bottom-1' : 'bottom-1.5 sm:bottom-2.5'
+            }`}
+          >
             <InGameActionDock
               room={room}
               privateState={privateState}
@@ -797,7 +900,7 @@ const GameHUDInner: React.FC<GameHUDProps> = ({
 
         {/* RIGHT COLUMN: Chat / Intel / Aura Panel / Mini-Rail / Mobile Drawer */}
         <InGameRightPanel
-          isDesktop={isDesktop}
+          isDesktop={effectiveIsDesktop}
           desktopCollapsed={rightCollapsed}
           onToggleDesktopCollapse={() => setRightCollapsed((prev) => !prev)}
           mobileOpen={mobileRightOpen}

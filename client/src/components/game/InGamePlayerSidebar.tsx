@@ -19,6 +19,7 @@ import {
 import type { PrivatePlayerState, PublicPlayer, RoomState } from '../../types/game';
 import { getCharacterPortraitUrl } from '../../config/animeArt';
 import { ROLE_INFO } from '../../config/constants';
+import { useGameApp } from '../../stores/gameAppContext';
 import { useUiPreferences } from '../../stores/uiPreferences';
 import { GameBadge, GameButton, GameDrawer, IconMedallion } from '../ui';
 
@@ -125,6 +126,10 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
     onFocusPlayer,
   }) {
     const { reducedEffects } = useUiPreferences();
+    const { isMobileLandscape = false } = useGameApp() as ReturnType<typeof useGameApp> & {
+      isMobileLandscape?: boolean;
+    };
+    const effectiveIsDesktop = isDesktop && !isMobileLandscape;
     const [width, setWidth] = useState<number>(DEFAULT_WIDTH);
     const resizingRef = useRef(false);
     const dragCleanupRef = useRef<(() => void) | null>(null);
@@ -306,13 +311,13 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
       (playerId: string) => {
         const alreadySelected = selectedTargetIds.includes(playerId);
         onSelectTarget(playerId);
-        if (!isDesktop && !alreadySelected) {
+        if (!effectiveIsDesktop && !alreadySelected) {
           if (maxTargetCount <= 1 || selectedTargetIds.length + 1 >= maxTargetCount) {
             onCloseMobile();
           }
         }
       },
-      [selectedTargetIds, onSelectTarget, isDesktop, maxTargetCount, onCloseMobile]
+      [selectedTargetIds, onSelectTarget, effectiveIsDesktop, maxTargetCount, onCloseMobile]
     );
 
     const renderPlayerCard = (p: PublicPlayer) => {
@@ -534,13 +539,13 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
                   data-testid={`drawer-focus-player-${p.id}`}
                   onClick={() => {
                     onFocusPlayer(p.id);
-                    if (!isDesktop) onCloseMobile();
+                    if (!effectiveIsDesktop) onCloseMobile();
                   }}
                   aria-pressed={isFocused}
                   aria-label={`Soi cận cảnh ${p.name}`}
                   title={`Soi cận cảnh ${p.name}`}
                   data-keep-ink={isFocused ? 'true' : undefined}
-                  className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg border-2 px-2 text-[10px] font-extrabold transition-colors ${
+                  className={`inline-flex min-h-[34px] sm:min-h-[28px] items-center justify-center gap-1 rounded-lg border-2 px-2.5 sm:px-2 text-[11px] sm:text-[10px] font-extrabold transition-colors ${
                     isFocused
                       ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
                       : 'border-[var(--border-ink)] bg-[var(--paper-cream)] text-[var(--ink-secondary)] hover:bg-[var(--paper-gold-tint)] hover:text-[var(--ink-primary)]'
@@ -556,7 +561,7 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
                   type="button"
                   onClick={() => handlePick(p.id)}
                   data-keep-ink={isSelected ? 'true' : undefined}
-                  className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg border-2 px-2.5 text-[10px] font-extrabold transition-colors ${
+                  className={`inline-flex min-h-[34px] sm:min-h-[28px] items-center justify-center gap-1 rounded-lg border-2 px-3 sm:px-2.5 text-[11px] sm:text-[10px] font-extrabold transition-colors ${
                     isSelected
                       ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
                       : 'border-[var(--border-ink)] bg-[var(--jade-paper)] text-[var(--jade-ink)] hover:bg-[var(--paper-gold-tint)]'
@@ -612,7 +617,7 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
         ];
 
     const listBody = (
-      <div className="space-y-3">
+      <div className="space-y-3 pb-safe">
         {(werewolfTeammates.length > 0 || privateState?.loverName) && (
           <div className="space-y-1.5">
             {werewolfTeammates.length > 0 && (
@@ -658,8 +663,8 @@ export const InGamePlayerSidebar: React.FC<InGamePlayerSidebarProps> = React.mem
       </div>
     );
 
-    // Mobile/Tablet Overlay Drawer (< 1120px)
-    if (!isDesktop) {
+    // Mobile/Tablet & Mobile Landscape Overlay Drawer (< 1120px or isMobileLandscape)
+    if (!effectiveIsDesktop) {
       return (
         <GameDrawer
           open={mobileOpen}

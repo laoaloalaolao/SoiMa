@@ -11,6 +11,8 @@ import {
   Link2,
   Lock,
   LogOut,
+  Maximize2,
+  Minimize2,
   Moon,
   Play,
   Plus,
@@ -208,7 +210,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     onReplayIntroCutscene,
     openSettings,
     openCodex,
-  } = useGameApp();
+    isMobileTouch,
+    isMobileLandscape,
+    isFullscreen,
+    onToggleFullscreen,
+  } = useGameApp() as ReturnType<typeof useGameApp> & {
+    isMobileTouch?: boolean;
+    isMobileLandscape?: boolean;
+    isFullscreen?: boolean;
+    canFullscreen?: boolean;
+    onToggleFullscreen?: () => void;
+  };
   const {
     resolvedTheme,
     reducedEffects,
@@ -534,12 +546,50 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const isLeavingRoom = isActionPending('leaveRoom');
   const isCreating = isActionPending('createRoom');
 
+  const fullscreenLabel = isFullscreen
+    ? language === 'en'
+      ? 'Exit Fullscreen'
+      : 'Thoát toàn màn hình'
+    : language === 'en'
+      ? 'Fullscreen'
+      : 'Toàn màn hình';
+
+  const fullscreenToggleBtn = isMobileTouch ? (
+    <GameButton
+      variant={isFullscreen ? 'gold' : 'lacquer'}
+      size="xs"
+      data-testid="lobby-fullscreen-toggle-btn"
+      aria-pressed={Boolean(isFullscreen)}
+      aria-label={fullscreenLabel}
+      title={fullscreenLabel}
+      onClick={() => onToggleFullscreen?.()}
+      className={
+        isMobileLandscape
+          ? 'h-8 w-8 px-0 shrink-0'
+          : 'h-9 w-9 sm:h-8 sm:w-8 px-0 shrink-0'
+      }
+    >
+      {isFullscreen ? (
+        <Minimize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+      ) : (
+        <Maximize2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+      )}
+    </GameButton>
+  ) : null;
+
   // ============================================================================
   // STATE A: FULL-SCREEN MAIN MENU (Warm Lacquer Stage + Diorama + Left Rail)
   // ============================================================================
   if (!room) {
+    const headerIconBtnClass = isMobileLandscape
+      ? 'h-8 w-8 px-0 shrink-0'
+      : 'h-9 w-9 sm:h-8 sm:w-8 px-0 shrink-0';
+
     return (
-      <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-lacquer-deep)] text-[var(--text-on-stage)] flex flex-col">
+      <div
+        style={{ height: 'var(--app-height, 100dvh)' }}
+        className="relative h-dvh w-full max-w-[100vw] overflow-hidden overflow-x-hidden bg-[var(--bg-lacquer-deep)] text-[var(--text-on-stage)] flex flex-col px-safe pt-safe pb-safe"
+      >
         {/* Subtle Warm Lacquer Vignette */}
         <div
           aria-hidden="true"
@@ -577,11 +627,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         )}
 
         {/* Top-Right Command Dock */}
-        <div className="relative z-20 flex items-center justify-end px-3 pt-3 sm:px-6 sm:pt-4 pt-safe shrink-0">
+        <div
+          className={`relative z-20 flex items-center justify-end min-w-0 shrink-0 ${
+            isMobileLandscape ? 'px-0.5 pt-0.5' : 'px-0.5 pt-1 sm:px-4 sm:pt-2'
+          }`}
+        >
           <GamePanel
             variant="elevated"
             noPadding
-            className="px-2 py-1.5 flex flex-wrap items-center gap-1.5"
+            className={`max-w-full min-w-0 flex flex-wrap items-center justify-end ${
+              isMobileLandscape ? 'px-2 py-1 gap-1' : 'px-2 py-1.5 gap-1.5'
+            }`}
           >
             <GameButton
               variant="lacquer"
@@ -589,12 +645,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               onClick={toggleLightDark}
               title={resolvedTheme === 'dark' ? t.themeLight : t.themeDark}
               aria-label={t.themeLabel}
-              className="h-8 w-8 px-0"
+              className={headerIconBtnClass}
             >
               {resolvedTheme === 'dark' ? (
-                <Sun className="h-3.5 w-3.5" />
+                <Sun className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               ) : (
-                <Moon className="h-3.5 w-3.5" />
+                <Moon className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               )}
             </GameButton>
 
@@ -604,9 +660,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               onClick={toggleReducedEffects}
               title={t.liteMode}
               aria-label={t.liteMode}
-              className="h-8 w-8 px-0"
+              className={headerIconBtnClass}
             >
-              <Zap className="h-3.5 w-3.5" />
+              <Zap className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </GameButton>
 
             <GameButton
@@ -614,7 +670,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               size="xs"
               onClick={toggleLanguage}
               title={t.languageLabel}
-              className="font-mono-code font-extrabold"
+              className={`font-mono-code font-extrabold shrink-0 ${
+                isMobileLandscape ? 'min-h-[32px] px-2' : 'min-h-[36px] sm:min-h-[32px] px-2.5'
+              }`}
             >
               {language.toUpperCase()}
             </GameButton>
@@ -626,10 +684,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               onClick={() => onReplayIntroCutscene?.()}
               title={t.replayIntro}
               aria-label={t.replayIntro}
-              className="h-8 w-8 px-0"
+              className={headerIconBtnClass}
             >
-              <Film className="h-3.5 w-3.5" />
+              <Film className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
             </GameButton>
+
+            {fullscreenToggleBtn}
 
             {publicUrl && (
               <GameButton
@@ -637,20 +697,21 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 size="xs"
                 onClick={() => void handleCopyPublicUrl()}
                 title={publicUrl}
+                className={isMobileLandscape ? 'min-h-[32px]' : 'min-h-[36px] sm:min-h-[32px]'}
                 icon={copiedPublicUrl ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
               >
                 {copiedPublicUrl ? t.copied : t.onlineLink}
               </GameButton>
             )}
 
-            <GameBadge variant={connected ? 'jade' : 'gold'} size="xs" pulse>
+            <GameBadge variant={connected ? 'jade' : 'gold'} size="xs" pulse className="shrink-0">
               {connected ? t.connected : t.connecting}
             </GameBadge>
 
             {/* Vertical Ink Divider */}
             <span
               aria-hidden="true"
-              className="mx-0.5 h-5 w-[2px] bg-[#241C14]/30 dark:bg-[#5A4A35]"
+              className="hidden sm:inline-block mx-0.5 h-5 w-[2px] bg-[#241C14]/30 dark:bg-[#5A4A35]"
             />
 
             {/* Player Profile Button */}
@@ -658,7 +719,9 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               type="button"
               onClick={() => setStudioModalOpen(true)}
               title={t.characterStudio}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFF5D6] dark:bg-[#282114] pl-1 pr-2.5 text-xs font-extrabold text-[#241C14] dark:text-[#F4EDE0] shadow-paper-badge paper-press-mini"
+              className={`inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-[7px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFF5D6] dark:bg-[#282114] pl-1 pr-2.5 text-xs font-extrabold text-[#241C14] dark:text-[#F4EDE0] shadow-paper-badge paper-press-mini ${
+                isMobileLandscape ? 'min-h-[32px]' : 'min-h-[36px] sm:min-h-[32px]'
+              }`}
             >
               <span className="h-6 w-6 shrink-0 overflow-hidden rounded-[5px] border border-[#241C14] bg-[#1C1712]">
                 <img
@@ -668,7 +731,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   className="h-full w-full object-cover object-[50%_20%]"
                 />
               </span>
-              <span className="max-w-[96px] truncate">
+              <span className="max-w-[84px] sm:max-w-[110px] truncate">
                 {playerName.trim() || t.unnamed}
               </span>
               <span
@@ -681,137 +744,181 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         </div>
 
         {/* Main 2-Zone Stage: Left Command Rail + Right/Center Interactive Role Card Cover */}
-        <div className="relative z-10 flex-1 min-h-0 overflow-y-auto lg:overflow-hidden overscroll-contain custom-scrollbar">
-          <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col lg:flex-row items-center justify-center gap-6 px-4 pb-6 pt-2 sm:px-8">
-          {/* Left Command Rail (max-w-[460px]) */}
-          <section className="w-full max-w-[440px] flex flex-col gap-4 shrink-0">
-            {/* Title Lockup */}
-            <div className="space-y-2 animate-ui-pop-in">
-              <div className="flex items-center gap-3">
-                <GoldWolfCrest size={42} />
-                <div className="min-w-0">
-                  <h1 className="gold-foil-emboss text-4xl sm:text-5xl leading-none tracking-tight">
-                    {t.gameTitle}
-                  </h1>
+        <div className="relative z-10 flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain custom-scrollbar">
+          <div
+            className={`mx-auto flex min-h-full w-full max-w-7xl min-w-0 ${
+              isMobileLandscape
+                ? 'flex-row items-start justify-center gap-3 px-0.5 pb-2 pt-1'
+                : 'flex-col lg:flex-row items-center justify-start lg:justify-center gap-4 sm:gap-6 px-0.5 pb-4 pt-1.5 sm:px-6'
+            }`}
+          >
+            {/* Left Command Rail */}
+            <section
+              className={
+                isMobileLandscape
+                  ? 'w-[45%] max-w-[340px] min-w-[244px] flex flex-col gap-2 shrink-0'
+                  : 'w-full max-w-[440px] min-w-0 flex flex-col gap-3.5 sm:gap-4 shrink-0'
+              }
+            >
+              {/* Title Lockup */}
+              <div className={`${isMobileLandscape ? 'space-y-1' : 'space-y-2'} min-w-0 animate-ui-pop-in`}>
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                  <GoldWolfCrest size={isMobileLandscape ? 30 : 40} />
+                  <div className="min-w-0 flex-1">
+                    <h1
+                      className={`gold-foil-emboss leading-none tracking-tight truncate ${
+                        isMobileLandscape
+                          ? 'text-2xl sm:text-3xl'
+                          : 'text-3xl min-[390px]:text-4xl sm:text-5xl'
+                      }`}
+                    >
+                      {t.gameTitle}
+                    </h1>
+                  </div>
+                </div>
+
+                {/* 2-Stroke SVG Ornate Rule */}
+                <svg
+                  viewBox="0 0 360 12"
+                  fill="none"
+                  aria-hidden="true"
+                  className={`w-full max-w-[320px] ${isMobileLandscape ? 'h-2' : 'h-3'}`}
+                >
+                  <line x1="0" y1="4" x2="360" y2="4" stroke="#E5B33A" strokeWidth="2.5" />
+                  <line x1="0" y1="9" x2="240" y2="9" stroke="#D4A548" strokeOpacity="0.6" strokeWidth="1.2" />
+                  <polygon points="10,0 14,4 10,8 6,4" fill="#FCE8A6" stroke="#241C14" strokeWidth="1" />
+                </svg>
+
+                <p className="font-mono-code text-[11px] sm:text-xs font-bold text-[#F7DA7E]/90 leading-snug">
+                  {t.gameTagline}
+                </p>
+              </div>
+
+              {/* Staggered Action Stack (60ms stagger) */}
+              <div className={`flex flex-col min-w-0 ${isMobileLandscape ? 'gap-1.5' : 'gap-2.5'}`}>
+                <div className="animate-ui-pop-in" style={{ animationDelay: '60ms' }}>
+                  <GameButton
+                    variant="gold"
+                    size={isMobileLandscape ? 'md' : 'xl'}
+                    fullWidth
+                    disabled={!connected}
+                    onClick={() => setCreateModalOpen(true)}
+                    icon={<Plus className="h-4 w-4 stroke-[2.6]" />}
+                    className="min-w-0"
+                  >
+                    {t.createRoom}
+                  </GameButton>
+                </div>
+
+                <div className="animate-ui-pop-in" style={{ animationDelay: '120ms' }}>
+                  <GameButton
+                    variant="jade"
+                    size={isMobileLandscape ? 'md' : 'lg'}
+                    fullWidth
+                    disabled={!connected}
+                    onClick={() => {
+                      setRoomsModalFocusCode(false);
+                      setRoomsModalOpen(true);
+                    }}
+                    icon={<Compass className="h-4 w-4" />}
+                    badge={publicRooms.length}
+                    className="min-w-0"
+                  >
+                    {t.publicRooms}
+                  </GameButton>
+                </div>
+
+                <div
+                  className={`grid grid-cols-2 animate-ui-pop-in min-w-0 ${
+                    isMobileLandscape ? 'gap-1.5' : 'gap-2 sm:gap-2.5'
+                  }`}
+                  style={{ animationDelay: '180ms' }}
+                >
+                  <GameButton
+                    variant="lacquer"
+                    size={isMobileLandscape ? 'sm' : 'md'}
+                    fullWidth
+                    onClick={() => setStudioModalOpen(true)}
+                    icon={<Sparkles className="h-4 w-4" />}
+                    className={
+                      isMobileLandscape
+                        ? 'min-w-0 min-h-[38px] px-2 text-xs gap-1.5'
+                        : 'min-w-0 min-h-[46px] px-2.5 sm:px-4 text-xs sm:text-sm gap-1.5 sm:gap-2'
+                    }
+                  >
+                    {t.characterStudio}
+                  </GameButton>
+
+                  <GameButton
+                    variant="lacquer"
+                    size={isMobileLandscape ? 'sm' : 'md'}
+                    fullWidth
+                    disabled={!connected}
+                    onClick={() => {
+                      setRoomsModalFocusCode(true);
+                      setRoomsModalOpen(true);
+                    }}
+                    icon={<KeyRound className="h-4 w-4" />}
+                    className={
+                      isMobileLandscape
+                        ? 'min-w-0 min-h-[38px] px-2 text-xs gap-1.5'
+                        : 'min-w-0 min-h-[46px] px-2.5 sm:px-4 text-xs sm:text-sm gap-1.5 sm:gap-2'
+                    }
+                  >
+                    {t.joinByCode}
+                  </GameButton>
+                </div>
+
+                <div
+                  className={`grid grid-cols-2 animate-ui-pop-in min-w-0 ${
+                    isMobileLandscape ? 'gap-1.5' : 'gap-2 sm:gap-2.5'
+                  }`}
+                  style={{ animationDelay: '240ms' }}
+                >
+                  <GameButton
+                    variant="lacquer"
+                    size={isMobileLandscape ? 'sm' : 'md'}
+                    fullWidth
+                    onClick={() => openCodex()}
+                    icon={<BookOpen className="h-4 w-4" />}
+                    className={
+                      isMobileLandscape
+                        ? 'min-w-0 min-h-[36px] px-2 text-xs gap-1.5'
+                        : 'min-w-0 min-h-[42px] px-2.5 sm:px-3.5 text-xs sm:text-sm gap-1.5 sm:gap-2'
+                    }
+                  >
+                    {t.codex}
+                  </GameButton>
+
+                  <GameButton
+                    variant="lacquer"
+                    size={isMobileLandscape ? 'sm' : 'md'}
+                    fullWidth
+                    onClick={() => openSettings()}
+                    icon={<Settings className="h-4 w-4" />}
+                    className={
+                      isMobileLandscape
+                        ? 'min-w-0 min-h-[36px] px-2 text-xs gap-1.5'
+                        : 'min-w-0 min-h-[42px] px-2.5 sm:px-3.5 text-xs sm:text-sm gap-1.5 sm:gap-2'
+                    }
+                  >
+                    {t.settings}
+                  </GameButton>
                 </div>
               </div>
+            </section>
 
-              {/* 2-Stroke SVG Ornate Rule */}
-              <svg
-                viewBox="0 0 360 12"
-                fill="none"
-                aria-hidden="true"
-                className="w-full max-w-[320px] h-3"
-              >
-                <line x1="0" y1="4" x2="360" y2="4" stroke="#E5B33A" strokeWidth="2.5" />
-                <line x1="0" y1="9" x2="240" y2="9" stroke="#D4A548" strokeOpacity="0.6" strokeWidth="1.2" />
-                <polygon points="10,0 14,4 10,8 6,4" fill="#FCE8A6" stroke="#241C14" strokeWidth="1" />
-              </svg>
-
-              <p className="font-mono-code text-xs font-bold text-[#F7DA7E]/90">
-                {t.gameTagline}
-              </p>
+            {/* Center-Right Interactive Paper-Craft Role Card Deck (Zero AI Cover) */}
+            <div className="w-full flex-1 min-w-0 flex items-center justify-center">
+              <InteractiveRoleCardDeck
+                variant="hero"
+                playerName={playerName.trim() || t.unnamed}
+                characterLabel={selectedCharacterLabel}
+                characterPortraitUrl={selectedCharacterPortraitUrl}
+                onOpenStudio={() => setStudioModalOpen(true)}
+                onOpenCodex={openCodex}
+              />
             </div>
-
-            {/* Staggered Action Stack (60ms stagger) */}
-            <div className="flex flex-col gap-2.5">
-              <div className="animate-ui-pop-in" style={{ animationDelay: '60ms' }}>
-                <GameButton
-                  variant="gold"
-                  size="xl"
-                  fullWidth
-                  disabled={!connected}
-                  onClick={() => setCreateModalOpen(true)}
-                  icon={<Plus className="h-4 w-4 stroke-[2.6]" />}
-                >
-                  {t.createRoom}
-                </GameButton>
-              </div>
-
-              <div className="animate-ui-pop-in" style={{ animationDelay: '120ms' }}>
-                <GameButton
-                  variant="jade"
-                  size="lg"
-                  fullWidth
-                  disabled={!connected}
-                  onClick={() => {
-                    setRoomsModalFocusCode(false);
-                    setRoomsModalOpen(true);
-                  }}
-                  icon={<Compass className="h-4 w-4" />}
-                  badge={publicRooms.length}
-                >
-                  {t.publicRooms}
-                </GameButton>
-              </div>
-
-              <div
-                className="grid grid-cols-2 gap-2.5 animate-ui-pop-in"
-                style={{ animationDelay: '180ms' }}
-              >
-                <GameButton
-                  variant="lacquer"
-                  size="lg"
-                  fullWidth
-                  onClick={() => setStudioModalOpen(true)}
-                  icon={<Sparkles className="h-4 w-4" />}
-                >
-                  {t.characterStudio}
-                </GameButton>
-
-                <GameButton
-                  variant="lacquer"
-                  size="lg"
-                  fullWidth
-                  disabled={!connected}
-                  onClick={() => {
-                    setRoomsModalFocusCode(true);
-                    setRoomsModalOpen(true);
-                  }}
-                  icon={<KeyRound className="h-4 w-4" />}
-                >
-                  {t.joinByCode}
-                </GameButton>
-              </div>
-
-              <div
-                className="grid grid-cols-2 gap-2.5 animate-ui-pop-in"
-                style={{ animationDelay: '240ms' }}
-              >
-                <GameButton
-                  variant="lacquer"
-                  size="md"
-                  fullWidth
-                  onClick={() => openCodex()}
-                  icon={<BookOpen className="h-4 w-4" />}
-                >
-                  {t.codex}
-                </GameButton>
-
-                <GameButton
-                  variant="lacquer"
-                  size="md"
-                  fullWidth
-                  onClick={() => openSettings()}
-                  icon={<Settings className="h-4 w-4" />}
-                >
-                  {t.settings}
-                </GameButton>
-              </div>
-            </div>
-          </section>
-
-          {/* Center-Right Interactive Paper-Craft Role Card Deck (Zero AI Cover) */}
-          <div className="w-full lg:flex-1 min-w-0 flex items-center justify-center">
-            <InteractiveRoleCardDeck
-              variant="hero"
-              playerName={playerName.trim() || t.unnamed}
-              characterLabel={selectedCharacterLabel}
-              characterPortraitUrl={selectedCharacterPortraitUrl}
-              onOpenStudio={() => setStudioModalOpen(true)}
-              onOpenCodex={openCodex}
-            />
-          </div>
           </div>
         </div>
 
@@ -854,6 +961,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 size="sm"
                 onClick={() => setCreateIsPublic(true)}
                 icon={<Globe className="h-3.5 w-3.5" />}
+                className="min-h-[42px] min-w-0 px-2"
               >
                 {t.publicMode}
               </GameButton>
@@ -862,6 +970,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 size="sm"
                 onClick={() => setCreateIsPublic(false)}
                 icon={<Lock className="h-3.5 w-3.5" />}
+                className="min-h-[42px] min-w-0 px-2"
               >
                 {t.privateMode}
               </GameButton>
@@ -915,7 +1024,12 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           tone="gold"
           size="full"
           footer={
-            <GameButton variant="gold" size="sm" onClick={() => setStudioModalOpen(false)}>
+            <GameButton
+              variant="gold"
+              size="sm"
+              onClick={() => setStudioModalOpen(false)}
+              className="min-h-[40px] px-5"
+            >
               {t.done}
             </GameButton>
           }
@@ -940,191 +1054,235 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   // STATE B: FULL-SCREEN WAITING ROOM (100vw x 100dvh, Panel-Only Scroll)
   // ============================================================================
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-[var(--bg-lacquer-deep)] text-[var(--ui-text)] flex flex-col p-2.5 sm:p-4 gap-3 pt-safe pb-safe">
-      {/* Top Room Header Bar */}
-      <GamePanel
-        as="header"
-        variant="elevated"
-        noPadding
-        className="shrink-0 px-3 py-2.5"
+    <div
+      style={{ height: 'var(--app-height, 100dvh)' }}
+      className="relative h-dvh w-full max-w-[100vw] overflow-hidden overflow-x-hidden bg-[var(--bg-lacquer-deep)] text-[var(--ui-text)] flex flex-col px-safe pt-safe pb-safe"
+    >
+      <div
+        className={`flex flex-1 min-h-0 min-w-0 flex-col ${
+          isMobileLandscape ? 'px-0.5 py-1 gap-1.5' : 'px-0.5 py-1 sm:p-2.5 gap-2 sm:gap-3'
+        }`}
       >
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <GoldWolfCrest size={34} />
-            <h1 className="font-display text-base sm:text-lg font-extrabold truncate max-w-[210px] sm:max-w-[280px]">
-              {room.roomName}
-            </h1>
-
-            {isHost ? (
-              <GameButton
-                variant={room.isPublic ? 'jade' : 'lacquer'}
-                size="xs"
-                disabled={!connected || isUpdatingVisibility}
-                onClick={() => onUpdateVisibility(!room.isPublic, room.roomName)}
-                icon={room.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+        {/* Top Room Header Bar */}
+        <GamePanel
+          as="header"
+          variant="elevated"
+          noPadding
+          className={`shrink-0 min-w-0 overflow-hidden ${
+            isMobileLandscape ? 'px-2.5 py-1.5' : 'px-2.5 py-2 sm:px-3.5 sm:py-2.5'
+          }`}
+        >
+          <div
+            className={`flex min-w-0 ${
+              isMobileLandscape
+                ? 'flex-row flex-wrap items-center justify-between gap-1.5'
+                : 'flex-col gap-2 lg:flex-row lg:items-center lg:justify-between'
+            }`}
+          >
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+              <GoldWolfCrest size={isMobileLandscape ? 26 : 32} />
+              <h1
+                className={`font-display font-extrabold truncate min-w-0 ${
+                  isMobileLandscape
+                    ? 'text-sm max-w-[140px] sm:max-w-[200px]'
+                    : 'text-sm sm:text-lg max-w-[155px] min-[400px]:max-w-[210px] sm:max-w-[280px]'
+                }`}
               >
-                {room.isPublic ? t.publicMode : t.privateMode}
-              </GameButton>
-            ) : (
+                {room.roomName}
+              </h1>
+
               <GameBadge
-                variant={room.isPublic ? 'jade' : 'neutral'}
-                size="xs"
-                icon={room.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                variant="gold"
+                size={isMobileLandscape ? 'xs' : 'sm'}
+                className="font-mono-code tracking-wider shrink-0"
               >
-                {room.isPublic ? t.publicMode : t.privateMode}
+                #{room.roomCode}
               </GameBadge>
-            )}
 
-            <GameBadge variant="gold" size="md" className="font-mono-code tracking-wider">
-              #{room.roomCode}
-            </GameBadge>
-
-            <GameButton
-              variant="lacquer"
-              size="xs"
-              onClick={() => void handleCopyCode()}
-              icon={copiedCode ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-            >
-              {copiedCode ? t.copied : t.copyCode}
-            </GameButton>
-
-            <GameButton
-              variant="lacquer"
-              size="xs"
-              onClick={() => void handleCopyInviteLink()}
-              icon={copiedLink ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}
-            >
-              {copiedLink ? t.copied : t.copyInvite}
-            </GameButton>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-1.5 lg:justify-end">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <VoiceAudioControls
-                room={room}
-                myPlayerId={myPlayerId ?? ''}
-                voiceSnapshot={voiceSnapshot}
-                gameVolume={gameVolume}
-                onToggleMic={onToggleMic}
-                onSelectDevice={onSelectDevice}
-                onChangeMicGain={onChangeMicGain}
-                onChangeVoiceVolume={onChangeVoiceVolume}
-                onChangeGameVolume={onChangeGameVolume}
-                onTogglePeerLocalMute={onTogglePeerLocalMute}
-              />
+              {isHost ? (
+                <GameButton
+                  variant={room.isPublic ? 'jade' : 'lacquer'}
+                  size="xs"
+                  disabled={!connected || isUpdatingVisibility}
+                  onClick={() => onUpdateVisibility(!room.isPublic, room.roomName)}
+                  icon={room.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                  className={isMobileLandscape ? 'min-h-[32px]' : 'min-h-[36px] sm:min-h-[30px]'}
+                >
+                  {room.isPublic ? t.publicMode : t.privateMode}
+                </GameButton>
+              ) : (
+                <GameBadge
+                  variant={room.isPublic ? 'jade' : 'neutral'}
+                  size="xs"
+                  icon={room.isPublic ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
+                >
+                  {room.isPublic ? t.publicMode : t.privateMode}
+                </GameBadge>
+              )}
 
               <GameButton
                 variant="lacquer"
-                size="sm"
-                onClick={() => setStudioDrawerOpen(true)}
-                icon={<Sparkles className="h-3.5 w-3.5" />}
+                size="xs"
+                onClick={() => void handleCopyCode()}
+                icon={copiedCode ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                className={isMobileLandscape ? 'min-h-[32px]' : 'min-h-[36px] sm:min-h-[30px]'}
               >
-                {t.characterStudio}
+                {copiedCode ? t.copied : t.copyCode}
               </GameButton>
 
               <GameButton
                 variant="lacquer"
-                size="sm"
-                onClick={() => openSettings()}
-                aria-label={t.settings}
-                title={t.settings}
-                className="w-9 px-0"
+                size="xs"
+                onClick={() => void handleCopyInviteLink()}
+                icon={copiedLink ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}
+                className={isMobileLandscape ? 'min-h-[32px]' : 'min-h-[36px] sm:min-h-[30px]'}
               >
-                <Settings className="h-4 w-4" />
+                {copiedLink ? t.copied : t.copyInvite}
               </GameButton>
 
-              <GameButton
-                variant="vermilion"
-                size="sm"
-                loading={isLeavingRoom}
-                onClick={() => setLeaveConfirmOpen(true)}
-                icon={<LogOut className="h-3.5 w-3.5" />}
-              >
-                {t.leaveRoom}
-              </GameButton>
+              {fullscreenToggleBtn}
             </div>
 
-            {isHost ? (
-              <div className="flex items-center gap-2">
-                {playerCount < MIN_PLAYERS && (
-                  <GameBadge variant="gold" size="xs" icon={<AlertCircle className="h-3 w-3" />}>
-                    {playerCount}/{MIN_PLAYERS}
-                  </GameBadge>
-                )}
+            <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0 lg:justify-end">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <VoiceAudioControls
+                  room={room}
+                  myPlayerId={myPlayerId ?? ''}
+                  voiceSnapshot={voiceSnapshot}
+                  gameVolume={gameVolume}
+                  onToggleMic={onToggleMic}
+                  onSelectDevice={onSelectDevice}
+                  onChangeMicGain={onChangeMicGain}
+                  onChangeVoiceVolume={onChangeVoiceVolume}
+                  onChangeGameVolume={onChangeGameVolume}
+                  onTogglePeerLocalMute={onTogglePeerLocalMute}
+                />
+
                 <GameButton
-                  variant="gold"
+                  variant="lacquer"
                   size="sm"
-                  loading={isStartingGame}
-                  disabled={!canStart || isStartingGame}
-                  onClick={handleStartGameSafe}
-                  icon={<Play className="h-3.5 w-3.5 fill-current" />}
+                  onClick={() => setStudioDrawerOpen(true)}
+                  icon={<Sparkles className="h-3.5 w-3.5" />}
+                  className={isMobileLandscape ? 'min-h-[34px] px-2' : 'min-h-[38px] sm:min-h-[34px]'}
                 >
-                  {t.startMatch}
+                  {t.characterStudio}
+                </GameButton>
+
+                <GameButton
+                  variant="lacquer"
+                  size="sm"
+                  onClick={() => openSettings()}
+                  aria-label={t.settings}
+                  title={t.settings}
+                  className={
+                    isMobileLandscape
+                      ? 'h-[34px] w-[34px] px-0 shrink-0'
+                      : 'h-[38px] w-[38px] sm:h-[34px] sm:w-[34px] px-0 shrink-0'
+                  }
+                >
+                  <Settings className="h-4 w-4" />
+                </GameButton>
+
+                <GameButton
+                  variant="vermilion"
+                  size="sm"
+                  loading={isLeavingRoom}
+                  onClick={() => setLeaveConfirmOpen(true)}
+                  icon={<LogOut className="h-3.5 w-3.5" />}
+                  className={isMobileLandscape ? 'min-h-[34px] px-2' : 'min-h-[38px] sm:min-h-[34px]'}
+                >
+                  {t.leaveRoom}
                 </GameButton>
               </div>
-            ) : (
-              <GameBadge variant="gold" size="md" pulse>
-                {playerCount < MIN_PLAYERS
-                  ? `${playerCount}/${MIN_PLAYERS}+`
-                  : 'Chờ chủ phòng'}
-              </GameBadge>
-            )}
+
+              {isHost ? (
+                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                  {playerCount < MIN_PLAYERS && (
+                    <GameBadge variant="gold" size="xs" icon={<AlertCircle className="h-3 w-3" />}>
+                      {playerCount}/{MIN_PLAYERS}
+                    </GameBadge>
+                  )}
+                  <GameButton
+                    variant="gold"
+                    size="sm"
+                    loading={isStartingGame}
+                    disabled={!canStart || isStartingGame}
+                    onClick={handleStartGameSafe}
+                    icon={<Play className="h-3.5 w-3.5 fill-current" />}
+                    className={
+                      isMobileLandscape
+                        ? 'min-h-[34px] px-3'
+                        : 'min-h-[40px] sm:min-h-[36px] px-3.5'
+                    }
+                  >
+                    {t.startMatch}
+                  </GameButton>
+                </div>
+              ) : (
+                <GameBadge variant="gold" size={isMobileLandscape ? 'sm' : 'md'} pulse className="shrink-0">
+                  {playerCount < MIN_PLAYERS
+                    ? `${playerCount}/${MIN_PLAYERS}+`
+                    : 'Chờ chủ phòng'}
+                </GameBadge>
+              )}
+            </div>
           </div>
+        </GamePanel>
+
+        {/* Waiting Room Tabs */}
+        <div className="shrink-0 min-w-0 w-full sm:w-auto flex justify-center sm:justify-start">
+          <GameTabs
+            tabs={waitingTabs}
+            activeTab={waitingTab}
+            onChange={setWaitingTab}
+            size={isMobileLandscape ? 'sm' : 'md'}
+            ariaLabel="Phòng chờ"
+            className="w-full sm:w-auto [&_[role=tab]]:flex-1 sm:[&_[role=tab]]:flex-initial [&_[role=tab]]:min-w-0 [&_[role=tab]]:px-2 sm:[&_[role=tab]]:px-3.5 [&_[role=tab]]:text-xs sm:[&_[role=tab]]:text-sm"
+          />
         </div>
-      </GamePanel>
 
-      {/* Waiting Room Tabs */}
-      <div className="shrink-0 flex justify-center sm:justify-start">
-        <GameTabs
-          tabs={waitingTabs}
-          activeTab={waitingTab}
-          onChange={setWaitingTab}
-          size="md"
-          ariaLabel="Phòng chờ"
-        />
+        {/* Scrollable Active Tab Body */}
+        <main className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain custom-scrollbar pr-0.5">
+          {waitingTab === 'members' && (
+            <WaitingRoomMembers
+              room={room}
+              myPlayerId={myPlayerId}
+              isHost={isHost}
+              connected={connected}
+              voiceSnapshot={voiceSnapshot}
+              publicUrl={publicUrl}
+              copiedCode={copiedCode}
+              copiedLink={copiedLink}
+              onCopyCode={() => void handleCopyCode()}
+              onCopyInviteLink={() => void handleCopyInviteLink()}
+              onAddBot={onAddBot}
+              onRemoveBot={onRemoveBot}
+            />
+          )}
+
+          {waitingTab === 'roles' && (
+            <LobbyRoleSetup
+              settings={room.settings}
+              setupSummary={room.setupSummary}
+              playerCount={playerCount}
+              isHost={isHost}
+              onUpdateSettings={onUpdateSettings}
+              onApplyPreset={onApplyPreset}
+              onRerollRoles={onRerollRoles}
+              onAutoFillHybrid={onAutoFillHybrid}
+              onImportConfig={onImportConfig}
+            />
+          )}
+
+          {waitingTab === 'settings' && (
+            <RoomSettingsPanel
+              room={room}
+              isHost={isHost}
+              onUpdateSettings={onUpdateSettings}
+            />
+          )}
+        </main>
       </div>
-
-      {/* Scrollable Active Tab Body */}
-      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain custom-scrollbar pr-0.5">
-        {waitingTab === 'members' && (
-          <WaitingRoomMembers
-            room={room}
-            myPlayerId={myPlayerId}
-            isHost={isHost}
-            connected={connected}
-            voiceSnapshot={voiceSnapshot}
-            publicUrl={publicUrl}
-            copiedCode={copiedCode}
-            copiedLink={copiedLink}
-            onCopyCode={() => void handleCopyCode()}
-            onCopyInviteLink={() => void handleCopyInviteLink()}
-            onAddBot={onAddBot}
-            onRemoveBot={onRemoveBot}
-          />
-        )}
-
-        {waitingTab === 'roles' && (
-          <LobbyRoleSetup
-            settings={room.settings}
-            setupSummary={room.setupSummary}
-            playerCount={playerCount}
-            isHost={isHost}
-            onUpdateSettings={onUpdateSettings}
-            onApplyPreset={onApplyPreset}
-            onRerollRoles={onRerollRoles}
-            onAutoFillHybrid={onAutoFillHybrid}
-            onImportConfig={onImportConfig}
-          />
-        )}
-
-        {waitingTab === 'settings' && (
-          <RoomSettingsPanel
-            room={room}
-            isHost={isHost}
-            onUpdateSettings={onUpdateSettings}
-          />
-        )}
-      </main>
 
       {/* In-Room Character Studio Drawer */}
       <GameDrawer
@@ -1133,10 +1291,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
         side="right"
         title={t.characterStudio}
         icon={<Sparkles className="h-4 w-4" />}
-        className="sm:max-w-[520px]"
+        className="w-full max-w-[100vw] sm:max-w-[520px]"
         footer={
           <div className="flex justify-end">
-            <GameButton variant="gold" size="sm" onClick={() => setStudioDrawerOpen(false)}>
+            <GameButton
+              variant="gold"
+              size="sm"
+              onClick={() => setStudioDrawerOpen(false)}
+              className="min-h-[40px] px-5"
+            >
               {t.done}
             </GameButton>
           </div>
@@ -1175,6 +1338,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               size="sm"
               disabled={isLeavingRoom}
               onClick={() => setLeaveConfirmOpen(false)}
+              className="min-h-[40px] px-4"
             >
               {t.stay}
             </GameButton>
@@ -1187,15 +1351,16 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 if (isLeavingRoom) return;
                 onLeaveRoom();
               }}
+              className="min-h-[40px] px-4"
             >
               {t.leaveRoom}
             </GameButton>
           </>
         }
       >
-        <div className="flex items-center justify-between gap-2 text-sm font-bold">
-          <span className="truncate">{room.roomName}</span>
-          <GameBadge variant="gold" size="sm" className="font-mono-code">
+        <div className="flex items-center justify-between gap-2 text-sm font-bold min-w-0">
+          <span className="truncate min-w-0">{room.roomName}</span>
+          <GameBadge variant="gold" size="sm" className="font-mono-code shrink-0">
             #{room.roomCode}
           </GameBadge>
         </div>

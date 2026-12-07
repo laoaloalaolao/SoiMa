@@ -29,7 +29,7 @@ import {
 } from './BlenderAccessories3D';
 import { AuraEffects3D } from './AuraEffects3D';
 import type { SkillBoneAnchors } from './SignatureSummons3D';
-import { applyRealtimeClothWind } from './clothWindPhysics';
+import { applyRealtimeClothWind, initClothWindRig } from './clothWindPhysics';
 import { KurumiWeaponProp3D } from './KurumiWeapons3D';
 
 export interface BlenderAvatar3DProps {
@@ -437,6 +437,9 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
         }
       });
 
+      // Capture clean rest-pose cape/cloth axes before AnimationMixer applies any clip keyframes
+      initClothWindRig(normalized.scene);
+
     return () => {
         originalMaterials.forEach((mat, mesh) => {
           mesh.material = mat;
@@ -749,7 +752,7 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
               isGhost={isGhost}
               reducedMotion={reducedMotion}
               position={[0.055, 0.025, 0]}
-              rotation={[Math.PI, 0, 0]}
+              rotation={[-Math.PI / 2, Math.PI / 2, 0]}
               scale={1}
             />,
             leftHandBone
@@ -762,7 +765,7 @@ export const BlenderAvatar3D: React.FC<BlenderAvatar3DProps> = React.memo(
               isGhost={isGhost}
               reducedMotion={reducedMotion}
               position={[0.055, 0.025, 0]}
-              rotation={[0, 0, Math.PI]}
+              rotation={[Math.PI / 2, Math.PI / 2, 0]}
               scale={1}
             />,
             rightHandBone

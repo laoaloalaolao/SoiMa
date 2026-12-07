@@ -186,6 +186,11 @@ export interface GameAppContextValue {
   openSettings?: () => void;
   openCodex?: () => void;
   openPauseMenu?: () => void;
+  isMobileTouch?: boolean;
+  isMobileLandscape?: boolean;
+  isFullscreen?: boolean;
+  canFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 export interface GameAppResolvedContextValue
@@ -202,6 +207,11 @@ export interface GameAppResolvedContextValue
         | 'openSettings'
         | 'openCodex'
         | 'openPauseMenu'
+        | 'isMobileTouch'
+        | 'isMobileLandscape'
+        | 'isFullscreen'
+        | 'canFullscreen'
+        | 'onToggleFullscreen'
       >
     >,
     Omit<
@@ -216,6 +226,11 @@ export interface GameAppResolvedContextValue
       | 'openSettings'
       | 'openCodex'
       | 'openPauseMenu'
+      | 'isMobileTouch'
+      | 'isMobileLandscape'
+      | 'isFullscreen'
+      | 'canFullscreen'
+      | 'onToggleFullscreen'
     > {}
 
 const DEFAULT_GAME_APP_CONTEXT: GameAppResolvedContextValue = {
@@ -237,6 +252,11 @@ const DEFAULT_GAME_APP_CONTEXT: GameAppResolvedContextValue = {
   openSettings: () => {},
   openCodex: () => {},
   openPauseMenu: () => {},
+  isMobileTouch: false,
+  isMobileLandscape: false,
+  isFullscreen: false,
+  canFullscreen: false,
+  onToggleFullscreen: () => {},
 };
 
 const GameAppContext = createContext<GameAppResolvedContextValue>(DEFAULT_GAME_APP_CONTEXT);
@@ -324,6 +344,11 @@ export const GameAppProvider: React.FC<{
       openSettings: value.openSettings ?? noop,
       openCodex: value.openCodex ?? noop,
       openPauseMenu: value.openPauseMenu ?? noop,
+      isMobileTouch: value.isMobileTouch ?? false,
+      isMobileLandscape: value.isMobileLandscape ?? false,
+      isFullscreen: value.isFullscreen ?? false,
+      canFullscreen: value.canFullscreen ?? false,
+      onToggleFullscreen: value.onToggleFullscreen ?? noop,
     }),
     [
       value,

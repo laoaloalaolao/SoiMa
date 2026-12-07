@@ -106,6 +106,7 @@ export interface AvatarPreview3DProps {
   onSelectEmote?: (emoteId: AuraEmoteId) => void;
   emoteMusicSnapshot?: EmoteMusicSnapshot;
   compactLayout?: boolean;
+  stageHeightClass?: string;
 }
 
 interface BloodMoonSigilRingProps {
@@ -597,6 +598,8 @@ interface CameraControlBarProps {
   autoRotate: boolean;
   isFullscreen: boolean;
   compactLayout?: boolean;
+  isMobileTouch?: boolean;
+  isMobileLandscape?: boolean;
   reducedMotion: boolean;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -612,6 +615,8 @@ const CameraControlBar: React.FC<CameraControlBarProps> = React.memo(
     autoRotate,
     isFullscreen,
     compactLayout = false,
+    isMobileTouch = false,
+    isMobileLandscape = false,
     reducedMotion,
     onZoomIn,
     onZoomOut,
@@ -621,135 +626,18 @@ const CameraControlBar: React.FC<CameraControlBarProps> = React.memo(
     onOpenFullscreen,
   }) => {
     const toolBtnBase =
-      'inline-flex items-center justify-center rounded-lg border-2 font-bold transition-transform active:translate-y-[1px] focus-visible:outline-none';
+      'inline-flex items-center justify-center rounded-lg border-2 font-bold select-none touch-manipulation transition-transform active:translate-y-[1px] focus-visible:outline-none';
 
-    const horizontalRow = (
+    const showFullscreenBtn = !isFullscreen && Boolean(onOpenFullscreen);
+
+    const mobileTouchDock = (
       <div
         role="toolbar"
         aria-label="Điều khiển góc nhìn 3D"
-        className={`pointer-events-auto flex items-center gap-1 overflow-x-auto max-w-full rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] p-1 shadow-paper-sm ${
-          compactLayout || isFullscreen ? 'flex' : 'flex md:hidden'
-        }`}
+        className="pointer-events-auto w-full min-w-0 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] p-1.5 shadow-paper-sm space-y-1.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-1.5"
       >
-        <button
-          type="button"
-          onClick={onZoomIn}
-          aria-label="Phóng to (Zoom In)"
-          title="Phóng to"
-          className={`${toolBtnBase} h-8 w-8 shrink-0 border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]`}
-        >
-          <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          onClick={onZoomOut}
-          aria-label="Thu nhỏ (Zoom Out)"
-          title="Thu nhỏ"
-          className={`${toolBtnBase} h-8 w-8 shrink-0 border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]`}
-        >
-          <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-
-        <span className="mx-0.5 h-5 w-0.5 shrink-0 bg-[var(--ink-hairline)]" aria-hidden="true" />
-
-        {PRESET_ORDER.map((presetId) => {
-          const cfg = CAMERA_PRESETS[presetId];
-          const active = activePreset === presetId;
-          return (
-            <button
-              key={presetId}
-              type="button"
-              aria-pressed={active}
-              onClick={() => onSelectPreset(presetId)}
-              data-keep-ink={active ? 'true' : undefined}
-              className={`${toolBtnBase} h-8 shrink-0 px-2.5 text-[11px] whitespace-nowrap ${
-                active
-                  ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
-                  : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:bg-[var(--paper-ivory)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              {cfg.label}
-            </button>
-          );
-        })}
-
-        <span className="mx-0.5 h-5 w-0.5 shrink-0 bg-[var(--ink-hairline)]" aria-hidden="true" />
-
-        <button
-          type="button"
-          onClick={onToggleAutoRotate}
-          disabled={reducedMotion}
-          aria-pressed={autoRotate && !reducedMotion}
-          aria-label={autoRotate ? 'Tạm dừng tự xoay' : 'Bật tự xoay'}
-          title={reducedMotion ? 'Đã tắt theo cài đặt giảm chuyển động' : autoRotate ? 'Tạm dừng tự xoay' : 'Bật tự xoay'}
-          className={`${toolBtnBase} h-8 w-8 shrink-0 ${
-            autoRotate && !reducedMotion
-              ? 'border-[var(--border-ink)] bg-[var(--jade-paper)] text-[var(--jade-ink)]'
-              : 'border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-          } disabled:opacity-45`}
-        >
-          {autoRotate && !reducedMotion ? (
-            <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-          ) : (
-            <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={onResetView}
-          aria-label="Đặt lại góc nhìn"
-          title="Đặt lại góc nhìn"
-          className={`${toolBtnBase} h-8 w-8 shrink-0 border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-secondary)] hover:bg-[var(--paper-gold-tint)] hover:text-[var(--ink-primary)]`}
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-
-        {!isFullscreen && onOpenFullscreen && (
-          <button
-            type="button"
-            onClick={onOpenFullscreen}
-            aria-label="Xem toàn màn hình"
-            title="Xem toàn màn hình"
-            data-keep-ink="true"
-            className={`${toolBtnBase} h-8 w-8 shrink-0 border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs`}
-          >
-            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-    );
-
-    const desktopVerticalPill = (
-      <div
-        role="toolbar"
-        aria-label="Điều khiển góc nhìn 3D"
-        className="pointer-events-auto absolute right-2.5 top-1/2 z-10 hidden -translate-y-1/2 flex-col gap-1.5 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] p-1.5 shadow-paper-md md:flex"
-      >
-        <div className="grid grid-cols-2 gap-1">
-          <button
-            type="button"
-            onClick={onZoomIn}
-            aria-label="Phóng to (Zoom In)"
-            title="Phóng to"
-            className={`${toolBtnBase} h-8 w-8 border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]`}
-          >
-            <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={onZoomOut}
-            aria-label="Thu nhỏ (Zoom Out)"
-            title="Thu nhỏ"
-            className={`${toolBtnBase} h-8 w-8 border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]`}
-          >
-            <ZoomOut className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className="h-0.5 w-full bg-[var(--ink-hairline)]" aria-hidden="true" />
-
-        <div className="flex flex-col gap-1">
+        {/* Camera Angle Presets (3 comfortable >=42px buttons on 360px) */}
+        <div className="grid grid-cols-3 gap-1.5 sm:contents">
           {PRESET_ORDER.map((presetId) => {
             const cfg = CAMERA_PRESETS[presetId];
             const active = activePreset === presetId;
@@ -760,7 +648,7 @@ const CameraControlBar: React.FC<CameraControlBarProps> = React.memo(
                 aria-pressed={active}
                 onClick={() => onSelectPreset(presetId)}
                 data-keep-ink={active ? 'true' : undefined}
-                className={`${toolBtnBase} min-h-[32px] w-full px-2 text-[11px] whitespace-nowrap ${
+                className={`${toolBtnBase} min-h-[42px] min-w-0 px-2 sm:px-3 text-xs whitespace-nowrap truncate ${
                   active
                     ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
                     : 'border-[var(--ink-hairline)] bg-[var(--paper-ivory)] text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:text-[var(--ink-primary)]'
@@ -772,9 +660,36 @@ const CameraControlBar: React.FC<CameraControlBarProps> = React.memo(
           })}
         </div>
 
-        <div className="h-0.5 w-full bg-[var(--ink-hairline)]" aria-hidden="true" />
+        <span
+          className="hidden sm:inline-block mx-0.5 h-6 w-0.5 shrink-0 bg-[var(--ink-hairline)]"
+          aria-hidden="true"
+        />
 
-        <div className="grid grid-cols-2 gap-1">
+        {/* Zoom / AutoRotate / Reset / Lightbox Fullscreen (>=42px touch targets) */}
+        <div
+          className={`grid gap-1.5 sm:contents ${
+            showFullscreenBtn ? 'grid-cols-5' : 'grid-cols-4'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={onZoomIn}
+            aria-label="Phóng to (Zoom In)"
+            title="Phóng to"
+            className={`${toolBtnBase} min-h-[42px] min-w-[42px] px-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]`}
+          >
+            <ZoomIn className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onZoomOut}
+            aria-label="Thu nhỏ (Zoom Out)"
+            title="Thu nhỏ"
+            className={`${toolBtnBase} min-h-[42px] min-w-[42px] px-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]`}
+          >
+            <ZoomOut className="h-4 w-4" aria-hidden="true" />
+          </button>
+
           <button
             type="button"
             onClick={onToggleAutoRotate}
@@ -788,16 +703,125 @@ const CameraControlBar: React.FC<CameraControlBarProps> = React.memo(
                   ? 'Tạm dừng tự xoay'
                   : 'Bật tự xoay'
             }
-            className={`${toolBtnBase} h-8 w-8 ${
+            className={`${toolBtnBase} min-h-[42px] min-w-[42px] px-2 ${
               autoRotate && !reducedMotion
                 ? 'border-[var(--border-ink)] bg-[var(--jade-paper)] text-[var(--jade-ink)]'
                 : 'border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             } disabled:opacity-45`}
           >
             {autoRotate && !reducedMotion ? (
-              <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+              <Pause className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RotateCw className="h-4 w-4" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onResetView}
+            aria-label="Đặt lại góc nhìn"
+            title="Đặt lại góc nhìn"
+            className={`${toolBtnBase} min-h-[42px] min-w-[42px] px-2 border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-secondary)] hover:bg-[var(--paper-gold-tint)] hover:text-[var(--ink-primary)]`}
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+          </button>
+
+          {showFullscreenBtn && (
+            <button
+              type="button"
+              onClick={onOpenFullscreen}
+              aria-label="Xem toàn màn hình"
+              title="Xem toàn màn hình"
+              data-keep-ink="true"
+              className={`${toolBtnBase} min-h-[42px] min-w-[42px] px-2 border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs`}
+            >
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+
+    const desktopVerticalPill = (
+      <div
+        role="toolbar"
+        aria-label="Điều khiển góc nhìn 3D"
+        className={`pointer-events-auto absolute right-2.5 top-1/2 z-10 -translate-y-1/2 flex-col gap-1.5 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] p-1.5 shadow-paper-md ${
+          isFullscreen && isMobileLandscape ? 'flex' : 'hidden md:flex'
+        }`}
+      >
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={onZoomIn}
+            aria-label="Phóng to (Zoom In)"
+            title="Phóng to"
+            className={`${toolBtnBase} min-h-[40px] min-w-[40px] border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]`}
+          >
+            <ZoomIn className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onZoomOut}
+            aria-label="Thu nhỏ (Zoom Out)"
+            title="Thu nhỏ"
+            className={`${toolBtnBase} min-h-[40px] min-w-[40px] border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]`}
+          >
+            <ZoomOut className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="h-0.5 w-full bg-[var(--ink-hairline)]" aria-hidden="true" />
+
+        <div className="flex flex-col gap-1.5">
+          {PRESET_ORDER.map((presetId) => {
+            const cfg = CAMERA_PRESETS[presetId];
+            const active = activePreset === presetId;
+            return (
+              <button
+                key={presetId}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onSelectPreset(presetId)}
+                data-keep-ink={active ? 'true' : undefined}
+                className={`${toolBtnBase} min-h-[40px] w-full px-2.5 text-xs whitespace-nowrap ${
+                  active
+                    ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
+                    : 'border-[var(--ink-hairline)] bg-[var(--paper-ivory)] text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {cfg.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="h-0.5 w-full bg-[var(--ink-hairline)]" aria-hidden="true" />
+
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={onToggleAutoRotate}
+            disabled={reducedMotion}
+            aria-pressed={autoRotate && !reducedMotion}
+            aria-label={autoRotate ? 'Tạm dừng tự xoay' : 'Bật tự xoay'}
+            title={
+              reducedMotion
+                ? 'Đã tắt theo cài đặt giảm chuyển động'
+                : autoRotate
+                  ? 'Tạm dừng tự xoay'
+                  : 'Bật tự xoay'
+            }
+            className={`${toolBtnBase} min-h-[40px] min-w-[40px] ${
+              autoRotate && !reducedMotion
+                ? 'border-[var(--border-ink)] bg-[var(--jade-paper)] text-[var(--jade-ink)]'
+                : 'border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            } disabled:opacity-45`}
+          >
+            {autoRotate && !reducedMotion ? (
+              <Pause className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <RotateCw className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
           <button
@@ -805,50 +829,45 @@ const CameraControlBar: React.FC<CameraControlBarProps> = React.memo(
             onClick={onResetView}
             aria-label="Đặt lại góc nhìn"
             title="Đặt lại góc nhìn"
-            className={`${toolBtnBase} h-8 w-8 border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-secondary)] hover:bg-[var(--paper-gold-tint)] hover:text-[var(--ink-primary)]`}
+            className={`${toolBtnBase} min-h-[40px] min-w-[40px] border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-secondary)] hover:bg-[var(--paper-gold-tint)] hover:text-[var(--ink-primary)]`}
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
 
-        {!isFullscreen && onOpenFullscreen && (
+        {showFullscreenBtn && (
           <button
             type="button"
             onClick={onOpenFullscreen}
             aria-label="Xem toàn màn hình"
             title="Xem toàn màn hình"
             data-keep-ink="true"
-            className={`${toolBtnBase} min-h-[34px] w-full gap-1 border-[var(--border-solid-btn)] bg-[var(--gold-main)] px-2 text-[11px] text-[#241C14] shadow-paper-xs`}
+            className={`${toolBtnBase} min-h-[40px] w-full gap-1.5 border-[var(--border-solid-btn)] bg-[var(--gold-main)] px-2.5 text-xs text-[#241C14] shadow-paper-xs`}
           >
-            <Maximize2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <Maximize2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Phóng to</span>
           </button>
         )}
       </div>
     );
 
-    if (compactLayout) {
+    if (compactLayout || (!isFullscreen && (isMobileTouch || isMobileLandscape))) {
+      return mobileTouchDock;
+    }
+
+    if (isFullscreen) {
+      if (isMobileLandscape) {
+        return desktopVerticalPill;
+      }
       return (
-        <div className="pointer-events-none flex justify-center">
-          {horizontalRow}
-        </div>
+        <>
+          <div className="md:hidden w-full">{mobileTouchDock}</div>
+          {desktopVerticalPill}
+        </>
       );
     }
 
-    return (
-      <>
-        <div
-          className={
-            isFullscreen
-              ? 'pointer-events-none flex justify-center md:hidden'
-              : 'pointer-events-none absolute inset-x-2.5 top-14 z-10 flex justify-center md:hidden'
-          }
-        >
-          {horizontalRow}
-        </div>
-        {desktopVerticalPill}
-      </>
-    );
+    return desktopVerticalPill;
   }
 );
 
@@ -863,8 +882,16 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
     onSelectEmote,
     emoteMusicSnapshot,
     compactLayout = false,
+    stageHeightClass,
   }) => {
-    const { triggerCutIn } = useGameApp();
+    const {
+      triggerCutIn,
+      isMobileTouch,
+      isMobileLandscape,
+    } = useGameApp() as ReturnType<typeof useGameApp> & {
+      isMobileTouch?: boolean;
+      isMobileLandscape?: boolean;
+    };
 
     const [uncontrolledMode, setUncontrolledMode] = useState<'human' | 'wolf'>('human');
     const [localAppearanceOverride, setLocalAppearanceOverride] =
@@ -1117,7 +1144,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
           onClick={() => handleModeSelect('human')}
           aria-pressed={!isWolfMode}
           data-keep-ink={!isWolfMode ? 'true' : undefined}
-          className={`min-h-[34px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-extrabold transition-colors ${
+          className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1 text-xs font-extrabold touch-manipulation transition-colors ${
             !isWolfMode
               ? 'border-2 border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
               : 'border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -1133,7 +1160,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
           type="button"
           onClick={() => handleModeSelect('wolf')}
           aria-pressed={isWolfMode}
-          className={`min-h-[34px] inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-[11px] font-extrabold transition-colors ${
+          className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1 text-xs font-extrabold touch-manipulation transition-colors ${
             isWolfMode
               ? 'border-2 border-[var(--border-solid-btn)] bg-[var(--vermilion-fill)] text-white shadow-paper-xs'
               : 'border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--vermilion-ink)]'
@@ -1148,21 +1175,38 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
       </div>
     );
 
+    const resolvedStageHeightClass =
+      stageHeightClass ??
+      (isMobileLandscape
+        ? 'h-[220px]'
+        : compactLayout
+          ? 'h-[240px] sm:h-[260px]'
+          : 'h-[240px] sm:h-[320px]');
+
+    const useExternalMobileDock = Boolean(
+      compactLayout || isMobileTouch || isMobileLandscape
+    );
+
     const lightboxContent = isFullscreen ? (
       <div
         key="avatar-showcase-lightbox"
         role="dialog"
         aria-modal="true"
         aria-label="Trình xem mô hình 3D toàn màn hình"
-        className={`fixed inset-0 z-50 flex flex-col overflow-hidden text-[var(--text-on-stage)] animate-modal-backdrop-in ${
+        style={{ height: 'var(--app-height, 100dvh)' }}
+        className={`fixed inset-0 z-50 flex h-dvh w-full max-w-[100vw] flex-col overflow-hidden overflow-x-hidden px-safe pt-safe pb-safe text-[var(--text-on-stage)] animate-modal-backdrop-in ${
           isWolfMode
             ? 'bg-[radial-gradient(ellipse_at_top,rgba(229,179,58,0.16),transparent_52%),radial-gradient(ellipse_at_bottom,rgba(201,59,43,0.34),transparent_60%),linear-gradient(to_bottom,#2A1714,#120B09)]'
             : 'bg-[radial-gradient(ellipse_at_top,rgba(247,218,126,0.18),transparent_55%),radial-gradient(ellipse_at_bottom,rgba(212,165,72,0.12),transparent_60%),linear-gradient(to_bottom,#251F18,#120F0C)]'
         }`}
       >
         {/* Top Bar */}
-        <div className="pointer-events-none relative z-20 flex flex-wrap items-center justify-between gap-2 px-3 pt-3 sm:px-6 sm:pt-4">
-          <div className="pointer-events-auto flex flex-wrap items-center gap-2">
+        <div
+          className={`pointer-events-none relative z-20 flex flex-wrap items-center justify-between gap-2 min-w-0 shrink-0 ${
+            isMobileLandscape ? 'px-0.5 pt-0.5' : 'px-0.5 pt-1 sm:px-4 sm:pt-2'
+          }`}
+        >
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2 min-w-0">
             {modeToggleCluster}
 
             {dualFormMeta && !isWolfMode && (
@@ -1171,14 +1215,15 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
                 variant="vermilion"
                 onClick={handleToggleDualFormInLightbox}
                 leftIcon={<RefreshCw className="h-3.5 w-3.5 shrink-0" />}
+                className="min-h-[42px] px-3"
               >
-                <span className="truncate max-w-[180px]">
+                <span className="truncate max-w-[150px] sm:max-w-[180px]">
                   {dualFormMeta.forms[currentFormIndex].label}
                 </span>
               </GameButton>
             )}
 
-            <div className="hidden sm:inline-flex items-center gap-2 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] px-3 py-1.5 text-xs shadow-paper-sm">
+            <div className="hidden md:inline-flex items-center gap-2 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] px-3 py-1.5 text-xs shadow-paper-sm">
               <span className="max-w-[160px] truncate font-extrabold text-[var(--ink-primary)]">
                 {displayName}
               </span>
@@ -1189,7 +1234,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
             </div>
           </div>
 
-          <div className="pointer-events-auto flex items-center gap-2">
+          <div className="pointer-events-auto flex items-center gap-2 shrink-0">
             {onRandomize && (
               <GameButton
                 size="sm"
@@ -1197,6 +1242,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
                 onClick={onRandomize}
                 leftIcon={<Dices className="h-4 w-4 text-[var(--gold-text)]" />}
                 aria-label="Ngẫu nhiên ngoại hình"
+                className="min-h-[42px] min-w-[42px] px-3"
               >
                 <span className="hidden sm:inline">Ngẫu nhiên</span>
               </GameButton>
@@ -1209,32 +1255,40 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
               leftIcon={<X className="h-4 w-4" />}
               aria-label="Đóng xem toàn màn hình (Esc)"
               title="Đóng (Esc)"
+              className="min-h-[42px] min-w-[42px] px-3"
             >
               <span className="hidden sm:inline">Đóng</span>
             </GameButton>
           </div>
         </div>
 
-        {/* Mobile Camera Control Bar row */}
-        <div className="pointer-events-none relative z-20 mt-2 px-3 md:hidden">
-          <CameraControlBar
-            activePreset={activePreset}
-            autoRotate={autoRotate}
-            isFullscreen
-            reducedMotion={reducedMotion}
-            onZoomIn={handleZoomIn}
-            onZoomOut={handleZoomOut}
-            onSelectPreset={handleSelectPreset}
-            onToggleAutoRotate={handleToggleAutoRotate}
-            onResetView={handleResetView}
-          />
-        </div>
+        {/* Mobile Portrait Camera Control Bar row (in mobile landscape it docks vertically on the right) */}
+        {!isMobileLandscape && (
+          <div className="pointer-events-none relative z-20 mt-1.5 px-0.5 md:hidden shrink-0">
+            <CameraControlBar
+              activePreset={activePreset}
+              autoRotate={autoRotate}
+              isFullscreen
+              isMobileTouch={Boolean(isMobileTouch)}
+              isMobileLandscape={false}
+              reducedMotion={reducedMotion}
+              onZoomIn={handleZoomIn}
+              onZoomOut={handleZoomOut}
+              onSelectPreset={handleSelectPreset}
+              onToggleAutoRotate={handleToggleAutoRotate}
+              onResetView={handleResetView}
+            />
+          </div>
+        )}
 
         {/* Center Full-Viewport 3D Stage */}
-        <div className="relative flex-1 min-h-0 w-full">
+        <div
+          style={{ touchAction: 'none' }}
+          className="relative flex-1 min-h-0 w-full touch-none select-none"
+        >
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute left-1/2 top-1/2 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${
+            className={`pointer-events-none absolute left-1/2 top-1/2 h-64 w-64 sm:h-80 sm:w-80 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${
               isWolfMode
                 ? 'border-[#C93B2B]/30'
                 : 'border-[#E5B33A]/25'
@@ -1242,6 +1296,8 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
           />
 
           <Canvas
+            className="touch-none"
+            style={{ touchAction: 'none' }}
             frameloop={isPageHidden ? 'never' : 'always'}
             dpr={[1, 1.5]}
             camera={{ fov: 40, position: CAMERA_PRESETS[activePreset].position }}
@@ -1261,12 +1317,14 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
             />
           </Canvas>
 
-          {/* Desktop Right-Side Camera Bar */}
-          <div className="hidden md:block">
+          {/* Desktop & Mobile-Landscape Right-Side Camera Bar */}
+          <div className={isMobileLandscape ? 'block' : 'hidden md:block'}>
             <CameraControlBar
               activePreset={activePreset}
               autoRotate={autoRotate}
               isFullscreen
+              isMobileTouch={Boolean(isMobileTouch)}
+              isMobileLandscape={Boolean(isMobileLandscape)}
               reducedMotion={reducedMotion}
               onZoomIn={handleZoomIn}
               onZoomOut={handleZoomOut}
@@ -1277,15 +1335,27 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
           </div>
 
           {/* Subtle bottom-right interaction hint */}
-          <div className="pointer-events-none absolute bottom-2 right-3 hidden items-center gap-1.5 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)] shadow-paper-xs sm:flex">
-            <Rotate3d className="h-3.5 w-3.5 text-[var(--gold-text)]" aria-hidden="true" />
-            <span>Kéo xoay · Cuộn zoom · Esc thoát</span>
-          </div>
+          {!isMobileLandscape && (
+            <div className="pointer-events-none absolute bottom-2 right-3 hidden items-center gap-1.5 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-secondary)] shadow-paper-xs sm:flex">
+              <Rotate3d className="h-3.5 w-3.5 text-[var(--gold-text)]" aria-hidden="true" />
+              <span>Kéo xoay · Chụm/cuộn zoom · Esc thoát</span>
+            </div>
+          )}
         </div>
 
         {/* Bottom Quick Aura Pose & Signature Ultimate Strip */}
-        <div className="relative z-20 mx-auto w-full max-w-5xl px-3 pb-3 sm:px-6 sm:pb-4">
-          <div className="anime-paper-surface rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] p-2.5 sm:p-3 shadow-paper-lg space-y-2">
+        <div
+          className={`relative z-20 mx-auto w-full max-w-5xl min-w-0 shrink-0 ${
+            isMobileLandscape ? 'px-0.5 pb-0.5' : 'px-0.5 pb-1 sm:px-4 sm:pb-2'
+          }`}
+        >
+          <div
+            className={`anime-paper-surface rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] shadow-paper-lg ${
+              isMobileLandscape
+                ? 'max-h-[34dvh] overflow-y-auto custom-scrollbar p-2 space-y-1.5'
+                : 'p-2.5 sm:p-3 space-y-2'
+            }`}
+          >
             {/* Active Music / Stop Emote Status Row */}
             {activeEmoteMeta && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border-2 border-[var(--border-gold)] bg-[var(--paper-gold-tint)] px-3 py-1.5">
@@ -1301,6 +1371,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
                   variant="vermilion"
                   onClick={handleStopLightboxEmote}
                   leftIcon={<Square className="h-3 w-3 fill-current" />}
+                  className="min-h-[40px] px-3"
                 >
                   Dừng
                 </GameButton>
@@ -1308,8 +1379,8 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
             )}
 
             {/* Aura Pose Row */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 custom-scrollbar">
-              <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-muted)] pr-1">
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 custom-scrollbar">
+              <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-muted)] pr-0.5">
                 Aura Pose:
               </span>
               {AURA_POSE_OPTIONS.map((option) => {
@@ -1327,7 +1398,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
                       });
                       handleModeSelect('human');
                     }}
-                    className={`min-h-[34px] shrink-0 inline-flex items-center gap-1.5 rounded-lg border-2 px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    className={`min-h-[40px] sm:min-h-[42px] shrink-0 inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1 text-xs font-bold touch-manipulation transition-colors ${
                       active
                         ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
                         : 'border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]'
@@ -1345,8 +1416,8 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
             </div>
 
             {/* Signature Ultimate & Quick Emotes Row */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-0.5 custom-scrollbar">
-              <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-[var(--gold-text)] pr-1">
+            <div className="flex items-center gap-2 overflow-x-auto pt-0.5 custom-scrollbar">
+              <span className="shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-[var(--gold-text)] pr-0.5">
                 Chiêu Cuối &amp; Emote:
               </span>
               {exclusiveEmotes.map((option) => {
@@ -1359,7 +1430,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
                     aria-pressed={active}
                     data-keep-ink={active ? 'true' : undefined}
                     onClick={() => handleTriggerLightboxEmote(option.value)}
-                    className={`min-h-[34px] shrink-0 inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1 text-xs font-extrabold transition-colors ${
+                    className={`min-h-[40px] sm:min-h-[42px] shrink-0 inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1 text-xs font-extrabold touch-manipulation transition-colors ${
                       active
                         ? 'border-[var(--border-solid-btn)] bg-[var(--gold-main)] text-[#241C14] shadow-paper-xs'
                         : 'border-[var(--border-gold)] bg-[var(--paper-gold-tint)] text-[var(--gold-text)] hover:border-[var(--border-ink)]'
@@ -1385,7 +1456,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleTriggerLightboxEmote(option.value)}
-                    className={`min-h-[34px] shrink-0 inline-flex items-center gap-1.5 rounded-lg border-2 px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    className={`min-h-[40px] sm:min-h-[42px] shrink-0 inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1 text-xs font-bold touch-manipulation transition-colors ${
                       active
                         ? 'border-[var(--border-ink)] bg-[var(--jade-paper)] text-[var(--jade-ink)] shadow-paper-xs'
                         : 'border-[var(--border-ink)] bg-[var(--paper-ivory)] text-[var(--ink-primary)] hover:bg-[var(--paper-gold-tint)]'
@@ -1408,42 +1479,50 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
 
     return (
       <>
-        <div
-          className={`relative h-full w-full min-h-[224px] overflow-hidden rounded-xl border-2 shadow-paper-md transition-colors duration-300 ${stageBackdropClass}`}
-        >
-          {/* Subtle brass halo accent */}
+        <div className="flex w-full min-w-0 flex-col gap-2">
+          {/* 3D Canvas Stage Box */}
           <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute left-1/2 top-1/2 h-48 w-48 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${
-              isWolfMode ? 'border-[#C93B2B]/30' : 'border-[#E5B33A]/25'
-            }`}
-          />
+            className={`relative w-full min-h-[200px] ${resolvedStageHeightClass} overflow-hidden rounded-xl border-2 shadow-paper-md transition-colors duration-300 ${stageBackdropClass}`}
+          >
+            {/* Subtle brass halo accent */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute left-1/2 top-1/2 h-44 w-44 sm:h-48 sm:w-48 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${
+                isWolfMode ? 'border-[#C93B2B]/30' : 'border-[#E5B33A]/25'
+              }`}
+            />
 
-          {!isFullscreen && (
-            <Canvas
-              frameloop={isPageHidden ? 'never' : 'always'}
-              dpr={[1, 1.5]}
-              camera={{ fov: 40, position: CAMERA_PRESETS.full.position }}
-              shadows
-            >
-              <PreviewLights isWolfMode={isWolfMode} />
-              <PreviewStage
-                appearance={effectiveAppearance}
-                previewMode={activePreviewMode}
-                reducedMotion={reducedMotion}
-              />
-              <PreviewCameraController
-                command={cameraCommand}
-                initialPreset="full"
-                autoRotate={autoRotate}
-                reducedMotion={reducedMotion}
-              />
-            </Canvas>
-          )}
+            {!isFullscreen && (
+              <div
+                style={{ touchAction: 'none' }}
+                className="absolute inset-0 touch-none select-none"
+              >
+                <Canvas
+                  className="touch-none"
+                  style={{ touchAction: 'none' }}
+                  frameloop={isPageHidden ? 'never' : 'always'}
+                  dpr={[1, 1.5]}
+                  camera={{ fov: 40, position: CAMERA_PRESETS.full.position }}
+                  shadows
+                >
+                  <PreviewLights isWolfMode={isWolfMode} />
+                  <PreviewStage
+                    appearance={effectiveAppearance}
+                    previewMode={activePreviewMode}
+                    reducedMotion={reducedMotion}
+                  />
+                  <PreviewCameraController
+                    command={cameraCommand}
+                    initialPreset="full"
+                    autoRotate={autoRotate}
+                    reducedMotion={reducedMotion}
+                  />
+                </Canvas>
+              </div>
+            )}
 
-          {/* Top Overlay Controls + Compact Mobile Camera Bar */}
-          <div className="pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
+            {/* Top Overlay Controls (Mode Switch + Randomize) */}
+            <div className="pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between gap-2 min-w-0">
               {modeToggleCluster}
 
               {onRandomize && (
@@ -1453,7 +1532,7 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
                   onClick={onRandomize}
                   aria-label="Ngẫu nhiên ngoại hình"
                   title="Ngẫu nhiên ngoại hình"
-                  className="pointer-events-auto"
+                  className="pointer-events-auto min-h-[40px] min-w-[40px] px-2.5 shrink-0"
                   leftIcon={<Dices className="h-4 w-4 text-[var(--gold-text)]" />}
                 >
                   <span className="hidden sm:inline lg:hidden xl:inline whitespace-nowrap">
@@ -1463,12 +1542,12 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
               )}
             </div>
 
-            {compactLayout && (
+            {/* Desktop Right-Side Vertical Camera Pill (only on md+ non-compact non-touch/landscape) */}
+            {!useExternalMobileDock && (
               <CameraControlBar
                 activePreset={activePreset}
                 autoRotate={autoRotate}
                 isFullscreen={false}
-                compactLayout
                 reducedMotion={reducedMotion}
                 onZoomIn={handleZoomIn}
                 onZoomOut={handleZoomOut}
@@ -1478,14 +1557,58 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
                 onOpenFullscreen={() => setIsFullscreen(true)}
               />
             )}
+
+            {/* Bottom Overlay: Active Aura Badges + Name + Model/Skin/Wolf Badge */}
+            <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 flex items-end justify-between gap-2 min-w-0">
+              <div className="hidden xl:block xl:w-28" aria-hidden="true" />
+
+              <div className="mx-auto flex max-w-full min-w-0 flex-col items-center gap-1">
+                {(activePoseMeta || activeEmoteMeta) && !isMobileLandscape && (
+                  <div className="flex flex-wrap items-center justify-center gap-1 max-w-full">
+                    {activePoseMeta && (
+                      <GameBadge variant="paper" size="xs" icon={<Sparkles className="h-2.5 w-2.5" />}>
+                        <span className="truncate max-w-[110px]">{activePoseMeta.label}</span>
+                      </GameBadge>
+                    )}
+                    {activeEmoteMeta && (
+                      <GameBadge variant="gold" size="xs" icon={<Music className="h-2.5 w-2.5" />}>
+                        <span className="truncate max-w-[110px]">{activeEmoteMeta.label}</span>
+                      </GameBadge>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex max-w-full min-w-0 items-center gap-1.5 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)]/95 px-2.5 py-1 text-xs shadow-paper-sm">
+                  <span className="max-w-[100px] truncate font-extrabold tracking-wide text-[var(--ink-primary)] sm:max-w-[150px]">
+                    {displayName}
+                  </span>
+                  <span className="h-3.5 w-0.5 shrink-0 bg-[var(--ink-hairline)]" aria-hidden="true" />
+                  <GameBadge
+                    variant={isWolfMode ? 'vermilion' : activeSkinMeta ? 'jade' : 'gold'}
+                    size="xs"
+                    className="max-w-[135px] sm:max-w-[160px] truncate"
+                  >
+                    {activeBadgeLabel}
+                  </GameBadge>
+                </div>
+              </div>
+
+              <div className="hidden shrink-0 items-center gap-1 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink-secondary)] shadow-paper-xs xl:flex">
+                <Rotate3d className="h-3 w-3 text-[var(--gold-text)]" aria-hidden="true" />
+                <span className="whitespace-nowrap">Kéo xoay · Cuộn zoom</span>
+              </div>
+            </div>
           </div>
 
-          {/* Non-compact Camera Control Bar */}
-          {!compactLayout && (
+          {/* Mobile / Touch / Compact Camera Preset & Zoom Dock (below 3D Canvas — zero overlap!) */}
+          <div className={useExternalMobileDock ? 'block w-full min-w-0' : 'block md:hidden w-full min-w-0'}>
             <CameraControlBar
               activePreset={activePreset}
               autoRotate={autoRotate}
               isFullscreen={false}
+              compactLayout
+              isMobileTouch={Boolean(isMobileTouch)}
+              isMobileLandscape={Boolean(isMobileLandscape)}
               reducedMotion={reducedMotion}
               onZoomIn={handleZoomIn}
               onZoomOut={handleZoomOut}
@@ -1494,47 +1617,6 @@ export const AvatarPreview3D: React.FC<AvatarPreview3DProps> = React.memo(
               onResetView={handleResetView}
               onOpenFullscreen={() => setIsFullscreen(true)}
             />
-          )}
-
-          {/* Bottom Overlay: Active Aura Badges + Name + Model/Skin/Wolf Badge & Zoom Hint */}
-          <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex items-end justify-between gap-2">
-            <div className="hidden sm:block sm:w-28 lg:hidden xl:block xl:w-28" aria-hidden="true" />
-
-            <div className="mx-auto flex max-w-full min-w-0 flex-col items-center gap-1">
-              {(activePoseMeta || activeEmoteMeta) && (
-                <div className="flex flex-wrap items-center justify-center gap-1">
-                  {activePoseMeta && (
-                    <GameBadge variant="paper" size="sm" icon={<Sparkles className="h-2.5 w-2.5" />}>
-                      <span className="truncate max-w-[120px]">{activePoseMeta.label}</span>
-                    </GameBadge>
-                  )}
-                  {activeEmoteMeta && (
-                    <GameBadge variant="gold" size="sm" icon={<Music className="h-2.5 w-2.5" />}>
-                      <span className="truncate max-w-[120px]">{activeEmoteMeta.label}</span>
-                    </GameBadge>
-                  )}
-                </div>
-              )}
-
-              <div className="flex max-w-full min-w-0 items-center gap-1.5 rounded-xl border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] px-3 py-1 text-xs shadow-paper-sm">
-                <span className="max-w-[115px] truncate font-extrabold tracking-wide text-[var(--ink-primary)] sm:max-w-[155px]">
-                  {displayName}
-                </span>
-                <span className="h-3.5 w-0.5 shrink-0 bg-[var(--ink-hairline)]" aria-hidden="true" />
-                <GameBadge
-                  variant={isWolfMode ? 'vermilion' : activeSkinMeta ? 'jade' : 'gold'}
-                  size="sm"
-                  className="max-w-[150px] truncate"
-                >
-                  {activeBadgeLabel}
-                </GameBadge>
-              </div>
-            </div>
-
-            <div className="hidden shrink-0 items-center gap-1 rounded-lg border-2 border-[var(--border-ink)] bg-[var(--paper-cream)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink-secondary)] shadow-paper-xs sm:flex lg:hidden xl:flex">
-              <Rotate3d className="h-3 w-3 text-[var(--gold-text)]" aria-hidden="true" />
-              <span className="whitespace-nowrap">Kéo xoay · Cuộn zoom</span>
-            </div>
           </div>
         </div>
 

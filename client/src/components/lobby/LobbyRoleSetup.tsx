@@ -268,19 +268,19 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
         {
           id: 'ROLES',
           label: 'Vai trò',
-          icon: <Sliders className="h-3.5 w-3.5" />,
+          icon: <Sliders className="hidden min-[390px]:block h-3.5 w-3.5" />,
           badge: `${setupSummary.totalSlots}/${setupSummary.targetPlayers}`,
         },
         {
           id: 'EVENTS',
           label: 'Sự kiện',
-          icon: <Zap className="h-3.5 w-3.5" />,
+          icon: <Zap className="hidden min-[390px]:block h-3.5 w-3.5" />,
           badge: ALL_GAME_EVENTS.length,
         },
         {
           id: 'CONFIG',
           label: 'Lưu / Nạp',
-          icon: <Download className="h-3.5 w-3.5" />,
+          icon: <Download className="hidden min-[390px]:block h-3.5 w-3.5" />,
         },
       ],
       [setupSummary.targetPlayers, setupSummary.totalSlots]
@@ -378,7 +378,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
           )
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-3 min-w-0 overflow-x-hidden">
           <GameTabs
             tabs={setupTabs}
             activeTab={activeTab}
@@ -386,12 +386,13 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
             size="sm"
             fullWidth
             ariaLabel="Cấu hình vai trò"
+            className="[&_[role=tab]]:min-h-[40px] [&_[role=tab]]:min-w-0 [&_[role=tab]]:px-2 sm:[&_[role=tab]]:px-3 [&_[role=tab]]:text-xs"
           />
 
           {activeTab === 'ROLES' && (
-            <div className="space-y-3 animate-ui-pop-in">
+            <div className="space-y-3 animate-ui-pop-in min-w-0">
               {/* Balance Meter & 3-Faction Breakdown */}
-              <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-3 space-y-2.5">
+              <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 sm:p-3 space-y-2.5 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <GameBadge variant={balanceBadge.variant} size="sm">
@@ -443,25 +444,25 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
-                  <div className="rounded-[8px] border-2 border-[#1F8260] bg-[#DDF5E9] dark:bg-[#13251F] px-2.5 py-1.5 text-center">
-                    <div className="text-[11px] font-bold text-[#145940] dark:text-[#4ED1A0]">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                  <div className="min-w-0 rounded-[8px] border-2 border-[#1F8260] bg-[#DDF5E9] dark:bg-[#13251F] px-1.5 sm:px-2.5 py-1.5 text-center">
+                    <div className="truncate text-[11px] font-bold text-[#145940] dark:text-[#4ED1A0]">
                       Dân Làng
                     </div>
                     <div className="font-mono-code text-base font-extrabold tabular-nums text-[#145940] dark:text-[#6EE7B7]">
                       {factionCounts.villager}
                     </div>
                   </div>
-                  <div className="rounded-[8px] border-2 border-[#C93B2B] bg-[#FDE4DE] dark:bg-[#2A1716] px-2.5 py-1.5 text-center">
-                    <div className="text-[11px] font-bold text-[#8F2318] dark:text-[#F87171]">
+                  <div className="min-w-0 rounded-[8px] border-2 border-[#C93B2B] bg-[#FDE4DE] dark:bg-[#2A1716] px-1.5 sm:px-2.5 py-1.5 text-center">
+                    <div className="truncate text-[11px] font-bold text-[#8F2318] dark:text-[#F87171]">
                       Ma Sói
                     </div>
                     <div className="font-mono-code text-base font-extrabold tabular-nums text-[#8F2318] dark:text-[#FCA5A5]">
                       {factionCounts.wolf}
                     </div>
                   </div>
-                  <div className="rounded-[8px] border-2 border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114] px-2.5 py-1.5 text-center">
-                    <div className="text-[11px] font-bold text-[#8F5E08] dark:text-[#F3CA68]">
+                  <div className="min-w-0 rounded-[8px] border-2 border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114] px-1.5 sm:px-2.5 py-1.5 text-center">
+                    <div className="truncate text-[11px] font-bold text-[#8F5E08] dark:text-[#F3CA68]">
                       Phe Thứ 3
                     </div>
                     <div className="font-mono-code text-base font-extrabold tabular-nums text-[#8F5E08] dark:text-[#F7DA7E]">
@@ -492,7 +493,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
               ) : (
                 <>
                   {/* Mode Switcher */}
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1.5 min-w-0">
                     {MODE_OPTIONS.map((mode) => (
                       <GameButton
                         key={mode.id}
@@ -502,13 +503,14 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                         onClick={() => isHost && onUpdateSettings({ setupMode: mode.id })}
                         icon={
                           mode.id === 'AUTO' ? (
-                            <Sparkles className="h-3.5 w-3.5" />
+                            <Sparkles className="hidden min-[380px]:block h-3.5 w-3.5" />
                           ) : mode.id === 'HYBRID' ? (
-                            <Pin className="h-3.5 w-3.5" />
+                            <Pin className="hidden min-[380px]:block h-3.5 w-3.5" />
                           ) : (
-                            <Sliders className="h-3.5 w-3.5" />
+                            <Sliders className="hidden min-[380px]:block h-3.5 w-3.5" />
                           )
                         }
+                        className="min-h-[42px] min-w-0 px-1.5 sm:px-3 text-xs gap-1 sm:gap-1.5"
                       >
                         {mode.label}
                       </GameButton>
@@ -517,9 +519,9 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
 
                   {/* AUTO MODE */}
                   {settings.setupMode === 'AUTO' && (
-                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-                      <div className="space-y-2.5 lg:col-span-6">
-                        <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-1 gap-3 lg:grid-cols-12 min-w-0">
+                      <div className="space-y-2.5 lg:col-span-6 min-w-0">
+                        <div className="grid grid-cols-3 gap-1.5 min-w-0">
                           {AUTO_STYLE_OPTIONS.map((style) => (
                             <GameButton
                               key={style.id}
@@ -532,18 +534,20 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                                 setSelectedPreset(null);
                                 onUpdateSettings({ autoStyle: style.id });
                               }}
+                              className="min-h-[42px] min-w-0 px-1.5 sm:px-2.5 text-xs"
                             >
                               {style.label}
                             </GameButton>
                           ))}
                         </div>
 
-                        <div className="grid grid-cols-3 gap-1.5">
+                        <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-1.5 min-w-0">
                           {PRESET_OPTIONS.map((preset) => (
                             <GameButton
                               key={preset.id}
                               variant={selectedPreset === preset.id ? 'jade' : 'lacquer'}
                               size="sm"
+                              fullWidth
                               disabled={!isHost || isApplyingPreset}
                               title={preset.subtitle}
                               onClick={() => {
@@ -551,6 +555,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                                 setSelectedPreset(preset.id);
                                 onApplyPreset(preset.id);
                               }}
+                              className="min-h-[42px] min-w-0 px-2.5 text-xs"
                             >
                               {preset.label}
                             </GameButton>
@@ -565,13 +570,14 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                           disabled={!isHost || isRerolling}
                           onClick={onRerollRoles}
                           icon={<RefreshCw className="h-3.5 w-3.5" />}
+                          className="min-h-[42px]"
                         >
                           Đổi bộ bài
                         </GameButton>
                       </div>
 
-                      <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-3 lg:col-span-6">
-                        <div className="mb-2 flex items-center justify-between">
+                      <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-3 lg:col-span-6 min-w-0">
+                        <div className="mb-2 flex items-center justify-between gap-2">
                           <span className="font-display text-xs font-extrabold uppercase tracking-wider text-[#584836] dark:text-[#C6B9A4]">
                             Bộ bài hiện tại
                           </span>
@@ -584,13 +590,13 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                             <div
                               key={role}
                               title={info.description}
-                              className="inline-flex items-center gap-1.5 rounded-[7px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914] px-2 py-1 text-xs font-bold shadow-paper-badge"
+                              className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-[7px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914] px-2.5 py-1.5 text-xs font-bold shadow-paper-badge"
                             >
-                              <span style={{ color: info.color }}>
+                              <span style={{ color: info.color }} className="shrink-0">
                                 {renderRoleIconByKey(info.iconKey, 'h-3.5 w-3.5')}
                               </span>
-                              <span>{info.name}</span>
-                              <span className="font-mono-code font-extrabold text-[#8F5E08] dark:text-[#F3CA68]">
+                              <span className="truncate">{info.name}</span>
+                              <span className="font-mono-code font-extrabold text-[#8F5E08] dark:text-[#F3CA68] shrink-0">
                                 ×{count}
                               </span>
                             </div>
@@ -609,6 +615,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                           variant={factionFilter === opt.id ? 'gold' : 'lacquer'}
                           size="xs"
                           onClick={() => setFactionFilter(opt.id)}
+                          className="min-h-[40px] sm:min-h-[34px] px-3"
                         >
                           {opt.label}
                         </GameButton>
@@ -618,7 +625,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
 
                   {/* HYBRID MODE */}
                   {settings.setupMode === 'HYBRID' && (
-                    <div className="space-y-2.5">
+                    <div className="space-y-2.5 min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <GameButton
                           variant="gold"
@@ -627,6 +634,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                           disabled={!isHost || isAutoFilling}
                           onClick={onAutoFillHybrid}
                           icon={<Sparkles className="h-3.5 w-3.5" />}
+                          className="min-h-[42px]"
                         >
                           Tự điền & Cân bằng
                         </GameButton>
@@ -640,7 +648,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                         </div>
                       </div>
 
-                      <div className="grid max-h-[340px] grid-cols-1 gap-2 overflow-y-auto overscroll-contain custom-scrollbar pr-1 md:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 pr-0.5 md:max-h-[380px] md:overflow-y-auto md:overscroll-contain custom-scrollbar md:grid-cols-2">
                         {filteredRoles.map((role) => {
                           const info = ROLE_INFO[role];
                           const count = settings.roleCounts?.[role] ?? 0;
@@ -649,7 +657,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                           return (
                             <div
                               key={role}
-                              className={`rounded-[9px] border-2 px-3 py-2 shadow-paper-xs ${
+                              className={`min-w-0 rounded-[9px] border-2 px-3 py-2.5 shadow-paper-xs ${
                                 pinState === 'PIN'
                                   ? 'border-[#1F8260] bg-[#DDF5E9] dark:bg-[#13251F]'
                                   : pinState === 'BAN'
@@ -657,32 +665,37 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                                     : 'border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914]'
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex min-w-0 items-center gap-1.5">
-                                  <span style={{ color: info.color }} className="shrink-0">
-                                    {renderRoleIconByKey(info.iconKey, 'h-4 w-4')}
-                                  </span>
-                                  <span className="truncate font-display text-xs font-extrabold sm:text-sm">
-                                    {info.name}
-                                  </span>
-                                  <GameBadge
-                                    variant={info.weight > 0 ? 'jade' : info.weight < 0 ? 'vermilion' : 'neutral'}
-                                    size="xs"
-                                    className="font-mono-code"
-                                  >
-                                    {formatWeight(info.weight)}
-                                  </GameBadge>
-                                  <GameButton
-                                    variant="ghost"
-                                    size="xs"
-                                    onClick={() => setExpandedRoleInfo(showInfo ? null : role)}
-                                    aria-label={`Thông tin ${info.name}`}
-                                    className="h-7 w-7 px-0"
-                                  >
-                                    <Info className="h-3.5 w-3.5" />
-                                  </GameButton>
+                              <div className="flex items-center justify-between gap-2 min-w-0">
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <span style={{ color: info.color }} className="shrink-0">
+                                      {renderRoleIconByKey(info.iconKey, 'h-4 w-4')}
+                                    </span>
+                                    <span className="font-display text-xs font-extrabold leading-snug sm:text-sm break-words">
+                                      {info.name}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <GameBadge
+                                      variant={info.weight > 0 ? 'jade' : info.weight < 0 ? 'vermilion' : 'neutral'}
+                                      size="xs"
+                                      className="font-mono-code"
+                                    >
+                                      {formatWeight(info.weight)}
+                                    </GameBadge>
+                                    <GameButton
+                                      variant="ghost"
+                                      size="xs"
+                                      onClick={() => setExpandedRoleInfo(showInfo ? null : role)}
+                                      aria-label={`Thông tin ${info.name}`}
+                                      aria-expanded={showInfo}
+                                      className="min-h-[32px] px-2 text-[11px]"
+                                    >
+                                      <Info className="h-3.5 w-3.5" />
+                                    </GameButton>
+                                  </div>
                                 </div>
-                                <div className="flex shrink-0 items-center gap-1.5">
+                                <div className="flex shrink-0 items-center gap-2">
                                   <span className="font-mono-code text-xs font-extrabold tabular-nums">
                                     ×{count}
                                   </span>
@@ -699,11 +712,12 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                                     onClick={() => handleCyclePin(role)}
                                     icon={
                                       pinState === 'PIN' ? (
-                                        <Pin className="h-3 w-3" />
+                                        <Pin className="h-3.5 w-3.5" />
                                       ) : pinState === 'BAN' ? (
-                                        <Ban className="h-3 w-3" />
+                                        <Ban className="h-3.5 w-3.5" />
                                       ) : undefined
                                     }
+                                    className="min-h-[40px] px-3"
                                   >
                                     {pinState === 'PIN'
                                       ? 'Ghim'
@@ -714,7 +728,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                                 </div>
                               </div>
                               {showInfo && (
-                                <p className="mt-1.5 border-t border-[#CFC0A6] dark:border-[#3F3528] pt-1.5 text-[11px] text-[#584836] dark:text-[#C6B9A4]">
+                                <p className="mt-2 border-t border-[#CFC0A6] dark:border-[#3F3528] pt-1.5 text-xs text-[#584836] dark:text-[#C6B9A4] leading-relaxed">
                                   {info.description}
                                 </p>
                               )}
@@ -727,7 +741,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
 
                   {/* MANUAL MODE */}
                   {settings.setupMode === 'MANUAL' && (
-                    <div className="grid max-h-[360px] grid-cols-1 gap-2 overflow-y-auto overscroll-contain custom-scrollbar pr-1 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2 pr-0.5 md:max-h-[380px] md:overflow-y-auto md:overscroll-contain custom-scrollbar md:grid-cols-2">
                       {filteredRoles.map((role) => {
                         const info = ROLE_INFO[role];
                         const count = settings.roleCounts?.[role] ?? 0;
@@ -739,36 +753,41 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                         return (
                           <div
                             key={role}
-                            className={`rounded-[9px] border-2 px-3 py-2 shadow-paper-xs ${
+                            className={`min-w-0 rounded-[9px] border-2 px-3 py-2.5 shadow-paper-xs ${
                               count > 0
                                 ? 'border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114]'
                                 : 'border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914]'
                             }`}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex min-w-0 items-center gap-1.5">
-                                <span style={{ color: info.color }} className="shrink-0">
-                                  {renderRoleIconByKey(info.iconKey, 'h-4 w-4')}
-                                </span>
-                                <span className="truncate font-display text-xs font-extrabold sm:text-sm">
-                                  {info.name}
-                                </span>
-                                <GameBadge
-                                  variant={belowRec && count > 0 ? 'gold' : 'neutral'}
-                                  size="xs"
-                                  className="font-mono-code"
-                                >
-                                  {minRec}+N
-                                </GameBadge>
-                                <GameButton
-                                  variant="ghost"
-                                  size="xs"
-                                  onClick={() => setExpandedRoleInfo(showInfo ? null : role)}
-                                  aria-label={`Thông tin ${info.name}`}
-                                  className="h-7 w-7 px-0"
-                                >
-                                  <Info className="h-3.5 w-3.5" />
-                                </GameButton>
+                            <div className="flex items-center justify-between gap-2 min-w-0">
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex min-w-0 items-center gap-1.5">
+                                  <span style={{ color: info.color }} className="shrink-0">
+                                    {renderRoleIconByKey(info.iconKey, 'h-4 w-4')}
+                                  </span>
+                                  <span className="font-display text-xs font-extrabold leading-snug sm:text-sm break-words">
+                                    {info.name}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <GameBadge
+                                    variant={belowRec && count > 0 ? 'gold' : 'neutral'}
+                                    size="xs"
+                                    className="font-mono-code"
+                                  >
+                                    {minRec}+N
+                                  </GameBadge>
+                                  <GameButton
+                                    variant="ghost"
+                                    size="xs"
+                                    onClick={() => setExpandedRoleInfo(showInfo ? null : role)}
+                                    aria-label={`Thông tin ${info.name}`}
+                                    aria-expanded={showInfo}
+                                    className="min-h-[32px] px-2 text-[11px]"
+                                  >
+                                    <Info className="h-3.5 w-3.5" />
+                                  </GameButton>
+                                </div>
                               </div>
 
                               <div className="flex shrink-0 items-center gap-1.5">
@@ -778,11 +797,11 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                                   disabled={!isHost || count <= 0}
                                   onClick={() => handleAdjustManualCount(role, -1)}
                                   aria-label={`Giảm ${info.name}`}
-                                  className="h-8 w-8 px-0"
+                                  className="h-10 w-10 px-0 shrink-0"
                                 >
-                                  <Minus className="h-3.5 w-3.5" />
+                                  <Minus className="h-4 w-4" />
                                 </GameButton>
-                                <span className="w-5 text-center font-mono-code text-sm font-extrabold tabular-nums">
+                                <span className="min-w-[24px] text-center font-mono-code text-sm font-extrabold tabular-nums">
                                   {count}
                                 </span>
                                 <GameButton
@@ -791,14 +810,14 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                                   disabled={!isHost || count >= maxCount}
                                   onClick={() => handleAdjustManualCount(role, 1)}
                                   aria-label={`Tăng ${info.name}`}
-                                  className="h-8 w-8 px-0"
+                                  className="h-10 w-10 px-0 shrink-0"
                                 >
-                                  <Plus className="h-3.5 w-3.5" />
+                                  <Plus className="h-4 w-4" />
                                 </GameButton>
                               </div>
                             </div>
                             {showInfo && (
-                              <p className="mt-1.5 border-t border-[#CFC0A6] dark:border-[#3F3528] pt-1.5 text-[11px] text-[#584836] dark:text-[#C6B9A4]">
+                              <p className="mt-2 border-t border-[#CFC0A6] dark:border-[#3F3528] pt-1.5 text-xs text-[#584836] dark:text-[#C6B9A4] leading-relaxed">
                                 {info.description}
                               </p>
                             )}
@@ -813,28 +832,12 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
           )}
 
           {activeTab === 'EVENTS' && (
-            <div className="space-y-3 animate-ui-pop-in">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-3 py-2">
-                <span className="text-xs font-extrabold sm:text-sm">
-                  Sự kiện ngẫu nhiên
-                </span>
-                <div className="flex items-center gap-2">
-                  <div className="flex gap-1">
-                    {EVENT_FREQUENCY_OPTIONS.map((opt) => (
-                      <GameButton
-                        key={opt.value}
-                        variant={currentEventFreq === opt.value ? 'gold' : 'lacquer'}
-                        size="xs"
-                        disabled={!isHost || !eventsEnabled}
-                        title={opt.description}
-                        onClick={() =>
-                          isHost && onUpdateSettings({ eventFrequency: opt.value as EventFrequency })
-                        }
-                      >
-                        {opt.label}
-                      </GameButton>
-                    ))}
-                  </div>
+            <div className="space-y-3 animate-ui-pop-in min-w-0">
+              <div className="space-y-2 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-2.5 sm:px-3 sm:py-2.5 min-w-0">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <span className="text-xs font-extrabold sm:text-sm">
+                    Sự kiện ngẫu nhiên
+                  </span>
                   <ToggleSwitch
                     checked={eventsEnabled}
                     disabled={!isHost}
@@ -847,17 +850,35 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                     }
                   />
                 </div>
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-1.5 min-w-0">
+                  {EVENT_FREQUENCY_OPTIONS.map((opt) => (
+                    <GameButton
+                      key={opt.value}
+                      variant={currentEventFreq === opt.value ? 'gold' : 'lacquer'}
+                      size="xs"
+                      fullWidth
+                      disabled={!isHost || !eventsEnabled}
+                      title={opt.description}
+                      onClick={() =>
+                        isHost && onUpdateSettings({ eventFrequency: opt.value as EventFrequency })
+                      }
+                      className="min-h-[40px] sm:min-h-[34px] min-w-0 px-2"
+                    >
+                      {opt.label}
+                    </GameButton>
+                  ))}
+                </div>
               </div>
 
-              <div className="grid max-h-[320px] grid-cols-1 gap-2 overflow-y-auto overscroll-contain custom-scrollbar pr-1 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 pr-0.5 md:max-h-[360px] md:overflow-y-auto md:overscroll-contain custom-scrollbar md:grid-cols-2">
                 {ALL_GAME_EVENTS.map((eventId) => {
                   const ev = GAME_EVENTS[eventId];
                   return (
                     <div
                       key={eventId}
-                      className="rounded-[9px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914] p-2.5 shadow-paper-xs"
+                      className="min-w-0 rounded-[9px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914] p-2.5 shadow-paper-xs"
                     >
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2 min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">
                           {renderEventIcon(ev.iconKey, ev.color)}
                           <span className="truncate font-display text-xs font-extrabold">
@@ -867,6 +888,7 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                         <GameBadge
                           variant={ev.phaseType === 'NIGHT' ? 'vermilion' : 'gold'}
                           size="xs"
+                          className="shrink-0"
                         >
                           {ev.phaseType === 'NIGHT' ? 'Đêm' : 'Ngày'}
                         </GameBadge>
@@ -882,9 +904,9 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
           )}
 
           {activeTab === 'CONFIG' && (
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 animate-ui-pop-in">
-              <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-3 space-y-2.5">
-                <div className="flex items-center justify-between">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 animate-ui-pop-in min-w-0">
+              <div className="min-w-0 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-display text-xs font-extrabold uppercase tracking-wider">
                     Xuất cấu hình
                   </span>
@@ -894,7 +916,8 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                         variant="lacquer"
                         size="xs"
                         onClick={() => void handleCopy(exportCode, 'CODE')}
-                        icon={copiedTarget === 'CODE' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        icon={copiedTarget === 'CODE' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        className="min-h-[38px] px-2.5"
                       >
                         {copiedTarget === 'CODE' ? 'Đã chép' : 'MS3D'}
                       </GameButton>
@@ -902,7 +925,8 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                         variant="lacquer"
                         size="xs"
                         onClick={() => void handleCopy(exportJson, 'JSON')}
-                        icon={copiedTarget === 'JSON' ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        icon={copiedTarget === 'JSON' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                        className="min-h-[38px] px-2.5"
                       >
                         {copiedTarget === 'JSON' ? 'Đã chép' : 'JSON'}
                       </GameButton>
@@ -921,22 +945,22 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                       readOnly
                       aria-label="Mã chia sẻ MS3D"
                       value={exportCode}
-                      className="font-mono-code text-[11px]"
+                      className="font-mono-code text-xs"
                     />
                     <textarea
                       readOnly
                       aria-label="Cấu hình JSON"
                       rows={4}
                       value={exportJson}
-                      className="w-full resize-none rounded-[8px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#15120E] p-2 font-mono-code text-[11px] custom-scrollbar"
+                      className="w-full resize-none rounded-[8px] border-2 border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#15120E] p-2 font-mono-code text-xs custom-scrollbar"
                     />
                   </>
                 )}
               </div>
 
-              <div className="rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-3 flex flex-col justify-between gap-2.5">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
+              <div className="min-w-0 rounded-[9px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] p-3 flex flex-col justify-between gap-2.5">
+                <div className="space-y-2 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-display text-xs font-extrabold uppercase tracking-wider">
                       Nạp cấu hình
                     </span>
@@ -969,7 +993,8 @@ export const LobbyRoleSetup: React.FC<LobbyRoleSetupProps> = React.memo(
                   loading={isImporting}
                   disabled={!isHost || !importInput.trim() || isImporting}
                   onClick={handleImportSubmit}
-                  icon={<Upload className="h-3.5 w-3.5" />}
+                  icon={<Upload className="h-4 w-4" />}
+                  className="min-h-[42px]"
                 >
                   Nạp cấu hình
                 </GameButton>

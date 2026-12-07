@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { GAME_EVENTS, PHASE_INFO } from '../../config/constants';
 import type { ActiveGameEvent, GamePhase, RoomState } from '../../types/game';
+import { useGameApp } from '../../stores/gameAppContext';
 import { GamePanel, IconMedallion } from './index';
 
 export interface PhaseTransitionBannerProps {
@@ -160,6 +161,9 @@ export const PhaseTransitionBanner = React.memo<PhaseTransitionBannerProps>(
     inline = false,
     className,
   }) {
+    const { isMobileLandscape = false } = useGameApp() as ReturnType<typeof useGameApp> & {
+      isMobileLandscape?: boolean;
+    };
     const resolvedPhase: GamePhase | null =
       phaseProp !== undefined ? phaseProp : room?.phase ?? null;
     const resolvedDay: number =
@@ -232,7 +236,7 @@ export const PhaseTransitionBanner = React.memo<PhaseTransitionBannerProps>(
         aria-live="polite"
         aria-atomic="true"
         className={`pointer-events-none ${
-          inline ? 'w-full' : 'absolute inset-x-0 top-14 z-30'
+          inline ? 'w-full' : 'absolute inset-x-0 top-14 z-30 pt-safe px-safe'
         } flex justify-center px-3 select-none ${className ?? ''}`}
       >
         <GamePanel
@@ -240,10 +244,15 @@ export const PhaseTransitionBanner = React.memo<PhaseTransitionBannerProps>(
           variant={isDanger ? 'vermilion' : 'gilded'}
           padding="sm"
           ornate
-          className="pointer-events-none w-full max-w-md px-4 py-2.5 animate-panel-in"
+          className={`pointer-events-none w-full max-w-md max-h-[42dvh] overflow-y-auto overscroll-contain custom-scrollbar animate-panel-in ${
+            isMobileLandscape ? 'px-3 py-1.5' : 'px-4 py-2.5'
+          }`}
         >
-          <div className="flex items-center gap-3">
-            <IconMedallion variant={isDanger ? 'vermilion' : 'gold'} size="md">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <IconMedallion
+              variant={isDanger ? 'vermilion' : 'gold'}
+              size={isMobileLandscape ? 'sm' : 'md'}
+            >
               {renderBannerIcon(banner.theme)}
             </IconMedallion>
             <div className="min-w-0 flex-1">
@@ -254,7 +263,11 @@ export const PhaseTransitionBanner = React.memo<PhaseTransitionBannerProps>(
               >
                 {banner.eyebrow}
               </p>
-              <h3 className="font-display text-base sm:text-lg font-extrabold text-[var(--ink-primary)] truncate">
+              <h3
+                className={`font-display font-extrabold text-[var(--ink-primary)] truncate ${
+                  isMobileLandscape ? 'text-sm' : 'text-base sm:text-lg'
+                }`}
+              >
                 {banner.title}
               </h3>
               {banner.subtitle && (

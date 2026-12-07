@@ -341,7 +341,11 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
       onToggleVoiceLines,
       emoteMusicVolume,
       onChangeEmoteMusicVolume,
-    } = useGameApp();
+      isMobileLandscape,
+    } = useGameApp() as ReturnType<typeof useGameApp> & {
+      isMobileTouch?: boolean;
+      isMobileLandscape?: boolean;
+    };
     const emoteVolumeSliderId = useId();
     const [fallbackEmoteVolume, setFallbackEmoteVolume] = useState<number>(0.7);
     const lastNonZeroEmoteVolRef = useRef<number>(0.7);
@@ -482,10 +486,10 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
 
     const studioTabs = useMemo<ReadonlyArray<GameTabItem<StudioTabId>>>(
       () => [
-        { id: 'character', label: 'Nhân vật', icon: <User className="h-3.5 w-3.5" /> },
-        { id: 'aura', label: 'Pose & Emote', icon: <Sparkles className="h-3.5 w-3.5" /> },
-        { id: 'wolf', label: 'Dạng Sói', icon: <PawPrint className="h-3.5 w-3.5" /> },
-        { id: 'accessories', label: 'Phụ kiện', icon: <Crown className="h-3.5 w-3.5" /> },
+        { id: 'character', label: 'Nhân vật', icon: <User className="hidden min-[420px]:block h-3.5 w-3.5" /> },
+        { id: 'aura', label: 'Pose & Emote', icon: <Sparkles className="hidden min-[420px]:block h-3.5 w-3.5" /> },
+        { id: 'wolf', label: 'Dạng Sói', icon: <PawPrint className="hidden min-[420px]:block h-3.5 w-3.5" /> },
+        { id: 'accessories', label: 'Phụ kiện', icon: <Crown className="hidden min-[420px]:block h-3.5 w-3.5" /> },
       ],
       []
     );
@@ -584,10 +588,16 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
       onChangePreviewMode('human');
     };
 
+    const stageHeightClass = isMobileLandscape
+      ? 'h-[220px]'
+      : compact
+        ? 'h-[240px] sm:h-[260px]'
+        : 'h-[240px] sm:h-[320px]';
+
     const previewColumn = (
-      <div className="space-y-2.5">
-        <GamePanel variant="elevated" noPadding className="p-2.5 space-y-2.5">
-          <div className={`relative w-full ${compact ? 'h-56 sm:h-60' : 'h-[280px] sm:h-[340px]'}`}>
+      <div className="min-w-0 space-y-2.5">
+        <GamePanel variant="elevated" noPadding className="p-2.5 space-y-2.5 overflow-hidden">
+          <div className="relative w-full min-w-0">
             <AvatarPreview3D
               appearance={appearance}
               name={displayName}
@@ -598,11 +608,12 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
               onSelectEmote={onSelectEmote}
               emoteMusicSnapshot={emoteMusicSnapshot}
               compactLayout={compact}
+              stageHeightClass={stageHeightClass}
             />
           </div>
 
           {((showMusicBanner && activeMusicTrack) || currentAuraEmote !== 'none') && (
-            <div className="flex items-center justify-between gap-2 rounded-[8px] border-2 border-[#1F8260] bg-[#DDF5E9] dark:bg-[#13251F] px-2.5 py-1.5">
+            <div className="flex items-center justify-between gap-2 rounded-[8px] border-2 border-[#1F8260] bg-[#DDF5E9] dark:bg-[#13251F] px-2.5 py-1.5 min-w-0">
               <div className="flex min-w-0 items-center gap-2">
                 <Music className="h-4 w-4 shrink-0 text-[#1F8260] dark:text-[#4ED1A0]" />
                 <span className="truncate text-xs font-extrabold">
@@ -616,6 +627,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                 size="xs"
                 onClick={handleStopEmote}
                 icon={<Square className="h-2.5 w-2.5 fill-current" />}
+                className="min-h-[38px] px-3 shrink-0"
               >
                 Dừng
               </GameButton>
@@ -624,9 +636,9 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
 
           {/* Featured Signature Ultimate */}
           {featuredSignatureSpec && (
-            <GamePanel variant="gilded" noPadding className="p-2.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1 font-display text-xs font-extrabold text-[#8F5E08] dark:text-[#F3CA68] truncate">
+            <GamePanel variant="gilded" noPadding className="p-2.5 space-y-2 min-w-0">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <span className="inline-flex min-w-0 items-center gap-1 font-display text-xs font-extrabold text-[#8F5E08] dark:text-[#F3CA68] truncate">
                   <Zap className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{featuredSignatureSpec.title}</span>
                 </span>
@@ -634,12 +646,13 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                   variant={voiceLinesEnabled ? 'jade' : 'lacquer'}
                   size="xs"
                   onClick={onToggleVoiceLines}
-                  icon={voiceLinesEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+                  icon={voiceLinesEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+                  className="min-h-[38px] px-2.5 shrink-0"
                 >
                   {voiceLinesEnabled ? 'Voice' : 'Tắt'}
                 </GameButton>
               </div>
-              <div className="rounded-[7px] border border-[#CFC0A6] dark:border-[#3F3528] bg-[#FFFCF5] dark:bg-[#15120E] px-2.5 py-1.5 text-xs">
+              <div className="rounded-[7px] border border-[#CFC0A6] dark:border-[#3F3528] bg-[#FFFCF5] dark:bg-[#15120E] px-2.5 py-1.5 text-xs min-w-0">
                 <p className="font-bold truncate">「{featuredSignatureSpec.japaneseLine}」</p>
                 <p className="text-[11px] font-semibold text-[#584836] dark:text-[#C6B9A4] truncate">
                   {featuredSignatureSpec.vietnameseLine}
@@ -649,8 +662,9 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                 variant="gold"
                 size="sm"
                 fullWidth
-                icon={<Volume2 className="h-3.5 w-3.5" />}
+                icon={<Volume2 className="h-4 w-4" />}
                 onClick={() => handleActivateSignatureEmote(featuredSignatureSpec)}
+                className="min-h-[42px]"
               >
                 Kích hoạt
               </GameButton>
@@ -660,19 +674,19 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
           {/* Emote Music Volume Slider */}
           <div
             data-testid="studio-emote-music-volume-panel"
-            className="flex items-center gap-2 rounded-[8px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-2.5 py-2"
+            className="flex items-center gap-2.5 rounded-[8px] border-2 border-[#CFC0A6] dark:border-[#3F3528] bg-[#F7F0E0] dark:bg-[#15120E] px-2.5 py-2 min-w-0"
           >
             <GameButton
               variant={effectiveEmoteMusicVolume > 0 ? 'gold' : 'lacquer'}
               size="xs"
               onClick={handleToggleEmoteMusicMute}
               aria-label="Âm lượng Nhạc Emote"
-              className="h-7 w-7 px-0 shrink-0"
+              className="h-10 w-10 sm:h-8 sm:w-8 px-0 shrink-0"
             >
               {effectiveEmoteMusicVolume > 0 ? (
-                <Music className="h-3.5 w-3.5" />
+                <Music className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               ) : (
-                <VolumeX className="h-3.5 w-3.5" />
+                <VolumeX className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
               )}
             </GameButton>
             <div className="flex-1 min-w-0">
@@ -691,19 +705,25 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
           </div>
 
           {/* Quick Emotes Strip */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {quickEmotes.slice(0, 6).map((opt) => (
               <GameButton
                 key={opt.value}
                 variant={currentAuraEmote === opt.value ? 'gold' : 'lacquer'}
                 size="xs"
                 onClick={() => handleTriggerEmote(opt)}
+                className="min-h-[40px] sm:min-h-[34px] px-2.5 min-w-0"
               >
                 {opt.label}
               </GameButton>
             ))}
             {currentAuraEmote !== 'none' && (
-              <GameButton variant="vermilion" size="xs" onClick={handleStopEmote}>
+              <GameButton
+                variant="vermilion"
+                size="xs"
+                onClick={handleStopEmote}
+                className="min-h-[40px] sm:min-h-[34px] px-3"
+              >
                 Tắt
               </GameButton>
             )}
@@ -714,7 +734,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
 
     const customizationColumn = (
       <div className="min-w-0 space-y-3">
-        <GamePanel variant="default" noPadding className="p-3 space-y-1.5">
+        <GamePanel variant="default" noPadding className="p-3 space-y-1.5 min-w-0">
           <GameInput
             ref={nameInputRef}
             label="Tên hiển thị"
@@ -745,26 +765,28 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
           activeTab={activeTab}
           onChange={handleSelectTab}
           size="sm"
-          fullWidth={!compact}
+          fullWidth
           ariaLabel="Tủ nhân vật"
+          className="[&_[role=tab]]:min-h-[40px] [&_[role=tab]]:min-w-0 [&_[role=tab]]:px-2 sm:[&_[role=tab]]:px-3 [&_[role=tab]]:text-[11px] min-[390px]:[&_[role=tab]]:text-xs"
         />
 
         {activeTab === 'character' && (
-          <GamePanel variant="default" className="space-y-3 animate-ui-pop-in">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap gap-1">
+          <GamePanel variant="default" className="space-y-3 animate-ui-pop-in min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div className="flex flex-wrap gap-1.5 min-w-0">
                 {SKIN_CATEGORY_TABS.map((cat) => (
                   <GameButton
                     key={cat.id}
                     variant={skinCategory === cat.id ? 'gold' : 'lacquer'}
                     size="xs"
                     onClick={() => setSkinCategory(cat.id)}
+                    className="min-h-[40px] sm:min-h-[34px] px-2.5"
                   >
                     {cat.label}
                   </GameButton>
                 ))}
               </div>
-              <div className="w-full sm:w-44">
+              <div className="w-full sm:w-44 min-w-0">
                 <GameInput
                   type="search"
                   value={skinSearch}
@@ -777,8 +799,12 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
             </div>
 
             <div
-              className={`grid gap-2 max-h-[380px] overflow-y-auto overscroll-contain custom-scrollbar pr-1 ${
-                compact ? 'grid-cols-3' : 'grid-cols-3 sm:grid-cols-4'
+              className={`grid gap-2.5 overscroll-contain custom-scrollbar pr-0.5 ${
+                compact
+                  ? 'grid-cols-3 max-h-none sm:max-h-[380px] sm:overflow-y-auto'
+                  : isMobileLandscape
+                    ? 'grid-cols-3 max-h-[260px] overflow-y-auto'
+                    : 'grid-cols-3 sm:grid-cols-4 max-h-[360px] overflow-y-auto'
               }`}
             >
               {filteredSkins.map((skin) => {
@@ -793,7 +819,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                     type="button"
                     aria-pressed={active}
                     onClick={() => handlePickSkin(skin)}
-                    className={`group flex flex-col overflow-hidden rounded-[9px] border-2 text-left shadow-paper-xs paper-press-mini ${
+                    className={`group flex min-w-0 flex-col overflow-hidden rounded-[9px] border-2 text-left shadow-paper-xs paper-press-mini touch-manipulation ${
                       active
                         ? 'border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114] ring-2 ring-[#E5B33A]'
                         : 'border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914]'
@@ -807,7 +833,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                         decoding="async"
                         className="h-full w-full object-cover object-[50%_20%]"
                       />
-                      <span className="absolute left-1 top-1 max-w-[calc(100%-26px)] truncate rounded-[4px] border border-[#241C14] bg-[#FFFCF5] px-1 py-0.5 text-[8.5px] font-extrabold text-[#241C14] leading-none">
+                      <span className="absolute left-1 top-1 max-w-[calc(100%-28px)] truncate rounded-[4px] border border-[#241C14] bg-[#FFFCF5] px-1 py-0.5 text-[8.5px] font-extrabold text-[#241C14] leading-none">
                         {skin.tag}
                       </span>
                       {active && (
@@ -816,8 +842,8 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                         </span>
                       )}
                     </div>
-                    <div className="px-1.5 py-1">
-                      <div className="truncate font-display text-[11px] font-extrabold">
+                    <div className="px-1.5 py-1.5 min-w-0">
+                      <div className="truncate font-display text-[11px] font-extrabold leading-tight">
                         {skin.label}
                       </div>
                     </div>
@@ -827,13 +853,13 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
             </div>
 
             {dualFormMeta && (
-              <div className="rounded-[9px] border-2 border-[#C93B2B] bg-[#FDE4DE] dark:bg-[#2A1716] p-2.5 space-y-2">
-                <div className="flex items-center justify-between text-xs font-extrabold">
-                  <span className="inline-flex items-center gap-1">
+              <div className="rounded-[9px] border-2 border-[#C93B2B] bg-[#FDE4DE] dark:bg-[#2A1716] p-2.5 space-y-2 min-w-0">
+                <div className="flex items-center justify-between gap-2 text-xs font-extrabold min-w-0">
+                  <span className="inline-flex items-center gap-1 shrink-0">
                     <RefreshCw className="h-3.5 w-3.5" />
                     <span>2 Hình dạng</span>
                   </span>
-                  <GameBadge variant="gold" size="xs">
+                  <GameBadge variant="gold" size="xs" className="truncate max-w-[160px]">
                     {dualFormMeta.forms[currentFormIndex].label}
                   </GameBadge>
                 </div>
@@ -850,6 +876,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                           onAppearanceChange({ ...appearance, characterForm: formIdx });
                           onChangePreviewMode('human');
                         }}
+                        className="min-h-[42px] min-w-0 px-2"
                       >
                         {formMeta.label}
                       </GameButton>
@@ -860,14 +887,14 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
             )}
 
             {/* Classic Models & Colors */}
-            <div className="space-y-2 border-t-2 border-[#CFC0A6] dark:border-[#3F3528] pt-2.5">
-              <div className="flex items-center justify-between text-xs font-extrabold">
+            <div className="space-y-2.5 border-t-2 border-[#CFC0A6] dark:border-[#3F3528] pt-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-2 text-xs font-extrabold min-w-0">
                 <span>Mẫu Cổ điển</span>
                 <GameBadge variant="neutral" size="xs">
                   {activeModel.label}
                 </GameBadge>
               </div>
-              <div className={`grid gap-1.5 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'}`}>
+              <div className={`grid gap-2 ${compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'}`}>
                 {CHARACTER_MODEL_OPTIONS.map((opt) => {
                   const active = currentModelId === opt.value && currentSkinId === 'none';
                   return (
@@ -890,6 +917,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                         });
                         onChangePreviewMode('human');
                       }}
+                      className="min-h-[40px] sm:min-h-[34px] min-w-0 px-2"
                     >
                       {opt.label}
                     </GameButton>
@@ -904,10 +932,10 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="space-y-1">
+              <div className="flex flex-wrap items-start gap-3.5">
+                <div className="space-y-1.5">
                   <span className="block text-[11px] font-extrabold uppercase">Màu da</span>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {SKIN_COLORS.map((hex) => {
                       const active = currentSkinColor.toLowerCase() === hex.toLowerCase();
                       return (
@@ -916,15 +944,15 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                           type="button"
                           onClick={() => onAppearanceChange({ ...appearance, skinColor: hex })}
                           aria-label={`Màu da ${hex}`}
-                          className={`flex h-7 w-7 items-center justify-center rounded-[6px] border-2 ${
+                          className={`flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-[7px] border-2 touch-manipulation ${
                             active
-                              ? 'border-[#241C14] ring-2 ring-[#E5B33A] scale-110'
+                              ? 'border-[#241C14] ring-2 ring-[#E5B33A] scale-105'
                               : 'border-[#241C14]/70 dark:border-[#5A4A35]'
                           }`}
                           style={{ backgroundColor: hex }}
                         >
                           {active && (
-                            <Check className={`h-3.5 w-3.5 ${isLightHex(hex) ? 'text-[#241C14]' : 'text-white'}`} />
+                            <Check className={`h-4 w-4 ${isLightHex(hex) ? 'text-[#241C14]' : 'text-white'}`} />
                           )}
                         </button>
                       );
@@ -932,9 +960,9 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                   </div>
                 </div>
 
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <span className="block text-[11px] font-extrabold uppercase">Màu áo</span>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-2">
                     {shirtColorHexes.map((hex) => {
                       const active = appearance.shirtColor.toLowerCase() === hex.toLowerCase();
                       return (
@@ -943,14 +971,14 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                           type="button"
                           onClick={() => onAppearanceChange({ ...appearance, shirtColor: hex })}
                           aria-label={`Màu áo ${hex}`}
-                          className={`flex h-7 w-7 items-center justify-center rounded-[6px] border-2 ${
+                          className={`flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-[7px] border-2 touch-manipulation ${
                             active
-                              ? 'border-[#241C14] ring-2 ring-[#E5B33A] scale-110'
+                              ? 'border-[#241C14] ring-2 ring-[#E5B33A] scale-105'
                               : 'border-[#241C14]/70 dark:border-[#5A4A35]'
                           }`}
                           style={{ backgroundColor: hex }}
                         >
-                          {active && <Check className="h-3.5 w-3.5 text-white" />}
+                          {active && <Check className="h-4 w-4 text-white" />}
                         </button>
                       );
                     })}
@@ -962,10 +990,10 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
         )}
 
         {activeTab === 'aura' && (
-          <GamePanel variant="default" className="space-y-3 animate-ui-pop-in">
+          <GamePanel variant="default" className="space-y-3 animate-ui-pop-in min-w-0">
             <div className="space-y-1.5">
               <span className="block font-display text-xs font-extrabold uppercase">Tư thế Aura</span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {AURA_POSE_OPTIONS.map((opt) => (
                   <GameButton
                     key={opt.value}
@@ -976,6 +1004,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                       onAppearanceChange({ ...appearance, auraPose: opt.value });
                       onChangePreviewMode('human');
                     }}
+                    className="min-h-[40px] sm:min-h-[34px] px-3"
                   >
                     {opt.label}
                   </GameButton>
@@ -983,18 +1012,19 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
               </div>
             </div>
 
-            <div className="space-y-2 border-t-2 border-[#CFC0A6] dark:border-[#3F3528] pt-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-2 border-t-2 border-[#CFC0A6] dark:border-[#3F3528] pt-2.5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
                 <span className="font-display text-xs font-extrabold uppercase">
                   23 Chiêu Cuối
                 </span>
-                <div className="flex gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {SIGNATURE_CATEGORY_TABS.map((cat) => (
                     <GameButton
                       key={cat.id}
                       variant={signatureFilter === cat.id ? 'gold' : 'lacquer'}
                       size="xs"
                       onClick={() => setSignatureFilter(cat.id)}
+                      className="min-h-[40px] sm:min-h-[34px] px-2.5"
                     >
                       {cat.label}
                     </GameButton>
@@ -1002,7 +1032,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                 </div>
               </div>
 
-              <div className="grid max-h-[280px] grid-cols-1 gap-2 overflow-y-auto overscroll-contain custom-scrollbar pr-1 sm:grid-cols-2">
+              <div className="grid max-h-[280px] grid-cols-1 gap-2 overflow-y-auto overscroll-contain custom-scrollbar pr-0.5 sm:grid-cols-2">
                 {filteredSignatureSpecs.map((spec) => {
                   const isActive = currentAuraEmote === spec.emoteId && currentSkinId === spec.skinId;
                   const skinMeta = CHARACTER_SKIN_OPTIONS.find((s) => s.value === spec.skinId);
@@ -1011,7 +1041,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                       key={spec.emoteId}
                       type="button"
                       onClick={() => handleActivateSignatureEmote(spec)}
-                      className={`flex items-center gap-2 rounded-[8px] border-2 p-2 text-left shadow-paper-xs paper-press-mini ${
+                      className={`flex min-h-[54px] min-w-0 items-center gap-2.5 rounded-[8px] border-2 p-2.5 text-left shadow-paper-xs paper-press-mini touch-manipulation ${
                         isActive
                           ? 'border-[#D4A548] bg-[#FFF5D6] dark:bg-[#282114]'
                           : 'border-[#241C14] dark:border-[#5A4A35] bg-[#FFFCF5] dark:bg-[#1E1914]'
@@ -1033,7 +1063,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                           {spec.title}
                         </div>
                       </div>
-                      <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#8F5E08] dark:text-[#F3CA68]" />
+                      <Volume2 className="h-4 w-4 shrink-0 text-[#8F5E08] dark:text-[#F3CA68]" />
                     </button>
                   );
                 })}
@@ -1042,7 +1072,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
 
             <div className="space-y-1.5 border-t-2 border-[#CFC0A6] dark:border-[#3F3528] pt-2.5">
               <span className="block font-display text-xs font-extrabold uppercase">Emote chung</span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {universalEmotes.map((opt) => (
                   <GameButton
                     key={opt.value}
@@ -1050,6 +1080,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                     size="xs"
                     title={opt.description}
                     onClick={() => handleTriggerEmote(opt)}
+                    className="min-h-[40px] sm:min-h-[34px] px-3"
                   >
                     {opt.label}
                   </GameButton>
@@ -1058,17 +1089,17 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
             </div>
 
             {youtubeTracks.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 border-t border-[#CFC0A6] dark:border-[#3F3528] pt-2">
+              <div className="flex flex-wrap gap-2 border-t border-[#CFC0A6] dark:border-[#3F3528] pt-2">
                 {youtubeTracks.map((track) => (
                   <a
                     key={track.id}
                     href={track.youtubeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-[6px] border border-[#241C14] dark:border-[#5A4A35] bg-[#F7F0E0] dark:bg-[#231E18] px-2 py-1 text-[10px] font-bold hover:border-[#D4A548]"
+                    className="inline-flex min-h-[38px] max-w-full items-center gap-1.5 rounded-[7px] border border-[#241C14] dark:border-[#5A4A35] bg-[#F7F0E0] dark:bg-[#231E18] px-2.5 py-1.5 text-[11px] font-bold hover:border-[#D4A548]"
                   >
-                    <span>{track.title}</span>
-                    <ExternalLink className="h-2.5 w-2.5" />
+                    <span className="truncate">{track.title}</span>
+                    <ExternalLink className="h-3 w-3 shrink-0" />
                   </a>
                 ))}
               </div>
@@ -1077,7 +1108,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
         )}
 
         {activeTab === 'wolf' && (
-          <GamePanel variant="default" className="grid grid-cols-1 gap-2 sm:grid-cols-2 animate-ui-pop-in">
+          <GamePanel variant="default" className="grid grid-cols-1 gap-2 sm:grid-cols-2 animate-ui-pop-in min-w-0">
             {WOLF_STYLE_OPTIONS.map((opt) => {
               const active = currentWolfStyle === opt.value;
               return (
@@ -1092,6 +1123,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                     onChangePreviewMode('wolf');
                   }}
                   icon={<PawPrint className="h-4 w-4" />}
+                  className="min-h-[44px] min-w-0"
                 >
                   {opt.label}
                 </GameButton>
@@ -1101,10 +1133,10 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
         )}
 
         {activeTab === 'accessories' && (
-          <GamePanel variant="default" className="space-y-3 animate-ui-pop-in">
+          <GamePanel variant="default" className="space-y-3 animate-ui-pop-in min-w-0">
             <div className="space-y-1.5">
               <span className="block font-display text-xs font-extrabold uppercase">Kiểu mũ</span>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {hatStyleOptions.map((opt) => (
                   <GameButton
                     key={String(opt.id)}
@@ -1114,6 +1146,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                       onAppearanceChange({ ...appearance, hatStyle: opt.id });
                       onChangePreviewMode('human');
                     }}
+                    className="min-h-[40px] sm:min-h-[34px] min-w-0 px-2"
                   >
                     {opt.label}
                   </GameButton>
@@ -1123,7 +1156,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
 
             <div className={hasHat ? 'space-y-1.5' : 'space-y-1.5 opacity-55'}>
               <span className="block font-display text-xs font-extrabold uppercase">Màu mũ</span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {hatColorHexes.map((hex) => {
                   const active = appearance.hatColor.toLowerCase() === hex.toLowerCase();
                   return (
@@ -1132,15 +1165,15 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                       type="button"
                       onClick={() => onAppearanceChange({ ...appearance, hatColor: hex })}
                       aria-label={`Màu mũ ${hex}`}
-                      className={`flex h-7 w-7 items-center justify-center rounded-[6px] border-2 ${
+                      className={`flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-[7px] border-2 touch-manipulation ${
                         active
-                          ? 'border-[#241C14] ring-2 ring-[#E5B33A] scale-110'
+                          ? 'border-[#241C14] ring-2 ring-[#E5B33A] scale-105'
                           : 'border-[#241C14]/70 dark:border-[#5A4A35]'
                       }`}
                       style={{ backgroundColor: hex }}
                     >
                       {active && (
-                        <Check className={`h-3.5 w-3.5 ${isLightHex(hex) ? 'text-[#241C14]' : 'text-white'}`} />
+                        <Check className={`h-4 w-4 ${isLightHex(hex) ? 'text-[#241C14]' : 'text-white'}`} />
                       )}
                     </button>
                   );
@@ -1150,7 +1183,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
 
             <div className="space-y-1.5">
               <span className="block font-display text-xs font-extrabold uppercase">Phụ kiện</span>
-              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {ACCESSORY_OPTIONS.map((opt) => (
                   <GameButton
                     key={opt.value}
@@ -1166,6 +1199,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
                         style={{ backgroundColor: ACCESSORY_ACCENT_MAP[opt.value] }}
                       />
                     }
+                    className="min-h-[40px] sm:min-h-[34px] min-w-0 px-2"
                   >
                     {opt.label}
                   </GameButton>
@@ -1179,7 +1213,7 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
 
     if (compact) {
       return (
-        <div className="space-y-3">
+        <div className="space-y-3 min-w-0 overflow-x-hidden">
           {previewColumn}
           {customizationColumn}
         </div>
@@ -1187,9 +1221,17 @@ export const CharacterStudio: React.FC<CharacterStudioProps> = React.memo(
     }
 
     return (
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="lg:col-span-5">{previewColumn}</div>
-        <div className="lg:col-span-7">{customizationColumn}</div>
+      <div
+        className={`grid grid-cols-1 min-w-0 overflow-x-hidden ${
+          isMobileLandscape ? 'gap-3 md:grid-cols-12' : 'gap-4 lg:grid-cols-12'
+        }`}
+      >
+        <div className={isMobileLandscape ? 'md:col-span-5 min-w-0' : 'lg:col-span-5 min-w-0'}>
+          {previewColumn}
+        </div>
+        <div className={isMobileLandscape ? 'md:col-span-7 min-w-0' : 'lg:col-span-7 min-w-0'}>
+          {customizationColumn}
+        </div>
       </div>
     );
   }
