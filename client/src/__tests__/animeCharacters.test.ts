@@ -244,13 +244,13 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
     }
   });
 
-  it('backs every entry in ORIGINAL_AUDIO_URLS (3 viral + 22 official OST themes) with valid non-empty audio files on disk', () => {
+  it('backs every entry in ORIGINAL_AUDIO_URLS (3 viral + 23 official OST themes) with valid non-empty audio files on disk', () => {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const publicDir = path.resolve(__dirname, '../../public');
     const audioEntries = Object.entries(ORIGINAL_AUDIO_URLS).filter(
       (pair): pair is [string, string] => Boolean(pair[1]),
     );
-    assert.equal(audioEntries.length, 25, `Expected 25 real audio tracks (3 viral + 22 OST), got ${audioEntries.length}`);
+    assert.equal(audioEntries.length, 26, `Expected 26 real audio tracks (3 viral + 23 OST), got ${audioEntries.length}`);
 
     for (const [trackId, url] of audioEntries) {
       assert.ok(
@@ -282,18 +282,18 @@ describe('Client Anime Character Roster, Dual-Form Metadata & Web Audio Mapping'
     }
   });
 
-  it('provides valid MP3 voice files and complete subtitles for all 23 anime signature emotes', () => {
+  it('provides valid MP3 voice files and complete subtitles for all 24 anime signature emotes', () => {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));
     const publicDir = path.resolve(__dirname, '../../public');
     const animeSkins = CHARACTER_SKIN_OPTIONS.filter(
       (skin) => skin.category === 'aura_farming' || skin.category === 'anime_female',
     );
-    assert.equal(animeSkins.length, 23, `Expected 23 anime skins, got ${animeSkins.length}`);
+    assert.equal(animeSkins.length, 24, `Expected 24 anime skins, got ${animeSkins.length}`);
 
     const entries = Object.values(CHARACTER_SIGNATURE_META).filter(
       (spec): spec is NonNullable<typeof spec> => Boolean(spec),
     );
-    assert.equal(entries.length, 23, `Expected 23 CHARACTER_SIGNATURE_META entries, got ${entries.length}`);
+    assert.equal(entries.length, 24, `Expected 24 CHARACTER_SIGNATURE_META entries, got ${entries.length}`);
 
     const coveredSkins = new Set(entries.map((entry) => entry.skinId));
     for (const skin of animeSkins) {

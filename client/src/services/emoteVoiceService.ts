@@ -82,7 +82,7 @@ const VOICE_TARGET_PEAK = 0.90;
 const VOICE_TARGET_RMS = 0.26;
 const VOICE_MIN_NORM_GAIN = 0.58;
 const VOICE_MAX_NORM_GAIN = 1.65;
-const VOICE_CACHE_VERSION = 'v13';
+const VOICE_CACHE_VERSION = 'v14';
 const SAME_EMOTE_MICRO_DEDUP_MS = 150;
 
 function withCacheBuster(url: string): string {
